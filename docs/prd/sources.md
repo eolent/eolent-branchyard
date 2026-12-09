@@ -37,7 +37,7 @@ A person who wants to test a change needs to see the open pull requests of sever
 - **S3.** An administrator can ask a source to **test its connection**. The operation changes nothing, and answers success or a stable error code (unreachable, refused, unauthorised); it never echoes the credential.
 - **S4.** A source can be deactivated and reactivated. A deactivated source is not polled; its projects and pull requests stay readable. Reactivating it resumes polling when it still has a credential; when its credential was cleared (S6) it becomes `needsCredential`, and polling resumes only after the credential is entered.
 - **S5.** A source shows when it was last polled, whether the last poll succeeded and, after a failure, a short summary of the error (without the credential). It also shows how many polls in a row failed.
-- **S6.** The stored credential is sent to the address of the source, so **changing the address or the user name clears the credential**: the administrator must enter it again, and until then the source is not polled and its state is `needsCredential`, which says why. Every change of the address is an audited change, with the old and the new address. An installation can set a **list of allowed host names**; when it is set, a source whose address names another host is refused. (The list is the remedy for the exception of H8.)
+- **S6.** The stored credential is sent to the address of the source, so **changing the address or the user name clears the credential**: the administrator must enter it again, and until then the source is not polled and its state is `needsCredential`, which says why. Every change of the address is an audited change, with the old and the new address. An installation **must set a list of allowed host names before the first source can be created**: a source whose address names a host outside the list is refused, and with an empty list no source can be created. (The list is the remedy for the exception of H8, and it has no permissive default.)
 
 ### Projects
 
@@ -135,6 +135,6 @@ There is no row-level restriction: whoever may read pull requests reads all stor
 | K1, K2, K5 | The module's Contracts tests |
 | K3 | A test with the client replaced by a fake that answers found, missing and unreachable |
 | H1, H2, H3, H4, H5, H6, H7, H9 | Tests of the code host client against recorded answers (H9), a test that the module's other code uses no product-specific type (an architecture test), and a test that no log line, record or event contains an authorisation value |
-| H8, S6 | A test that the client is registered without the private-address guard, that creating or changing a source needs the administrator permission, that changing the address or the user name clears the credential and writes an audit entry, and that a host name outside the list is refused |
+| H8, S6 | A test that the client is registered without the private-address guard, that creating or changing a source needs the administrator permission, that changing the address or the user name clears the credential and writes an audit entry, and that a host name outside the list is refused, and that creating a source with an empty list is refused |
 | X1 | The black-box conformance suite for concurrency and idempotency |
 | Permissions, events | The module manifest, validated by the manifest checks |

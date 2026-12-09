@@ -96,15 +96,15 @@ Indexes: unique `(tenantId, sourceId, hostKey, repoKey)` (P1); `(tenantId, hostK
 | `firstSeenAt` | timestamp | no | |
 | `lastSeenAt` | timestamp | no | The last poll that saw it open |
 
-Constraints: `state` in its set; `closedAt` is null exactly when `state` is `open`; `number` > 0. A pull request that is listed as open again (from `merged`, `declined` or `gone`) gets `state` `open` and `closedAt` null, so the constraint holds.
+Constraints: `state` in its set; `isFromFork` is true whenever `fromRepoKey` is null (R5: `fromRepoKey is not null or isFromFork`); `closedAt` is null exactly when `state` is `open`; `number` > 0. A pull request that is listed as open again (from `merged`, `declined` or `gone`) gets `state` `open` and `closedAt` null, so the constraint holds.
 Indexes: unique `(tenantId, projectId, number)` (R3); `(tenantId, state, updatedAtHost)` for the list; `(tenantId, projectId, state)` for filtering by project.
 
 ## 4. What the poll writes, and how it stays safe
 
-The poll of one project reads the host's open pull requests and applies them in one transaction:
+The poll of one project works in two phases. **First it reads the host, outside any database transaction**: the open pull requests (in pages), and, for each open row that the host did not return, the one-by-one `GetPullRequest` calls (R2). Those calls have time limits and retries and can take seconds, so no row lock is held while they run. **Then it applies everything it read in one short transaction**, so a poll that stops early (H7) or fails while reading leaves no partial state:
 
-1. Each one is an **upsert** keyed by `(projectId, number)`: insert if new, update the changed columns otherwise, set `lastSeenAt`. Two runs at once cannot create two rows (R3); the unique index decides and the loser retries as an update.
-2. Rows of this project whose `state` is `open` and that the host did not return are looked up one by one at the host, and take its answer (`merged`, `declined`), or `gone` when the host cannot say (R2).
+1. Each pull request read is an **upsert** keyed by `(projectId, number)`: insert if new, update the changed columns otherwise, set `lastSeenAt`. Two runs at once cannot create two rows (R3); the unique index decides and the loser retries as an update.
+2. Rows of this project whose `state` is `open` and that the host did not return take the answer already read for them (`merged`, `declined`), or `gone` when the host could not say (R2); a row that changed in the meantime (another run) is read again by the next poll, not overwritten blindly.
 3. Events (created, updated, closed) are written through the platform's outbox in the same transaction (the platform's rule that a change and its event are recorded together), so a consumer never hears of a change that was not saved.
 
 A project's or a source's failure is written to its `lastPoll*` columns in a separate transaction after the attempt, so a rolled-back project does not hide its own error (R4).
