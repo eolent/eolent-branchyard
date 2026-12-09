@@ -1,6 +1,6 @@
 # Building Branchyard on Eolent
 
-This is the journal of how Branchyard is built on top of [Eolent](https://github.com/eolent/eolent). Every change adds an entry with three parts:
+This is the journal of how Branchyard is built on top of [Eolent](https://github.com/eolent/eolent). Every change that adds code, scripts or infrastructure adds an entry with three parts (a change that only adds or edits documents, such as the module map, a PRD or an ERD, needs none; the documents are the record):
 
 - **What Eolent gave for free**: entities, permissions, audit, jobs, generated screens, settings, anything we did not have to write.
 - **What we had to write**: the code that is Branchyard's own.
