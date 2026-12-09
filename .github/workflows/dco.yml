@@ -85,6 +85,7 @@ jobs:
           done
           if [ "$missing" -ne 0 ]; then
             echo "Every commit needs a sign-off. Use 'git commit -s', or 'git rebase --signoff main' for existing commits."
+            echo "Amend or rebase your commits with the sign-off and push again; the check runs again on every push."
             echo "See CONTRIBUTING.md and ADR 0002 in the hub: https://github.com/eolent/eolent/blob/main/docs/adr/0002-developer-certificate-of-origin.md"
             exit 1
           fi
