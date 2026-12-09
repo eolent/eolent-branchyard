@@ -39,7 +39,7 @@ There is no `legacyId`: nothing is migrated into this module.
 | `kind` | text | no | `bitbucketServer` (v1), later `github` |
 | `name` | text(100) | no | Display name |
 | `nameKey` | text(100) | no | Comparison key of `name` |
-| `baseUrl` | text(500) | no | Absolute address of the host, without a trailing slash |
+| `baseUrl` | text(500) | no | Absolute address of the host, without a trailing slash. `https` only, unless the installation's setting allows `http` (PRD S1); checked by the application, not by the database. A change of it clears `credentialEncrypted` (PRD S6) |
 | `baseUrlKey` | text(500) | no | Comparison key of `baseUrl` |
 | `authScheme` | text | no | `basic` in v1; `bearer` is reserved for a server that has tokens (H3) |
 | `username` | text(200) | yes | The user name of `basic`; an identifier, not a secret. Null for `bearer` |
@@ -52,7 +52,7 @@ There is no `legacyId`: nothing is migrated into this module.
 | `lastPollError` | text(500) | yes | One of the stable names of H5, with a short text built from it, never the host's own text and never the credential (S5). **A rule of the application, not of the database** (a database cannot check the contents of a text) |
 | `consecutiveFailures` | int | no | Polls failed in a row; 0 after a success |
 
-Constraints: `kind`, `status` and `lastPollStatus` in their sets; `authScheme` in its set; `username` is not null exactly when `authScheme` is `basic`; `lastPollError` is null unless `lastPollStatus` is `failed`; `consecutiveFailures` >= 0; `lastPollError` is null unless `lastPollStatus` is `failed`.
+Constraints: `kind`, `status` and `lastPollStatus` in their sets; `authScheme` in its set; `username` is not null exactly when `authScheme` is `basic`; `lastPollError` is null unless `lastPollStatus` is `failed`; `consecutiveFailures` >= 0.
 Indexes: unique `(tenantId, nameKey)` and unique `(tenantId, kind, baseUrlKey)` (S2).
 
 ### Project
