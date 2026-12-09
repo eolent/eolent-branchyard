@@ -104,7 +104,7 @@ Indexes: unique `(tenantId, projectId, number)` (R3); `(tenantId, state, updated
 The poll of one project works in two phases. **First it reads the host, outside any database transaction**: the open pull requests (in pages), and, for each open row that the host did not return, the one-by-one `GetPullRequest` calls (R2). Those calls have time limits and retries and can take seconds, so no row lock is held while they run. **Then it applies everything it read in one short transaction**, so a poll that stops early (H7) or fails while reading leaves no partial state:
 
 1. Each pull request read is an **upsert** keyed by `(projectId, number)`: insert if new, update the changed columns otherwise, set `lastSeenAt`. Two runs at once cannot create two rows (R3); the unique index decides and the loser retries as an update.
-2. Rows of this project whose `state` is `open` and that the host did not return take the answer already read for them (`merged`, `declined`), or `gone` when the host could not say (R2); a row that changed in the meantime (another run) is read again by the next poll, not overwritten blindly.
+2. Rows of this project whose `state` is `open` and that the host did not return take the answer already read for them (`merged`, `declined`), or `gone` when the host could not say (R2); a row that changed in the meantime (another run) is **detected by its `version`**: the update of a row that was read in the first phase carries the `version` it was read with, and a mismatch skips that row and leaves it to the next poll, so a stale answer never overwrites a newer one.
 3. Events (created, updated, closed) are written through the platform's outbox in the same transaction (the platform's rule that a change and its event are recorded together), so a consumer never hears of a change that was not saved.
 
 A project's or a source's failure is written to its `lastPoll*` columns in a separate transaction after the attempt, so a rolled-back project does not hide its own error (R4).
@@ -181,7 +181,7 @@ Old servers differ from new ones (for example the name of the field that holds a
 
 1. The job asks for the active sources, and for each the followed, active projects (`(tenantId, sourceId, isFollowed)`).
 2. For each source: read the credential, build the connection; for each project, page through `ListOpenPullRequests` within the request limit of H7.
-3. Apply the pages as in section 4: upsert by `(projectId, number)`; then, for the project's pull requests that are `open` in the table and were not in the list, call `GetPullRequest` one by one and write the state the host reports (or `gone`).
+3. **Read first, then apply**, as in section 4: collect every page of `ListOpenPullRequests` and, for each of the project's pull requests that is `open` in the table and was not in the list, call `GetPullRequest` one by one, all **outside any transaction** (R2); then, in one short transaction, upsert by `(projectId, number)` and write the state the host reported (or `gone`).
 4. Write the result: on success `lastPolledAt`, `lastPollStatus` `ok` and `consecutiveFailures` 0 on the source and the project; on a failure the stable name in `lastPollError`, `consecutiveFailures` + 1, and carry on with the next project and source (R4).
 
 Nothing about paging or a request is stored: a poll that is cut short by H7 simply leaves its projects with an older `lastPolledAt`, and the next run starts with the projects polled least recently.
