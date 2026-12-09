@@ -72,7 +72,7 @@ components:
 - **C8.** The database is `none` or one of the engines the product supports (`sqlserver` first). A database name must contain `{{env}}`, so two environments never share one.
 - **C9.** The host-name pool is required when a component is exposed, and every name must be free of every other template's pool, so one name never belongs to two templates.
 
-- **C10.** The text is read as **restricted YAML**: only maps, lists and text; no anchors or aliases, no custom tags, no merge keys, no repeated keys, no document longer than **65,000 characters** (characters, not bytes, the unit of the stored column) or nested deeper than a fixed depth. **Every plain value is read as text** (`on`, `1.0`, `no` and `0123` are the text they are, never a boolean or a number); a setting that needs a number or a size says so in the language (`port`, `memory`) and is read by the checker. A text that breaks these rules is an error with its path, like any other (V1).
+- **C10.** The text is read as **restricted YAML**: only maps, lists and text; no anchors or aliases, no custom tags, no merge keys, no repeated keys, no document longer than **65,000 characters** (Unicode characters, not bytes; counted by the checker, not by the column) or nested deeper than a fixed depth. **Every plain value is read as text** (`on`, `1.0`, `no` and `0123` are the text they are, never a boolean or a number); a setting that needs a number or a size says so in the language (`port`, `memory`) and is read by the checker. A text that breaks these rules is an error with its path, like any other (V1).
 
 ### Contract offered to other modules
 

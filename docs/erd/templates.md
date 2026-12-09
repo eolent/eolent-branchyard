@@ -45,7 +45,7 @@ Indexes: unique `(tenantId, nameKey)` (T1).
 
 ### HostName
 
-The pool of a template. It belongs to the template, not to a version, so addresses stay stable across versions, and it **can change** after versions are published; that is why K2 leaves it out of a version's definition and K4 serves it separately.
+The pool of a template. It belongs to the template, not to a version, so addresses stay stable across versions, and it **can change** after versions are published; that is why K2 leaves it out of a version's definition and K4 serves it separately. **A pool edit is guarded by the template's concurrency token (X1):** any change to a `HostName` row increments the parent `Template`'s `version` in the same transaction, the pool is saved as a whole under that token, and a stale token is refused, so two administrators cannot silently overwrite each other and "current" in K4 is something an edit can be detected against.
 
 | Column | Type | Null | Notes |
 |---|---|---|---|
@@ -145,5 +145,5 @@ A draft is never returned by a lookup for another module (K2).
 
 - **Never deleted.** A published version is never physically deleted (ADR 0009: `environments` holds its id). Drafts can be discarded, which deletes the draft row and its children. Templates are deactivated.
 - **Immutability** of a published version's rows is a rule of the domain layer and of the only write path (the data layer's version check), plus a test that every write operation refuses a non-draft; a database trigger is not used because it would differ between PostgreSQL and SQL Server.
-- **PostgreSQL** is the deployment database; the module uses the portable subset (filtered unique indexes exist in both products).
+- **PostgreSQL and SQL Server.** The module targets both products (its data contracts run on both); PostgreSQL is the deployment database. It uses the portable subset (filtered unique indexes exist in both products).
 - **Events and audit** are written through the platform's outbox; the module has no event table.
