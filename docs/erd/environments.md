@@ -1,0 +1,161 @@
+# ERD: Environments
+
+- **Module:** `environments`, tenant-scoped (every table has a `tenantId`; in the single-tenant deployment it always holds the built-in tenant)
+- **PRD:** [Environments](../prd/environments.md). Requirement ids (E2, D1 and so on) refer to it.
+- **Status:** Draft
+- **Date:** 2026-12-09
+
+## 1. Diagram
+
+```mermaid
+erDiagram
+    Environment ||--o{ Slot : has
+    Environment ||--o{ Deployment : "attempts"
+    Environment ||--o{ EnvironmentSecret : "needs"
+    Deployment ||--o{ DeploymentSlot : "used"
+```
+
+References to other modules are plain columns with no foreign key (ADR 0009): `templateId` and `templateVersionId` point into `templates`, `projectId` and `pullRequestId` into `sources`. Everything a running environment depends on is copied into this module's rows (snapshots), so nothing here needs those modules to be reachable to be shown.
+
+## 2. Conventions of every table
+
+| Column | Type | Meaning |
+|---|---|---|
+| `id` | uuid | Primary key, time-ordered (version 7) |
+| `tenantId` | uuid | The tenant. Part of every unique index. Every query filters by it |
+| `createdAt`, `updatedAt` | timestamp (UTC) | Maintained by the platform |
+| `version` | text | Concurrency token (X1). On Environment, Slot and Deployment |
+
+Every table has a unique key `(tenantId, id)`, and every foreign key between tables of this module includes `tenantId`; the keys below are written without it for readability. Comparison keys (`nameKey`) are computed by the application and stored.
+
+## 3. Settings, not tables
+
+The **limits** are settings of the Eolent settings module, not rows: `maxRunning` (1), `maxConcurrentBuilds` (1), `defaultExpiryWorkdays` (3), `maxExpiryWorkdays` (10), `destroyGraceWorkdays` (3), `syncIntervalSeconds` (60), `diskAlertPercent` (80). The engine's address and credential are a setting and a secret setting.
+
+## 4. Tables
+
+### Environment
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `name` | text(100) | no | Chosen by the person |
+| `nameKey` | text(100) | no | Comparison key of `name` |
+| `hostName` | text(20) | no | From the template's pool (E2); decides the addresses (E7) |
+| `templateId` | uuid | no | `templates` template. No foreign key |
+| `templateVersionId` | uuid | no | `templates` version it was created from. No foreign key |
+| `templateName` | text(100) | no | Snapshot |
+| `templateVersionNumber` | int | no | Snapshot |
+| `ownerSubject` | text(200) | no | The identity's subject of the owner (E3) |
+| `ownerName` | text(200) | no | The owner's display name when created. **Sensitive property** (not in events) |
+| `wantedState` | text | no | `running`, `stopped` or `destroyed` |
+| `observedState` | text | no | `unknown`, `creating`, `running`, `degraded`, `stopped`, `failed` or `destroyed` |
+| `observedAt` | timestamp | yes | When the engine last answered |
+| `observationNote` | text(500) | yes | A difference between the record and the engine, shown to the user |
+| `expiresAt` | timestamp | no | E5 |
+| `stoppedAt` | timestamp | yes | When it was last stopped; the grace period counts from it |
+| `destroyAt` | timestamp | yes | Computed from `stoppedAt` and the grace period |
+| `destroyedAt` | timestamp | yes | |
+| `databaseName` | text(100) | yes | Resolved database name (D6) |
+| `databaseLogin` | text(100) | yes | The environment's own login |
+| `engineStackName` | text(100) | yes | The engine's name for the environment's running files |
+| `queuedAt` | timestamp | yes | Set while the environment waits for capacity (D7) |
+
+Constraints: `wantedState` and `observedState` in their sets; `destroyedAt` is not null exactly when `wantedState` is `destroyed`; `destroyAt` is null unless `wantedState` is `stopped`.
+Indexes: unique `(tenantId, nameKey)` where `wantedState <> 'destroyed'` (E2); unique `(tenantId, hostName)` where `wantedState <> 'destroyed'` (E2); `(tenantId, wantedState, expiresAt)` for the expiry job; `(tenantId, wantedState, destroyAt)` for the destroy job; `(tenantId, queuedAt)` where `queuedAt` is not null for the queue.
+
+### Slot
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `environmentId` | uuid | no | Foreign key to Environment |
+| `componentName` | text(30) | no | Of the template version |
+| `position` | int | no | Start order |
+| `refKind` | text | no | `defaultBranch`, `branch` or `pullRequest` (L2) |
+| `follow` | bool | no | True only for a pull request that follows its head (L4) |
+| `projectId` | uuid | no | `sources` project. No foreign key |
+| `projectKey` | text(400) | no | Snapshot, `hostKey/repoKey` |
+| `cloneUrl` | text(500) | no | Snapshot |
+| `branch` | text(255) | no | Snapshot |
+| `commit` | text(64) | no | Snapshot: the commit the slot wants |
+| `pullRequestId` | uuid | yes | `sources` pull request. No foreign key |
+| `pullRequestNumber` | int | yes | Snapshot |
+| `pullRequestTitle` | text(500) | yes | Snapshot |
+| `deployedCommit` | text(64) | yes | The commit last deployed successfully |
+| `engineRepoName` | text(100) | yes | The engine's name for this slot's clone |
+
+Constraints: `refKind` in its set; `pullRequestId` and `pullRequestNumber` are not null exactly when `refKind` is `pullRequest`; `follow` is false unless `refKind` is `pullRequest`.
+Indexes: unique `(tenantId, environmentId, componentName)` (L1); `(tenantId, pullRequestId)` where not null, for the lookup of K1 and for the follow job.
+
+### Deployment
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `environmentId` | uuid | no | Foreign key to Environment |
+| `sequence` | int | no | 1, 2, ... per environment |
+| `reason` | text | no | `create`, `setSlot`, `follow`, `start`, `redeploy` |
+| `requestedBySubject` | text(200) | yes | Null when requested by a job |
+| `state` | text | no | `queued`, `building`, `starting`, `succeeded`, `failed`, `cancelled` or `superseded` (D2) |
+| `requestedAt` | timestamp | no | The queue is ordered by it (D7, D8) |
+| `startedAt` | timestamp | yes | |
+| `finishedAt` | timestamp | yes | |
+| `failureCode` | text(100) | yes | Stable code |
+| `failureSummary` | text(500) | yes | Without secrets |
+| `engineUpdateId` | text(100) | yes | The engine's record of this run |
+| `logTail` | text(64000) | yes | The end of the log, kept after destroy (D2) |
+| `composeText` | text(200000) | yes | The rendering with secrets replaced by placeholders (D5) |
+| `composeDigest` | text(64) | yes | SHA-256 of `composeText` |
+
+Constraints: `state` and `reason` in their sets; `finishedAt` is not null exactly when `state` is `succeeded`, `failed`, `cancelled` or `superseded`; `failureCode` only when `state` is `failed`.
+Indexes: unique `(tenantId, environmentId, sequence)`; unique `(tenantId, environmentId)` where `state in ('building','starting')` (D1: one running); unique `(tenantId, environmentId)` where `state = 'queued'` (D1: one waiting); `(tenantId, state, requestedAt)` for the queue of D7 and D8.
+
+### DeploymentSlot
+
+The commits a deployment used (D2).
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `deploymentId` | uuid | no | Foreign key to Deployment |
+| `componentName` | text(30) | no | |
+| `projectKey` | text(400) | no | |
+| `branch` | text(255) | no | |
+| `commit` | text(64) | no | |
+| `pullRequestNumber` | int | yes | |
+
+Indexes: unique `(tenantId, deploymentId, componentName)`.
+
+### EnvironmentSecret
+
+Names the secrets an environment owns; the **values** are secret settings (ADR 0020), never a column.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `environmentId` | uuid | no | Foreign key to Environment |
+| `name` | text(100) | no | The template's secret name |
+| `settingName` | text(200) | no | The name of the secret setting that holds the value |
+
+Indexes: unique `(tenantId, environmentId, name)`.
+
+## 5. What the database enforces, and what it cannot
+
+The database enforces: the one name and one host name per living environment (E2), one running and one waiting deployment per environment (D1), one slot per component (L1), the shape of a slot and a deployment's final states. It cannot enforce:
+
+- **The running limit and the build limit (D7, D8, X2).** They count rows across the table. The check and the change run in one **serialisable transaction** on the environment rows that count (taking a lock on a single "capacity" row, an advisory lock, or a serialisable isolation level, whichever the data layer provides on both products), and a contract test runs two writers that must not both pass.
+- **That a pull request is not from a fork or still open (L3),** that a template version is published (E1), that a repository is still active: these are answers of other modules, checked in the domain layer at the moment of the change and stored as snapshots.
+- **That the engine's state matches (E4):** the observed columns are set from the engine's answers by the sync job and shown, never trusted as the record of what should exist.
+
+## 6. Lookups and the contract
+
+| Lookup | Served by |
+|---|---|
+| Get by id, list (filter by state, owner, template) | primary key; `(tenantId, wantedState, expiresAt)`; owner and template scans over a small table |
+| Environments that have a slot on given pull requests (K1) | `(tenantId, pullRequestId)` on Slot, joined to Environment; destroyed ones are left out |
+| Expiring, to destroy, to follow | the three indexes above and `(tenantId, pullRequestId)` |
+| The queue | `(tenantId, state, requestedAt)` on Deployment and `(tenantId, queuedAt)` on Environment |
+| Free host names of a template | the template's pool (from `templates`) minus the host names of living environments |
+
+## 7. Notes for the implementations
+
+- **Destroyed environments are kept** (history, audit), with their name and host name released through the partial unique indexes. Their deployments, slots and log tails are kept; secrets are deleted when the environment is destroyed (the `EnvironmentSecret` rows and the secret settings they name).
+- **Never trust the engine for secrets:** the engine receives the real rendering inside its stack; Branchyard keeps only the placeholder version.
+- **PostgreSQL** is the deployment database; the module uses the portable subset (filtered unique indexes exist in both products).
+- **Events and audit** are written through the platform's outbox in the same transaction as the change; the module has no event table.

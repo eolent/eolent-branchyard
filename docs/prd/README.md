@@ -6,5 +6,6 @@ A PRD states **what a module is for and what it must do**, in the words of its u
 |---|---|---|
 | [Sources](sources.md) | `sources`: code hosts, repositories and open pull requests | Draft |
 | [Templates](templates.md) | `templates`: descriptions of runnable systems, checked and versioned | Draft |
+| [Environments](environments.md) | `environments`: running copies of a template, slots, deployments, limits and expiry | Draft |
 
 How the modules fit together: [docs/modules.md](../modules.md).

@@ -6,3 +6,4 @@ An ERD states the tables of a module, their types and keys, and which rules the 
 |---|---|---|
 | [Sources](sources.md) | `sources` | Draft |
 | [Templates](templates.md) | `templates` | Draft |
+| [Environments](environments.md) | `environments` | Draft |
