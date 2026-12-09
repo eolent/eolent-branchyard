@@ -1,2 +1,24 @@
-# eolent-branchyard
-Branchyard: on-demand environments to test open pull requests of several projects together, built on Eolent
+# Branchyard
+
+On-demand environments to test open pull requests of several projects **together**. Branchyard lists the open pull requests of your repositories, lets a person create an environment from a template, pick per component which branch runs there, and deploy it on one server. It is built on [Eolent](https://github.com/eolent/eolent), and this repository is also the story of how: see [docs/building-on-eolent.md](docs/building-on-eolent.md).
+
+> **Status: planning and first build.** Nothing is released. The design is in [docs/design.md](docs/design.md).
+
+## What it is
+
+- A web application (an Eolent .NET API and React web) that holds the decisions: pull requests, templates, environments, who may do what, expiry, audit.
+- Driven through an engine, [Komodo](https://komo.do/) (a separate GPL-3.0 program that Branchyard only calls over its HTTP API), that clones repositories at a commit and runs one Docker Compose file per environment.
+- One server, reachable only from the addresses you allow. Environments contain builds that are not public, so Branchyard is built to sit on a private network.
+
+## Layout (grows with the milestones)
+
+| Path | What |
+|---|---|
+| `docs/design.md` | The design |
+| `docs/building-on-eolent.md` | The build journal: per change, what Eolent gave for free and what had to be written |
+| `infra/` | Generic, parameterised infrastructure (added in the infrastructure milestone) |
+| `src/` | The application (added in the application milestones) |
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Every commit is signed off. Licence: Apache-2.0.
