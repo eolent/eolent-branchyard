@@ -16,7 +16,7 @@ On-demand environments to test open pull requests of several projects **together
 |---|---|
 | `docs/design.md` | The design |
 | `docs/building-on-eolent.md` | The build journal: per change, what Eolent gave for free and what had to be written |
-| `infra/` | Generic, parameterised infrastructure (added in the infrastructure milestone) |
+| `host/` | Scripts that turn any Ubuntu server into a Branchyard host: Docker, firewall rules, the engine, the proxy, the shared database, backups |
 | `src/` | The application (added in the application milestones) |
 
 ## Contributing
