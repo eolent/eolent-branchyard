@@ -13,7 +13,7 @@ erDiagram
     Project ||--o{ PullRequest : has
 ```
 
-Nothing in this module has a foreign key to another module, and no other module has one to this module (ADR 0009). The credential of a source is not in any table: it is a secret setting, and the `Source` row only names it.
+Nothing in this module has a foreign key to another module, and no other module has one to this module (ADR 0009). The credential of a source is a column of the `Source` row, **encrypted** by the platform's secret mechanism, write-only: no query selects it into a result and no API returns it (S1).
 
 ## 2. Conventions of every table
 
@@ -41,10 +41,11 @@ There is no `legacyId`: nothing is migrated into this module.
 | `nameKey` | text(100) | no | Comparison key of `name` |
 | `baseUrl` | text(500) | no | Absolute address of the host, without a trailing slash |
 | `baseUrlKey` | text(500) | no | Comparison key of `baseUrl` |
-| `authScheme` | text | no | `basic` or `bearer` (H3) |
+| `authScheme` | text | no | `basic` in v1; `bearer` is reserved for a server that has tokens (H3) |
 | `username` | text(200) | yes | The user name of `basic`; an identifier, not a secret. Null for `bearer` |
 | `serverVersion` | text(50) | yes | The host's version as the last connection test (S3) reported it (H6). Information, never trusted for logic beyond choosing how to read answers |
-| `credentialSetting` | text(200) | no | The **name** of the secret setting that holds the credential (S1). Never the value. **Provisional:** it follows the fallback of the PRD's question 1 (one secret setting per source, named `sources.credential.<sourceId>`); if Eolent's settings module offers a secret per record, this column goes away |
+| `credentialEncrypted` | bytea / varbinary | no | The password, encrypted by the platform's secret mechanism (S1). Written by create and by replacing the credential, never read back by an API or a lookup; read only by the code host client when it makes a call |
+| `credentialSetAt` | timestamp | no | When the credential was last set; shown to the administrator, so they can see whether it is old (the value never is) |
 | `status` | text | no | `active` or `deactivated` |
 | `lastPolledAt` | timestamp | yes | Start of the last poll of this source, by the schedule or by a refresh. R7 refuses a refresh within ten seconds of it |
 | `lastPollStatus` | text | no | `never`, `ok` or `failed` |
@@ -118,7 +119,7 @@ A project's or a source's failure is written to its `lastPoll*` columns in a sep
 | Resolve a project by key (K5) | with the source's name: `Source.nameKey` to `sourceId`, then the unique index `(tenantId, sourceId, hostKey, repoKey)`, which finds one row or none; without it, a search on `(tenantId, hostKey, repoKey)`: no row, one row, or the stable error `ambiguous` |
 | Branch lookup (K3) | no table: the adapter asks the host at that moment |
 
-Every result carries `status` or `state`, never the credential setting's name.
+Every result carries `status` or `state`, never anything of the credential.
 
 ## 6. Notes for the implementations
 
@@ -140,13 +141,13 @@ flowchart LR
     C -->|HTTPS over the private network| H[(Code host)]
     P --> S[(Source, Project, PullRequest)]
     P -->|outbox, same transaction| E[events]
-    C -.-> K[(secret setting:<br/>credential)]
+    C -.-> K[(Source.credentialEncrypted)]
 ```
 
 - **The job** is declared in the module's manifest (R1: every two minutes, working days, 06:00–22:00 Berlin time). It runs inside the application as the `system` actor, names itself in the audit trail (`x-component`) and sets the tenant explicitly before it touches a tenant-scoped table (in the single-tenant deployment: the built-in tenant). The scheduler's claim lets one instance run it at a time; R3 makes a second run harmless anyway.
 - **The poll service** (Application layer) holds the logic of section 4 and knows only the interface below, the module's stores and the outbox. It does not know HTTP.
 - **The client** (Infrastructure layer) implements the interface for one product. It is registered with the platform's outside-call package, which gives it the time limits, the repeat rule for reads, the circuit and the redirect rule of H4. It is registered **without** the private-address guard (H8).
-- **The credential** is read from the secret setting named by `Source.credentialSetting` when a call is made, put into the authorisation of that request, and not kept.
+- **The credential** is read from `Source.credentialEncrypted` and decrypted when a call is made, put into the authorisation of that request, and not kept.
 
 ### The interface
 
@@ -160,7 +161,7 @@ The module's own types; no product type crosses it (H2).
 | `GetPullRequest(connection, project, number)` | one pull request with its state | the poll, for one that vanished from the list (R2) |
 | `GetBranchHead(connection, project, branch)` | the head commit of a branch, or `notFound` | K3 |
 
-`connection` is a value made for the call and never stored: the source's base address, the authentication scheme, the user name and the credential read from its secret setting. A failure is one of the names of H5.
+`connection` is a value made for the call and never stored: the source's base address, the authentication scheme, the user name and the credential decrypted from the source's row. A failure is one of the names of H5.
 
 ### What the Bitbucket Server client reads
 
