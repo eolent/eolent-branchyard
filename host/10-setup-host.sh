@@ -67,7 +67,10 @@ apt-get install -y -q docker-ce docker-ce-cli containerd.io docker-buildx-plugin
 systemctl enable --now docker
 
 echo "== Unattended security upgrades"
+printf 'APT::Periodic::Update-Package-Lists "1";\nAPT::Periodic::Unattended-Upgrade "1";\n' > /etc/apt/apt.conf.d/20auto-upgrades
 systemctl enable --now unattended-upgrades
+[ "$(apt-config dump | grep '^APT::Periodic::Unattended-Upgrade ')" = 'APT::Periodic::Unattended-Upgrade "1";' ] \
+  || { echo "ERROR: unattended upgrades are not switched on." >&2; exit 1; }
 
 echo "== Check"
 docker info --format 'Docker {{.ServerVersion}}, data root {{.DockerRootDir}}'
