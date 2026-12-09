@@ -57,10 +57,11 @@ A person who wants to test a change needs to see the open pull requests of sever
 
 ### Contract offered to other modules
 
-- **K1.** The Contracts offer, for projects and for pull requests: **get by id**, **get many by ids** and **search**. Every result carries the state, and whether the record is active.
+- **K1.** The Contracts offer, for projects and for pull requests: **get by id**, **get many by ids** and **search** (and K5). Every result carries the state, and whether the record is active.
 - **K2.** A pull request lookup returns what a consumer snapshots: the project's clone address and display name, the source branch, the head commit, the number, the title, the state, whether it is from a fork, and the source's kind. Nothing else is promised.
 - **K3.** A **branch lookup** (project and branch name) asks the code host at that moment, not the stored copy, and answers the branch's head commit, or a stable error code when the branch does not exist or the host cannot be reached.
 - **K4.** A credential never leaves the module: no lookup returns it, and no other module reads the secret setting.
+- **K5.** A **resolve by key** lookup answers a project from its host key and repository key (and, when two sources have the same repository key, the source's display name). A template names its repositories this way, so it can be written by a person and resolved to ids when it is published.
 
 ### Concurrency and repeats
 
@@ -113,7 +114,7 @@ There is no row-level restriction: whoever may read pull requests reads all stor
 | S1, K4 | Architecture test that the module's Contracts expose no credential type; a test that no operation, log, audit entry or event carries the credential |
 | S3, S4, S5, P2, P3, P4, R2, R4, R5, R6, R7, R8 | Domain and acceptance tests of the module, with the code host adapter replaced by recorded answers |
 | R1 | The module manifest's `jobs` entry, checked by `npm run validate` and the manifest checks, and a test of the poll against two sources, one of which fails |
-| K1, K2 | The module's Contracts tests |
+| K1, K2, K5 | The module's Contracts tests |
 | K3 | A test with the adapter replaced by a fake that answers found, missing and unreachable |
 | X1 | The black-box conformance suite for concurrency and idempotency |
 | Permissions, events | The module manifest, validated by the manifest checks |

@@ -69,7 +69,7 @@ Indexes: unique `(tenantId, nameKey)` and unique `(tenantId, kind, baseUrlKey)` 
 | `lastPollError` | text(500) | yes | As on Source |
 
 Constraints: `status` and `lastPollStatus` in their sets; `isFollowed` is false when `status` is `deactivated` (P4).
-Indexes: unique `(tenantId, sourceId, hostKey, repoKey)` (P1); `(tenantId, sourceId, isFollowed)` for the poll.
+Indexes: unique `(tenantId, sourceId, hostKey, repoKey)` (P1); `(tenantId, hostKey, repoKey)` for resolving by key without a source (K5); `(tenantId, sourceId, isFollowed)` for the poll.
 
 ### PullRequest
 
@@ -112,6 +112,7 @@ A project's or a source's failure is written to its `lastPoll*` columns in a sep
 | Get by id, get many by ids (project, pull request) | primary key |
 | Search pull requests (K1, R6) | `(tenantId, state, updatedAtHost)`, `(tenantId, projectId, state)`; text over title, branch names and author with a case-insensitive `ToLower()` on both sides |
 | Search projects | `(tenantId, sourceId, hostKey, repoKey)` and the display name |
+| Resolve a project by key (K5) | the unique index `(tenantId, sourceId, hostKey, repoKey)`; without a source, a search on `(tenantId, hostKey, repoKey)` that must find one row or says it is ambiguous |
 | Branch lookup (K3) | no table: the adapter asks the host at that moment |
 
 Every result carries `status` or `state`, never the credential setting's name.
