@@ -40,7 +40,7 @@ components:
               env: { ConnectionStrings__Main: "{{database.connectionString}}" } }
   api:      { after: migrator, project: acme/shop-api, port: 8080, expose: true,
               memory: 1g,
-              env: { ConnectionStrings__Main: "{{database.connectionString}}", CorsOrigins__0: "{{web.url}}" } }
+              env: { ConnectionStrings__Main: "{{database.connectionString}}" } }
   web:      { after: api, project: acme/shop-web, port: 8080, expose: true,
               env: { API_URL: "{{api.url}}" } }
 ```
@@ -75,8 +75,9 @@ components:
 ### Contract offered to other modules
 
 - **K1.** The Contracts offer, for templates and for versions: **get by id**, **get many by ids** and **search**. Every result carries the state.
-- **K2.** A version lookup of a **published or retired** version returns its **normalised definition** as a structured value: the components in start order with their kind, repository (project id and key) or image, ports, exposure, one-time flag, limits, environment settings and `after`; the database; the host-name pool; and the digest. A draft is never offered to another module.
+- **K2.** A version lookup of a **published or retired** version returns its **normalised definition** as a structured value: the components in start order with their kind, repository (project id and key) or image, ports, exposure, one-time flag, limits, environment settings and `after`; the database and the digest. A draft is never offered to another module. The **host-name pool is not part of a version**: it belongs to the template and can change, so it is offered by K4.
 - **K3.** A published version's lookup answers the same value for as long as the version exists; it never changes (V3).
+- **K4.** A template lookup returns the template's **current** host-name pool, in order. It is current, not frozen: `environments` reads it when it creates an environment and keeps the name it chose.
 
 ### Concurrency and repeats
 
@@ -124,7 +125,7 @@ The viewer and tester roles get `Read`; the administrator gets everything.
 |---|---|
 | T1 (names), C9 | Unique indexes (see the [ERD](../erd/templates.md)) and a contract test where two writers race |
 | V2 | A unique index: one draft per template |
-| V3, K3 | A check constraint that a published version has a number, a digest and a time, a test that saving a published version is refused, and a test that the digest is stable |
+| V3, K3, K4 | A check constraint that a published version has a number, a digest and a time, a test that saving a published version is refused, and a test that the digest is stable |
 | C1–C8 | A table-driven test of the checker with one case per rule and a fixture of valid templates; a test that every setting the language defines is covered by a renderer golden file |
 | C5 | A test that each setting on the list of refused ones is refused, and an architecture test that the checker's list of known settings is the renderer's list |
 | T2, V1, V4, V5 | Domain and acceptance tests of the module |

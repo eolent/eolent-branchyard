@@ -75,7 +75,7 @@ Each module declares its own permissions following the permission contract; the 
 ## 6. Flows across modules
 
 1. **Poll.** `sources` job → code host adapter → PullRequest rows; a changed head commit publishes `sources.pull-request.updated`.
-2. **Create an environment.** A tester picks a template; `environments` looks the template version up through `templates`, which also says the template's **host-name pool** (a list owned by `templates`, an entity of the template and not of one version, and part of the version lookup's answer); `environments` takes a free name from it, one not held by another living environment, and creates the Environment.
+2. **Create an environment.** A tester picks a template; `environments` looks the template version up through `templates`, and the template's **host-name pool** (a list owned by `templates`, an entity of the template and not of one version, returned by the template lookup and not frozen into a version); `environments` takes a free name from it, one not held by another living environment, and creates the Environment.
 3. **Set a slot.** The tester picks a pull request or branch per component; `environments` resolves it through `sources` and stores the snapshot in the Slot.
 4. **Deploy.** `environments` renders the Compose file, asks the engine to clone, build and start, and follows the status. Failure is recorded on the Deployment; it never changes the Slot.
 5. **Follow.** On `sources.pull-request.updated`, `environments` redeploys the slots that follow that pull request.
