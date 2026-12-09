@@ -124,7 +124,7 @@ Every result carries `status` or `state`, never anything of the credential.
 ## 6. Notes for the implementations
 
 - **Never deleted.** The application never physically deletes a Source, Project or PullRequest (ADR 0009: another module may hold their ids). Closed pull requests accumulate slowly (hundreds a year for a team) and are cheap; archiving can come later without a schema change.
-- **PostgreSQL.** The deployment database is PostgreSQL. The module uses only the portable subset of Eolent's data layer (filtered unique indexes work on both products), so the data contracts can run on SQL Server too.
+- **PostgreSQL.** The deployment database is PostgreSQL. The module uses only the portable subset of Eolent's data layer: its indexes are plain unique and ordinary indexes (it needs no filtered or partial index), so the data contracts can run on SQL Server too.
 - **Events and audit** are written through the platform's outbox; this module has no event table of its own. Poll runs are kept by the jobs module, not here.
 - **Time.** All timestamps are UTC; the poll's working-day window is the job's schedule, not data.
 
