@@ -45,8 +45,8 @@ jobs:
           PR_AUTHOR: ${{ github.event.pull_request.user.login }}
           REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
-          # Files a Dependabot update in this repository may change (ADR 0002). Keep in step with .github/dependabot.yml.
-          DEPENDABOT_PATHS: '^\.github/workflows/[^/]+\.ya?ml$'
+          # Files a Dependabot update in this repository may change (ADR 0002 of the hub, eolent/eolent). The dco.yml and leak-check workflows are never exempt, so an exempt commit cannot change the checks that gate merges. Keep in step with .github/dependabot.yml.
+          DEPENDABOT_PATHS: '^\.github/workflows/(ci|release)\.ya?ml$'
         run: |
           missing=0
           dependabot_email='49699333+dependabot[bot]@users.noreply.github.com'
@@ -85,7 +85,7 @@ jobs:
           done
           if [ "$missing" -ne 0 ]; then
             echo "Every commit needs a sign-off. Use 'git commit -s', or 'git rebase --signoff main' for existing commits."
-            echo "See CONTRIBUTING.md and docs/adr/0002-developer-certificate-of-origin.md."
+            echo "See CONTRIBUTING.md and ADR 0002 in the hub: https://github.com/eolent/eolent/blob/main/docs/adr/0002-developer-certificate-of-origin.md"
             exit 1
           fi
           echo "All commits are signed off."

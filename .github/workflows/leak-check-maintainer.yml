@@ -41,13 +41,14 @@ jobs:
           export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.extraheader
           GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')"
           export GIT_CONFIG_VALUE_0
-          git fetch -q --no-tags "$SERVER/$REPO" "$base" "refs/pull/$PR/head"
+          git fetch -q --no-tags "$SERVER/$REPO" "refs/pull/$PR/head"
           [ "$(git rev-parse FETCH_HEAD)" = "$head" ] || { echo "::error::The pull request moved while it was scanned; run again."; exit 1; }
+          git fetch -q --no-tags "$SERVER/$REPO" "$base"
           printf '%s\n' "$DENYLIST" | sed '/^[[:space:]]*$/d' > "$RUNNER_TEMP/denylist"
           {
             printf '%s\n%s\n' "$title" "$body"
             git log --format=%B "$base..$head"
-            git diff --unified=0 "$base...$head" | grep -E '^(\+[^+]|\+$|\+\+\+ )' || true
+            git diff --unified=0 "$base...$head" | grep -E '^\+' || true
             git diff --name-only "$base...$head"
           } > "$RUNNER_TEMP/scanned"
           hits=$(grep -c -i -E -f "$RUNNER_TEMP/denylist" "$RUNNER_TEMP/scanned" || true)

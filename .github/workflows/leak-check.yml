@@ -55,7 +55,7 @@ jobs:
           {
             printf '%s\n%s\n' "$PR_TITLE" "$PR_BODY"
             git log --format=%B "$BASE_SHA..$HEAD_SHA"
-            git diff --unified=0 "$BASE_SHA...$HEAD_SHA" | grep -E '^(\+[^+]|\+$|\+\+\+ )' || true
+            git diff --unified=0 "$BASE_SHA...$HEAD_SHA" | grep -E '^\+' || true
             git diff --name-only "$BASE_SHA...$HEAD_SHA"
           } > "$RUNNER_TEMP/scanned"
           # Only the number of matching lines is printed, never the match: the log of a public repository is public.
