@@ -62,9 +62,9 @@ Indexes: unique `(tenantId, name)` (C9: one name never belongs to two templates,
 | `templateId` | uuid | no | Foreign key to Template |
 | `state` | text | no | `draft`, `published` or `retired` |
 | `number` | int | yes | Null while a draft; the next number of the template when published (V3) |
-| `definitionText` | text(65000) | no | The text exactly as saved (V5). The limit of C10 is 65,000 **characters**, the same unit as this column |
+| `definitionText` | text (unbounded: PostgreSQL `text`, SQL Server `nvarchar(max)`) | no | The text exactly as saved (V5). **The limit of C10, 65,000 characters, is enforced by the checker, not by the column**, and counted in Unicode characters (code points), so the rule does not depend on how a database counts (UTF-16 units on SQL Server) |
 | `definitionDigest` | text(64) | yes | SHA-256 of `definitionText`, set when published (V3) |
-| `databaseEngine` | text | yes | `none` or `sqlserver`; null while the draft has errors |
+| `databaseEngine` | text | yes | `none` or `sqlserver`. Set by the checker when a draft is saved without errors; **publishing requires it** and the database requires it for published and retired versions |
 | `databaseNamePattern` | text(100) | yes | Contains `{{env}}` (C8) |
 | `errorCount` | int | no | Number of errors of the last check; 0 for a publishable draft |
 | `publishedAt` | timestamp | yes | |
