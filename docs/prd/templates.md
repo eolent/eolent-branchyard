@@ -115,7 +115,7 @@ The viewer and tester roles get `Read`; the administrator gets everything.
 
 ## 9. Open questions
 
-1. **Shape of the text.** YAML is proposed because the example reads best in it; the stored form is the text plus its normalised structure. If a YAML parser's quirks (implicit typing) cause trouble, JSON is the fallback with no change to the requirements.
+1. **Shape of the text: decided 2026-12-09, YAML.** The stored form is the text plus its normalised structure. To keep YAML's quirks out (implicit typing, anchors), C10 says how it is read.
 2. **Repository that later disappears.** Existing published versions keep the project's id and key. Whether `environments` may still create an environment from such a version is decided in its PRD.
 3. **Ceilings for limits (C7)** are installation settings; their defaults are decided in the first build.
 
