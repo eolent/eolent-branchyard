@@ -62,7 +62,7 @@ Indexes: unique `(tenantId, name)` (C9: one name never belongs to two templates,
 | `templateId` | uuid | no | Foreign key to Template |
 | `state` | text | no | `draft`, `published` or `retired` |
 | `number` | int | yes | Null while a draft; the next number of the template when published (V3) |
-| `definitionText` | text(65000) | no | The text exactly as saved (V5) |
+| `definitionText` | text(65000) | no | The text exactly as saved (V5). The limit of C10 is 65,000 **characters**, the same unit as this column |
 | `definitionDigest` | text(64) | yes | SHA-256 of `definitionText`, set when published (V3) |
 | `databaseEngine` | text | yes | `none` or `sqlserver`; null while the draft has errors |
 | `databaseNamePattern` | text(100) | yes | Contains `{{env}}` (C8) |
