@@ -165,7 +165,7 @@ The module's own types; no product type crosses it (H2).
 
 ### What the Bitbucket Server client reads
 
-The client maps the host's REST interface (version 1.0 of its API) to the types above. The shape, to be **verified against the real server in the first build** (PRD question 2):
+The client maps the host's REST interface (version 1.0 of its API) to the types above. The oldest server is **Bitbucket Server 4.4.1** (PRD H6); the shape below is to be **verified against a real 4.4.1 server in the first build** (PRD question 2):
 
 | Operation | The host's request (roughly) | Paging |
 |---|---|---|
