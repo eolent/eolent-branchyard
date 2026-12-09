@@ -68,13 +68,13 @@ Each module declares its own permissions following the permission contract; the 
 
 ## 5. Outside the modules
 
-- **Code host adapters** (Bitbucket Server first, GitHub later) are an interface in `sources` with one implementation per product, tested against recorded answers (ADR 0022).
+- **Code host clients** (Bitbucket Server first, GitHub later) are an interface in `sources` with one implementation per product. A client runs **inside the application**, called by the module's poll job, over the private network; it is Eolent's usual "typed client of an outside service" with its credential in a secret setting. Nothing outside the application posts pull requests, and the supported hosts have no webhooks (see the [Sources PRD](prd/sources.md), "Reaching the code host").
 - **The Compose renderer** is pure code in `environments`: template version plus slots in, one Compose file out, with an allowlist of Compose settings. It has no I/O, so it is tested with golden files.
 - **The container engine adapter** (`IEnvironmentEngine`, Komodo first) is an interface in `environments` with one implementation that calls the engine's HTTP API.
 
 ## 6. Flows across modules
 
-1. **Poll.** `sources` job → code host adapter → PullRequest rows; a changed head commit publishes `sources.pull-request.updated`.
+1. **Poll.** `sources` job → code host client → PullRequest rows; a changed head commit publishes `sources.pull-request.updated`.
 2. **Create an environment.** A tester picks a template; `environments` looks the template version up through `templates`, which also says the template's **host-name pool** (a list owned by `templates`, an entity of the template and not of one version, and part of the version lookup's answer); `environments` takes a free name from it, one not held by another living environment, and creates the Environment.
 3. **Set a slot.** The tester picks a pull request or branch per component; `environments` resolves it through `sources` and stores the snapshot in the Slot.
 4. **Deploy.** `environments` renders the Compose file, asks the engine to clone, build and start, and follows the status. Failure is recorded on the Deployment; it never changes the Slot.

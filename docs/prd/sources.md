@@ -26,6 +26,7 @@ A person who wants to test a change needs to see the open pull requests of sever
 - **Project.** One repository on a source, identified by the host's own key and name (for Bitbucket Server a project key and a repository slug). It is **followed** or not; only followed projects are polled.
 - **Pull request.** An open (or once-open) pull request of a project, with its number, title, author's display name, source branch, target branch, head commit, state and a link to the host. A pull request from a **fork** (its source branch lives in a different repository than its target) is listed and flagged, because Branchyard does not deploy code of repositories it does not follow.
 - **Poll.** One run of the job that asks every active source for the open pull requests of its followed projects.
+- **Code host client.** The code in this module that speaks a code host's own interface (its REST API). One implementation per product, behind one interface, so the rest of the module never sees a product's wire format. It runs inside the application, started by the poll job; no other program is involved.
 
 ## 4. Requirements
 
@@ -54,6 +55,20 @@ A person who wants to test a change needs to see the open pull requests of sever
 - **R6.** The list of pull requests can be filtered by project, by state (open by default), by text in the title, the branch names or the author, and is ordered by the host's last update, newest first. A blank filter value filters nothing.
 - **R7.** A person with the right can **refresh** one project or one source at once. A refresh of the same source is refused with a clear message when the previous one started less than ten seconds ago.
 - **R8.** Only metadata is stored: no source code, no diffs, no comments. The author's name is personal data of the code host's users: it is marked as sensitive and no event carries it.
+
+### Reaching the code host
+
+The code hosts Branchyard has to support are **old, self-hosted Bitbucket Server installations**, behind a private network. They have **no webhooks**, and an old one may have **no personal access tokens** (only a user name and password), so polling is the only way to learn of a change, and the module has to cope with an old interface.
+
+- **H1.** The module learns of pull requests **only by asking the host** (polling, R1) from inside the application, through the code host client. No program outside the application posts pull requests into Branchyard, and the code host is never asked to call Branchyard: the application server reaches the host over the private network, and nothing inbound is needed.
+- **H2.** The client is the **only code** that knows a product's wire format: its addresses, its paging, its field names and its authentication. Everything else in the module (the poll, the lookups, the screens) works with the module's own types. Adding a product means writing one client, nothing else.
+- **H3.** **Authentication** is chosen per source: `basic` (a user name and a password) or `bearer` (a token). The user name is stored with the source; the password or token is stored as the secret of S1. The client builds the authorisation of each request from them and never logs, returns or stores it anywhere else.
+- **H4.** Every call has a **time limit** and a **limit on how often it is repeated**; only a request that reads is ever repeated, and not more than the platform's rule says. A host that fails repeatedly is **not called for a while** (a circuit that opens), so a host that is down does not hold up every poll for its full time limit. Redirects are not followed. These are the platform's rules for calls to outside services, applied here and not rewritten.
+- **H5.** **Failures have stable names.** The client reports one of: `unreachable` (nothing answers: the network path, the VPN or the host is down), `refused` (the host answers and refuses the connection), `unauthorised`, `notFound`, `rateLimited`, `unsupportedAnswer` (the host answered something the client cannot read) and `failed` (anything else). The name, never the host's text, goes into the record of S5 and into a log line (with the address without its query, the project, the status and the time taken). A host that is **unreachable for hours** (a reboot, the tunnel down) is normal: the polls of that source fail with `unreachable`, nothing else is affected, and the next poll after it returns catches up completely, because a poll reads the whole current list and not a list of changes.
+- **H6.** **Old servers.** The client reads the answers of the oldest server version the installation runs, tolerates fields it does not know, and accepts the known differences between versions (for example a field that was renamed). Which versions are supported is **recorded in the source** when its connection is tested (S3) and stated by the module's documentation; an answer outside what the client can read fails that project's poll with `unsupportedAnswer`, never silently with partial data.
+- **H7.** **Load is bounded.** A poll asks the host for the open pull requests of one project in pages, with a limit on the number of requests per source and poll (a setting). A pull request that is no longer in the list is asked for **individually** to learn what became of it (R2); a poll that would exceed the limit stops, marks the rest of the projects as not yet polled and continues in the next run.
+- **H8.** **Private addresses.** The platform can refuse calls to private addresses, which protects against a tenant making the application call an internal service. The code hosts here **are** on a private network, so the code host client is registered **without** that protection, and the only protection is that the address of a source can be set only with the permission to create or change a source (an administrator). This is a deliberate exception, written here so it is not a surprise.
+- **H9.** **The client is tested without the host.** It is tested with answers recorded from a real host of each supported version (with credentials and personal data removed) in place of the network, one test per failure of H5 and one per difference between versions of H6, and one smoke test against a real host before a release.
 
 ### Contract offered to other modules
 
@@ -94,8 +109,8 @@ There is no row-level restriction: whoever may read pull requests reads all stor
 
 ## 8. Out of scope for v1
 
-- Code hosts other than Bitbucket Server. The adapter is an interface with one implementation per product, so GitHub is an addition, not a change.
-- Webhooks from the code host (the server accepts no inbound traffic from them); polling only.
+- Code hosts other than Bitbucket Server. The code host client is an interface with one implementation per product (H2), so GitHub is an addition, not a change.
+- Webhooks from the code host: the supported hosts have none (H1), so polling is the only source.
 - Writing back to the code host: comments, build statuses, labels.
 - Comments, reviews, diffs, files and commits of a pull request, and any git operation. Cloning is the container engine's job.
 - Deleting a source, a project or a pull request.
@@ -103,8 +118,9 @@ There is no row-level restriction: whoever may read pull requests reads all stor
 ## 9. Open questions
 
 1. **A credential per source.** Eolent's secret settings are named per application or tenant. Does a module get one secret per record (one per source)? If not, the fallback is one secret setting per source with a key built from the source's id (`sources.credential.<sourceId>`), kept by the module. To be checked against the settings module before the ERD is built.
-2. **Rate limits of the code host.** Bitbucket Server answers per-repository pull request lists; with many followed projects, a poll every two minutes may need to be spread. Decided by measuring in the first build, not by this PRD; R1 only fixes the nominal interval.
-3. **Pull requests to branches other than the default.** v1 lists all open pull requests of a followed project whatever their target.
+2. **Which server versions.** The oldest version to support, and the exact answers it gives (field names, paging, whether it has tokens), are found by trying a real server in the first build; H6 and H7 are written so that this changes the client, not the requirements.
+3. **Rate limits of the code host.** Bitbucket Server answers per-repository pull request lists; with many followed projects, a poll every two minutes may need to be spread. Decided by measuring in the first build, not by this PRD; R1 only fixes the nominal interval.
+4. **Pull requests to branches other than the default.** v1 lists all open pull requests of a followed project whatever their target.
 
 ## 10. Enforced by
 
@@ -112,9 +128,11 @@ There is no row-level restriction: whoever may read pull requests reads all stor
 |---|---|
 | S2, P1 (at most once), R3 | Unique indexes (see the [ERD](../erd/sources.md)) and a contract test where two writers race |
 | S1, K4 | Architecture test that the module's Contracts expose no credential type; a test that no operation, log, audit entry or event carries the credential |
-| S3, S4, S5, P2, P3, P4, R2, R4, R5, R6, R7, R8 | Domain and acceptance tests of the module, with the code host adapter replaced by recorded answers |
+| S3, S4, S5, P2, P3, P4, R2, R4, R5, R6, R7, R8 | Domain and acceptance tests of the module, with the code host client replaced by recorded answers |
 | R1 | The module manifest's `jobs` entry, checked by `npm run validate` and the manifest checks, and a test of the poll against two sources, one of which fails |
 | K1, K2, K5 | The module's Contracts tests |
-| K3 | A test with the adapter replaced by a fake that answers found, missing and unreachable |
+| K3 | A test with the client replaced by a fake that answers found, missing and unreachable |
+| H1, H2, H3, H4, H5, H6, H7, H9 | Tests of the code host client against recorded answers (H9), a test that the module's other code uses no product-specific type (an architecture test), and a test that no log line, record or event contains an authorisation value |
+| H8 | A test that the client is registered without the private-address guard, and that creating or changing a source needs the administrator permission |
 | X1 | The black-box conformance suite for concurrency and idempotency |
 | Permissions, events | The module manifest, validated by the manifest checks |
