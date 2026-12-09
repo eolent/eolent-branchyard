@@ -72,6 +72,8 @@ components:
 - **C8.** The database is `none` or one of the engines the product supports (`sqlserver` first). A database name must contain `{{env}}`, so two environments never share one.
 - **C9.** The host-name pool is required when a component is exposed, and every name must be free of every other template's pool, so one name never belongs to two templates.
 
+- **C10.** The text is read as **restricted YAML**: only maps, lists and text; no anchors or aliases, no custom tags, no merge keys, no repeated keys, no document longer than the limit (64 KB) or nested deeper than a fixed depth. **Every plain value is read as text** (`on`, `1.0`, `no` and `0123` are the text they are, never a boolean or a number); a setting that needs a number or a size says so in the language (`port`, `memory`) and is read by the checker. A text that breaks these rules is an error with its path, like any other (V1).
+
 ### Contract offered to other modules
 
 - **K1.** The Contracts offer, for templates and for versions: **get by id**, **get many by ids** and **search**. Every result carries the state.
@@ -127,7 +129,7 @@ The viewer and tester roles get `Read`; the administrator gets everything.
 | V2 | A unique index: one draft per template |
 | V3, K3 | A check constraint that a published version has a number, a digest and a time, a test that saving a published version is refused, and a test that the digest is stable |
 | K4 | A test that the host-name pool is read from the template (so an edit of the pool is seen at once) and is not part of any version's definition |
-| C1–C8 | A table-driven test of the checker with one case per rule and a fixture of valid templates; a test that every setting the language defines is covered by a renderer golden file |
+| C1–C8, C10 | A table-driven test of the checker with one case per rule (C10 included: an anchor, a tag, a merge key, a repeated key, `no` and `0123` as text) and a fixture of valid templates; a test that every setting the language defines is covered by a renderer golden file |
 | C5 | A test that each setting on the list of refused ones is refused, and an architecture test that the checker's list of known settings is the renderer's list |
 | T2, V1, V4, V5 | Domain and acceptance tests of the module |
 | K1, K2 | The module's Contracts tests |
