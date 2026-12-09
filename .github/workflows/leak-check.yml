@@ -55,11 +55,15 @@ jobs:
           {
             printf '%s\n%s\n' "$PR_TITLE" "$PR_BODY"
             git log --format=%B "$BASE_SHA..$HEAD_SHA"
+            git log -p --unified=0 --no-merges --format= "$BASE_SHA..$HEAD_SHA" | grep -E '^\+' || true
             git diff --unified=0 "$BASE_SHA...$HEAD_SHA" | grep -E '^\+' || true
             git diff --name-only "$BASE_SHA...$HEAD_SHA"
           } > "$RUNNER_TEMP/scanned"
+          # The added lines of every commit are scanned, not only the net diff, so a name added and removed again inside one pull request is still found.
           # Only the number of matching lines is printed, never the match: the log of a public repository is public.
-          hits=$(grep -c -i -E -f "$RUNNER_TEMP/denylist" "$RUNNER_TEMP/scanned" || true)
+          status=0
+          hits=$(grep -c -i -E -f "$RUNNER_TEMP/denylist" "$RUNNER_TEMP/scanned") || status=$?
+          [ "$status" -le 1 ] || { echo "::error::The internal-names list could not be read as patterns (grep exit $status). The check fails closed."; exit 1; }
           if [ "$hits" -ne 0 ]; then
             echo "::error::$hits line(s) in this pull request match the internal-names list. Remove them (the match is not shown here, the log is public); a maintainer can tell you which."
             exit 1

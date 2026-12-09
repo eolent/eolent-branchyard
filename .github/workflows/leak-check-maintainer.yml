@@ -48,10 +48,13 @@ jobs:
           {
             printf '%s\n%s\n' "$title" "$body"
             git log --format=%B "$base..$head"
+            git log -p --unified=0 --no-merges --format= "$base..$head" | grep -E '^\+' || true
             git diff --unified=0 "$base...$head" | grep -E '^\+' || true
             git diff --name-only "$base...$head"
           } > "$RUNNER_TEMP/scanned"
-          hits=$(grep -c -i -E -f "$RUNNER_TEMP/denylist" "$RUNNER_TEMP/scanned" || true)
+          status=0
+          hits=$(grep -c -i -E -f "$RUNNER_TEMP/denylist" "$RUNNER_TEMP/scanned") || status=$?
+          [ "$status" -le 1 ] || { echo "::error::The internal-names list could not be read as patterns (grep exit $status). The check fails closed."; exit 1; }
           if [ "$hits" -ne 0 ]; then
             state=failure; desc="$hits line(s) match the internal-names list"
           else
