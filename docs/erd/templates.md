@@ -39,12 +39,13 @@ Every table has a unique key `(tenantId, id)`, and every foreign key between tab
 | `nameKey` | text(100) | no | Comparison key of `name` |
 | `description` | text(1000) | yes | |
 | `status` | text | no | `active` or `deactivated` (T2) |
+| `version` | text | no | Concurrency token (X1) |
 
 Indexes: unique `(tenantId, nameKey)` (T1).
 
 ### HostName
 
-The pool of a template. It belongs to the template, not to a version, so addresses stay stable across versions.
+The pool of a template. It belongs to the template, not to a version, so addresses stay stable across versions, and it **can change** after versions are published; that is why K2 leaves it out of a version's definition and K4 serves it separately.
 
 | Column | Type | Null | Notes |
 |---|---|---|---|
@@ -68,8 +69,9 @@ Indexes: unique `(tenantId, name)` (C9: one name never belongs to two templates,
 | `errorCount` | int | no | Number of errors of the last check; 0 for a publishable draft |
 | `publishedAt` | timestamp | yes | |
 | `retiredAt` | timestamp | yes | |
+| `version` | text | no | Concurrency token (X1) |
 
-Constraints: `state` in its set; `number`, `definitionDigest` and `publishedAt` are not null exactly when `state` is `published` or `retired`; `retiredAt` is not null exactly when `state` is `retired`; `errorCount` is 0 when `state` is not `draft`.
+Constraints: `state` in its set; `databaseEngine` is not null when `state` is `published` or `retired`; `number`, `definitionDigest` and `publishedAt` are not null exactly when `state` is `published` or `retired`; `retiredAt` is not null exactly when `state` is `retired`; `errorCount` is 0 when `state` is not `draft`.
 Indexes: unique `(tenantId, templateId, number)` where `number` is not null; unique `(tenantId, templateId)` where `state = 'draft'` (V2, one draft per template).
 
 ### Component
@@ -94,7 +96,7 @@ The parsed components of a version, kept for every version (a draft included) so
 | `memoryLimitMb` | int | no | C7 |
 | `cpuLimit` | numeric(4,2) | no | C7, in CPUs |
 
-Constraints: `kind` in its set; `projectId`/`projectKey` are not null exactly when `kind` is `build`, `image` exactly when it is `image`; `isExposed` implies `port` is not null and `isOneTime` is false (C2).
+Constraints: `kind` in its set; `projectKey` is not null exactly when `kind` is `build`, `image` exactly when it is `image`; `projectId` may be null only in a **draft**: it is set when the version is published (C3), which is a rule of the publish step and not a check constraint, because the version's state is in another table; `isExposed` implies `port` is not null and `isOneTime` is false (C2).
 Indexes: unique `(tenantId, versionId, name)` (C1); `(tenantId, projectId)` to find the templates that use a project.
 
 ### ComponentSetting
@@ -116,9 +118,9 @@ The `after` relation.
 | Column | Type | Null | Notes |
 |---|---|---|---|
 | `componentId` | uuid | no | The component that waits. Foreign key to Component |
-| `waitsForId` | uuid | no | The component it waits for. Foreign key to Component, in the same version |
+| `waitsForId` | uuid | no | The component it waits for. Foreign key to Component; that it is in the **same version** is a rule of the checker (a foreign key cannot say it), like the absence of cycles |
 
-Indexes: unique `(tenantId, componentId, waitsForId)`. A check constraint `componentId <> waitsForId`; cycles are refused by the checker (C2), which a database cannot express.
+Indexes: unique `(tenantId, componentId, waitsForId)`. A check constraint `componentId <> waitsForId`; cycles and waiting for a component of another version are refused by the checker (C2), which a database cannot express.
 
 ## 4. What the check writes, and what it cannot
 
@@ -133,7 +135,8 @@ Saving a draft parses the text and, in one transaction, replaces the draft's `Co
 | Get by id, get many by ids (template, version) | primary key |
 | Search templates | `(tenantId, nameKey)` |
 | Versions of a template | `(tenantId, templateId, number)` |
-| Normalised definition of a published or retired version (K2) | the version row and its `Component`, `ComponentSetting` and `ComponentWait` rows by `versionId`, assembled in start order; stable because the rows of a published version never change (V3, K3) |
+| Normalised definition of a published or retired version (K2) | the version row and its `Component`, `ComponentSetting` and `ComponentWait` rows by `versionId`, assembled in start order; stable because the rows of a published version never change (V3, K3). It does **not** include the host-name pool |
+| Host-name pool of a template (K4) | `HostName` by `templateId`, in `position` order; current, not frozen with a version |
 | Which templates use a project | `(tenantId, projectId)` on Component |
 
 A draft is never returned by a lookup for another module (K2).
