@@ -28,7 +28,7 @@ References to other modules are plain columns with no foreign key (ADR 0009): `t
 
 Every table has a unique key `(tenantId, id)`, and every foreign key between tables of this module includes `tenantId`; the keys below are written without it for readability. Comparison keys (`nameKey`) are computed by the application and stored.
 
-**Idempotency (X1).** Repeating a create or a deployment request with the same idempotency key returns the first result. The keys and the stored first results are kept by the Eolent platform's idempotency support (as in the other Eolent modules), not by a table of this module; their retention is the platform's setting (to verify when the skeleton is generated). This module only has to make its operations repeat-safe: a repeated create does not take a second host name, and a repeated deployment request does not queue a second deployment.
+**Idempotency (X1).** Repeating a create or a deployment request with the same idempotency key returns the first result. The keys and the stored first results are kept by the Eolent platform's idempotency support (as in the other Eolent modules), not by a table of this module, as in the Parties module of Eolent (its PRD requirement X2 has no table in its ERD either); their retention is the platform's setting (to verify when the skeleton is generated). This module only has to make its operations repeat-safe: a repeated create does not take a second host name, and a repeated deployment request does not queue a second deployment.
 
 ## 3. Settings, not tables
 
@@ -101,9 +101,9 @@ Indexes: unique `(tenantId, environmentId, componentName)` (L1); `(tenantId, pul
 | `startedAt` | timestamp | yes | |
 | `finishedAt` | timestamp | yes | |
 | `failureCode` | text(100) | yes | Stable code |
-| `failureSummary` | text(500) | yes | Without secrets |
+| `failureSummary` | text(500) | yes | The engine's error text, with every secret value replaced by the secret's name before it is stored (D5) |
 | `engineUpdateId` | text(100) | yes | The engine's record of this run |
-| `logTail` | text(64000) | yes | The end of the log, kept after destroy (D2) |
+| `logTail` | text(64000) | yes | The end of the log, with every secret value of the environment replaced by the secret's name **before it is stored** (D5), kept after destroy (D2) |
 | `composeText` | text(200000) | yes | The rendering with secrets replaced by placeholders (D5) |
 | `composeDigest` | text(64) | yes | SHA-256 of `composeText` |
 
