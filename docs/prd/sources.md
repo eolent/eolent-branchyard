@@ -1,0 +1,119 @@
+# PRD: Sources
+
+- **Module:** `sources`
+- **Status:** Draft
+- **ERD:** [Sources](../erd/sources.md)
+- **Date:** 2026-12-09
+- **Depends on:** nothing in Branchyard (see [the module map](../modules.md))
+- **Used by:** `environments`, which resolves a pull request or a branch to the repository address, branch and commit it deploys.
+
+## 1. Purpose
+
+A person who wants to test a change needs to see the open pull requests of several repositories in one place, and the rest of Branchyard needs a trustworthy answer to "which commit does this pull request point at, in which repository". `sources` is the only module that talks to code hosts. It keeps a fresh copy of the **metadata** of the repositories Branchyard follows and of their open pull requests (never code, never diffs), and offers it to other modules through a small contract.
+
+## 2. Users
+
+| Who | What they do |
+|---|---|
+| Administrator | Connects a code host, picks the repositories (projects) to follow, switches polling off for a host or a repository |
+| Tester, developer, viewer | Browse and search open pull requests; open one at the code host from its link; refresh a repository when they cannot wait |
+| The poll job | Keeps the copy fresh; acts as the system, not as a person |
+| `environments` | Looks pull requests and branches up through the module's Contracts |
+
+## 3. Concepts
+
+- **Source.** One account on a code host: its kind (`bitbucketServer` first, `github` later), a display name, the host's base address and a credential (a token) stored as a secret.
+- **Project.** One repository on a source, identified by the host's own key and name (for Bitbucket Server a project key and a repository slug). It is **followed** or not; only followed projects are polled.
+- **Pull request.** An open (or once-open) pull request of a project, with its number, title, author's display name, source branch, target branch, head commit, state and a link to the host. A pull request from a **fork** (its source branch lives in a different repository than its target) is listed and flagged, because Branchyard does not deploy code of repositories it does not follow.
+- **Poll.** One run of the job that asks every active source for the open pull requests of its followed projects.
+
+## 4. Requirements
+
+### Sources
+
+- **S1.** An administrator can create a source with a kind, a display name, a base address and a credential. The base address is an absolute `https` address (an `http` address only when the installation allows it by a setting). The credential is stored as a secret setting and is never returned by any operation, written to a log or an audit entry, or carried in an event.
+- **S2.** A source's display name is unique, and so is the pair of kind and base address, regardless of upper and lower case.
+- **S3.** An administrator can ask a source to **test its connection**. The operation changes nothing, and answers success or a stable error code (unreachable, refused, unauthorised); it never echoes the credential.
+- **S4.** A source can be deactivated and reactivated. A deactivated source is not polled; its projects and pull requests stay readable; reactivating it resumes polling.
+- **S5.** A source shows when it was last polled, whether the last poll succeeded and, after a failure, a short summary of the error (without the credential). It also shows how many polls in a row failed.
+
+### Projects
+
+- **P1.** An administrator can list the repositories that a source offers (not stored) and add chosen ones as projects. A repository is added at most once per source, whatever the case of its key and name.
+- **P2.** A project carries the display name, the default branch, the clone address and the browse address. The poll refreshes the default branch and the display name.
+- **P3.** A project can be followed or not followed. Following can be switched at any time; not following keeps everything already stored and stops polling it.
+- **P4.** A project is deactivated, not deleted, when it is no longer wanted; a deactivated project is not polled and cannot be followed until it is reactivated.
+
+### Pull requests
+
+- **R1.** The poll job refreshes the open pull requests of every followed, active project of every active source, every two minutes, only on working days between 06:00 and 22:00 (Berlin time). The schedule is declared in the module's manifest.
+- **R2.** A pull request seen for the first time is stored. A known one is updated when its title, branches, head commit or state changed. One that is no longer open at the host takes the state the host reports (`merged` or `declined`), or `gone` when the host cannot say; it is kept, never deleted.
+- **R3.** The poll is safe to run twice at the same time and to repeat: a pull request is identified by its project and its number, the database refuses a second row for the same pair, and a second run changes nothing the first did not.
+- **R4.** One failing source or project does not stop the poll of the others. Its failure is recorded as in S5 and on the project, and the next poll tries again.
+- **R5.** A pull request whose source branch lives in another repository than its target is marked as **from a fork**. The list shows the mark; the contract tells consumers.
+- **R6.** The list of pull requests can be filtered by project, by state (open by default), by text in the title, the branch names or the author, and is ordered by the host's last update, newest first. A blank filter value filters nothing.
+- **R7.** A person with the right can **refresh** one project or one source at once. A refresh of the same source is refused with a clear message when the previous one started less than ten seconds ago.
+- **R8.** Only metadata is stored: no source code, no diffs, no comments. The author's name is personal data of the code host's users: it is marked as sensitive and no event carries it.
+
+### Contract offered to other modules
+
+- **K1.** The Contracts offer, for projects and for pull requests: **get by id**, **get many by ids** and **search**. Every result carries the state, and whether the record is active.
+- **K2.** A pull request lookup returns what a consumer snapshots: the project's clone address and display name, the source branch, the head commit, the number, the title, the state, whether it is from a fork, and the source's kind. Nothing else is promised.
+- **K3.** A **branch lookup** (project and branch name) asks the code host at that moment, not the stored copy, and answers the branch's head commit, or a stable error code when the branch does not exist or the host cannot be reached.
+- **K4.** A credential never leaves the module: no lookup returns it, and no other module reads the secret setting.
+
+### Concurrency and repeats
+
+- **X1.** A change to a source, a project or a pull request needs the record's version (an `If-Match` precondition), and a stale version is refused. Creating a source or a project can be repeated safely with the same idempotency key.
+
+## 5. Lifecycles
+
+| Entity | States | Transitions |
+|---|---|---|
+| Source, Project | active, deactivated | active ⇄ deactivated |
+| Project (following) | followed, not followed | either way, while the project is active |
+| Pull request | open, merged, declined, gone | open → merged, declined or gone; a pull request that opens again at the host (declined, then reopened) goes back to open |
+
+## 6. Permissions
+
+| Permission | Allows |
+|---|---|
+| `Sources.CodeHosts.Read` / `Create` / `Update` / `Deactivate` | sources (the credential can be set or replaced with `Update`, never read) |
+| `Sources.CodeHosts.TestConnection` | S3 |
+| `Sources.Projects.Read` / `Create` / `Update` / `Deactivate` | projects, including following and not following |
+| `Sources.Projects.Discover` | list what a source offers (P1) |
+| `Sources.PullRequests.Read` | the list and one pull request |
+| `Sources.PullRequests.Refresh` | R7 |
+
+There is no row-level restriction: whoever may read pull requests reads all stored ones. The viewer and tester roles get the three `Read` permissions and `Refresh`; the administrator gets all.
+
+## 7. Events
+
+`sources.source.created`, `.updated`, `.deactivated`, `.reactivated`; the same four for `sources.project`; `sources.pull-request.created`, `.updated` (the head commit, the branches or the state changed), `.closed` (it stopped being open). An event carries the id, the project's id, the number and, for the head commit change, the new commit. It never carries a title or an author's name.
+
+## 8. Out of scope for v1
+
+- Code hosts other than Bitbucket Server. The adapter is an interface with one implementation per product, so GitHub is an addition, not a change.
+- Webhooks from the code host (the server accepts no inbound traffic from them); polling only.
+- Writing back to the code host: comments, build statuses, labels.
+- Comments, reviews, diffs, files and commits of a pull request, and any git operation. Cloning is the container engine's job.
+- Deleting a source, a project or a pull request.
+
+## 9. Open questions
+
+1. **A credential per source.** Eolent's secret settings are named per application or tenant. Does a module get one secret per record (one per source)? If not, the fallback is one secret setting per source with a key built from the source's id (`sources.credential.<sourceId>`), kept by the module. To be checked against the settings module before the ERD is built.
+2. **Rate limits of the code host.** Bitbucket Server answers per-repository pull request lists; with many followed projects, a poll every two minutes may need to be spread. Decided by measuring in the first build, not by this PRD; R1 only fixes the nominal interval.
+3. **Pull requests to branches other than the default.** v1 lists all open pull requests of a followed project whatever their target.
+
+## 10. Enforced by
+
+| Requirement | Check |
+|---|---|
+| S2, P1 (at most once), R3 | Unique indexes (see the [ERD](../erd/sources.md)) and a contract test where two writers race |
+| S1, K4 | Architecture test that the module's Contracts expose no credential type; a test that no operation, log, audit entry or event carries the credential |
+| S3, S4, S5, P2, P3, P4, R2, R4, R5, R6, R7, R8 | Domain and acceptance tests of the module, with the code host adapter replaced by recorded answers |
+| R1 | The module manifest's `jobs` entry, checked by `npm run validate` and the manifest checks, and a test of the poll against two sources, one of which fails |
+| K1, K2 | The module's Contracts tests |
+| K3 | A test with the adapter replaced by a fake that answers found, missing and unreachable |
+| X1 | The black-box conformance suite for concurrency and idempotency |
+| Permissions, events | The module manifest, validated by the manifest checks |
