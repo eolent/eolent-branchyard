@@ -56,7 +56,7 @@ Indexes: unique `(tenantId, nameKey)` and unique `(tenantId, kind, baseUrlKey)` 
 | Column | Type | Null | Notes |
 |---|---|---|---|
 | `sourceId` | uuid | no | Foreign key to Source |
-| `hostKey` | text(200) | no | The host's grouping key: the project key of Bitbucket Server, the owner of GitHub |
+| `hostKey` | text(200) | no | The host's grouping key (the project key of Bitbucket Server, the owner of GitHub), stored lower case |
 | `repoKey` | text(200) | no | The host's repository name or slug, lower case |
 | `name` | text(255) | no | Display name |
 | `defaultBranch` | text(255) | yes | Refreshed by the poll (P2) |
