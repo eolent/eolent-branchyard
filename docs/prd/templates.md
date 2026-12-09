@@ -58,7 +58,7 @@ components:
 - **V2.** A template has at most one draft at a time. Editing replaces the draft's text.
 - **V3.** Publishing a draft that has no errors freezes it: it gets the next version number of the template, a digest of its exact text and the time, and it can never change again. The digest is the same whenever the text is the same.
 - **V4.** A published version can be retired. A retired version cannot be chosen for a new environment and is never deleted.
-- **V5.** The exact text of any version can be read back as it was saved, and a version can be copied into a new draft of the same template.
+- **V5.** The exact text of any version can be read back as it was saved, and a version can be copied into a new draft of the same template. **If the template already has a draft, the copy is refused** with a clear message (`DraftExists`); the person discards or publishes the draft first (V2), so a copy never overwrites someone's work.
 
 ### What the checks refuse
 
