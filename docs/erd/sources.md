@@ -46,12 +46,12 @@ There is no `legacyId`: nothing is migrated into this module.
 | `serverVersion` | text(50) | yes | The host's version as the last connection test (S3) reported it (H6). Information, never trusted for logic beyond choosing how to read answers |
 | `credentialSetting` | text(200) | no | The **name** of the secret setting that holds the credential (S1). Never the value. **Provisional:** it follows the fallback of the PRD's question 1 (one secret setting per source, named `sources.credential.<sourceId>`); if Eolent's settings module offers a secret per record, this column goes away |
 | `status` | text | no | `active` or `deactivated` |
-| `lastPolledAt` | timestamp | yes | Start of the last poll of this source |
+| `lastPolledAt` | timestamp | yes | Start of the last poll of this source, by the schedule or by a refresh. R7 refuses a refresh within ten seconds of it |
 | `lastPollStatus` | text | no | `never`, `ok` or `failed` |
-| `lastPollError` | text(500) | yes | Short summary of the last failure, without the credential (S5) |
+| `lastPollError` | text(500) | yes | One of the stable names of H5, with a short text built from it, never the host's own text and never the credential (S5). **A rule of the application, not of the database** (a database cannot check the contents of a text) |
 | `consecutiveFailures` | int | no | Polls failed in a row; 0 after a success |
 
-Constraints: `kind`, `status` and `lastPollStatus` in their sets; `authScheme` in its set; `username` is not null exactly when `authScheme` is `basic`; `lastPollError` holds one of the stable names of H5 (or a short text built from it), never a host's own text; `consecutiveFailures` >= 0; `lastPollError` is null unless `lastPollStatus` is `failed`.
+Constraints: `kind`, `status` and `lastPollStatus` in their sets; `authScheme` in its set; `username` is not null exactly when `authScheme` is `basic`; `lastPollError` is null unless `lastPollStatus` is `failed`; `consecutiveFailures` >= 0; `lastPollError` is null unless `lastPollStatus` is `failed`.
 Indexes: unique `(tenantId, nameKey)` and unique `(tenantId, kind, baseUrlKey)` (S2).
 
 ### Project
@@ -104,7 +104,7 @@ The poll of one project reads the host's open pull requests and applies them in 
 
 1. Each one is an **upsert** keyed by `(projectId, number)`: insert if new, update the changed columns otherwise, set `lastSeenAt`. Two runs at once cannot create two rows (R3); the unique index decides and the loser retries as an update.
 2. Rows of this project whose `state` is `open` and that the host did not return are looked up one by one at the host, and take its answer (`merged`, `declined`), or `gone` when the host cannot say (R2).
-3. Events (created, updated, closed) are written through the platform's outbox in the same transaction (X1 of the platform), so a consumer never hears of a change that was not saved.
+3. Events (created, updated, closed) are written through the platform's outbox in the same transaction (the platform's rule that a change and its event are recorded together), so a consumer never hears of a change that was not saved.
 
 A project's or a source's failure is written to its `lastPoll*` columns in a separate transaction after the attempt, so a rolled-back project does not hide its own error (R4).
 
