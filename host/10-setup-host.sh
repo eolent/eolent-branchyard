@@ -32,7 +32,7 @@ export DEBIAN_FRONTEND=noninteractive
 
 echo "== Base packages"
 apt-get update -q
-apt-get install -y -q ca-certificates curl jq age unattended-upgrades
+apt-get install -y -q ca-certificates curl gnupg jq age unattended-upgrades
 
 echo "== Docker's data directory"
 install -d -m 0755 "$DATA_ROOT/docker" "$DATA_ROOT/branchyard"
@@ -58,8 +58,15 @@ printf '%s\n' "$daemon_json" > /etc/docker/daemon.json
 
 echo "== Docker Engine (Docker's own apt repository)"
 install -d -m 0755 /etc/apt/keyrings
-curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
-chmod a+r /etc/apt/keyrings/docker.asc
+# The key is checked against Docker's published fingerprint (docs.docker.com, "Install Docker Engine on Ubuntu") before
+# it is trusted: a changed or tampered key stops the script instead of installing packages from an unknown signer.
+DOCKER_KEY_FPR="9DC858229FC7DD38854AE2D88D81803C0EBFCD88"
+key_tmp="$(mktemp)"
+trap 'rm -f "$key_tmp"' EXIT
+curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o "$key_tmp"
+[ "$(gpg --show-keys --with-colons "$key_tmp" | awk -F: '$1=="fpr"{print $10; exit}')" = "$DOCKER_KEY_FPR" ] \
+  || { echo "ERROR: Docker's apt key does not have the expected fingerprint $DOCKER_KEY_FPR." >&2; exit 1; }
+install -m 0644 "$key_tmp" /etc/apt/keyrings/docker.asc
 echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu ${VERSION_CODENAME} stable" \
   > /etc/apt/sources.list.d/docker.list
 apt-get update -q
@@ -77,4 +84,6 @@ docker info --format 'Docker {{.ServerVersion}}, data root {{.DockerRootDir}}'
 [ "$(docker info --format '{{.DockerRootDir}}')" = "$DATA_ROOT/docker" ] \
   || { echo "ERROR: Docker is not using $DATA_ROOT/docker." >&2; exit 1; }
 docker compose version
-echo "Host is ready. Next: the firewall rules and the engine (see host/README.md)."
+echo "Host is ready. NOTE: no firewall is set up yet and Docker-published ports bypass ufw: until the firewall"
+echo "rules of host/README.md are in place, only the network in front of this machine keeps it closed."
+echo "Next: the firewall rules and the engine (see host/README.md)."
