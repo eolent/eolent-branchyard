@@ -2,7 +2,7 @@
 
 - **Status:** Draft, a plan to be proved by a check in the skeleton step
 - **Date:** 2026-12-09
-- **Related:** [module map](modules.md) (roles, order of work)
+- **Related:** the [design](design.md) (order of work) and the [build journal](building-on-eolent.md)
 
 ## 1. Direction
 
@@ -15,7 +15,7 @@ This is a direction, not yet a fact: nothing in Eolent's own documents or tests 
 | Need | Eolent |
 |---|---|
 | Accept tokens of one issuer | The issuer and the audience are configuration (`Authentication:Authority`, `Authentication:Audience`) |
-| Bind a person to a user | By the pair (issuer, subject); an invitation of the person's **verified** e-mail address, or, when switched on, a user with no role on the first sign-in (`Identity:AutoProvision`) |
+| Bind a person to a user | By the pair (issuer, subject); an invitation of the person's **verified** e-mail address, or, when switched on, a new user with no role on the first sign-in (`Identity:AutoProvision`). Automatic creation must never attach a sign-in to an existing invited user through an e-mail that is not verified; check 3 proves it |
 | Claim names | Renamable by configuration (`Identity:Claims:*`), for an issuer that cannot write the defaults |
 | Roles | Assigned inside the application (viewer, tester, admin); mapping from groups is optional and later |
 | One tenant | Single-tenant mode needs no `tenant_id` claim |
@@ -39,7 +39,7 @@ Run when the application skeleton exists and runs, against a real Entra tenant. 
 |---|---|---|
 | 1 | The web project signs in and gets a token | A JWT: `iss` is the tenant's version 2 issuer, `aud` is the API's client id, the scope is present |
 | 2 | The API verifies it | `GET /api/v1/me/access` answers `200`; a token for another audience, another issuer, a token that expired, or a token of another tenant of Entra answers `401` |
-| 3 | A person is bound by an invited e-mail | An invited person's first sign-in binds (issuer, subject) to the invited user. Needs `email` in the token and a way to see it is verified: either `xms_edov` is mapped as the verified claim, or the deployment turns on automatic creation of a user with no role and an administrator then assigns roles. **The way chosen is written down** |
+| 3 | A person is bound by an invited e-mail | An invited person's first sign-in binds (issuer, subject) to the invited user. Needs `email` in the token and a way to see it is verified: either `xms_edov` is mapped as the verified claim, or the deployment turns on automatic creation of a user with no role and an administrator then assigns roles. With automatic creation, a person whose e-mail is **not** verified must get a separate user with no role and must not take over an invited user's place. **The way chosen is written down** |
 | 4 | Roles | Viewer cannot create, tester can create and change their own environments, administrator can do everything (once the modules exist; before that, the identity module's own checks) |
 | 5 | Groups (optional) | If groups are mapped later: a person in many groups (more than Entra puts in a token) is handled, and the result is written down. Not needed for v1 |
 | 6 | A Google guest | A Google account invited as a guest signs in; its token has the tenant's issuer, a stable subject and an e-mail. If this is not possible, Google users are out of v1 or the fallback applies |
@@ -60,4 +60,4 @@ If the check shows that Entra alone cannot work (for example the verified e-mail
 
 ## 7. Where it fits
 
-It is part of step 3 of the order of work in the module map: after the skeleton is generated and before any slice depends on roles. Nothing in the PRDs depends on which issuer is used.
+The check runs in the **skeleton step** of the [design](design.md)'s order of work: when the application exists and runs, and before any later step depends on roles. Nothing in the requirements documents depends on which issuer is used.
