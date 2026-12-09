@@ -32,7 +32,7 @@ Every table has a unique key `(tenantId, id)`, and every foreign key between tab
 
 ## 3. Settings, not tables
 
-The **limits** are settings of the Eolent settings module, not rows: `maxRunning` (1), `maxConcurrentBuilds` (1), `defaultExpiryWorkdays` (3), `maxExpiryWorkdays` (10), `destroyGraceWorkdays` (3), `syncIntervalSeconds` (60), `diskAlertPercent` (80). The engine's address and credential are a setting and a secret setting.
+The **limits** are settings of the Eolent settings module, not rows: `maxRunning` (1), `maxConcurrentBuilds` (1), `defaultExpiryWorkdays` (3), `maxExpiryWorkdays` (10), `destroyGraceWorkdays` (3), `syncIntervalSeconds` (60), `diskAlertPercent` (80), `logRetentionDays` (7). The engine's address and credential are a setting and a secret setting.
 
 ## 4. Tables
 
@@ -44,9 +44,10 @@ The **limits** are settings of the Eolent settings module, not rows: `maxRunning
 | `nameKey` | text(100) | no | Comparison key of `name` |
 | `hostName` | text(20) | no | From the template's pool (E2); decides the addresses (E7) |
 | `templateId` | uuid | no | `templates` template. No foreign key |
-| `templateVersionId` | uuid | no | `templates` version it was created from. No foreign key |
+| `templateVersionId` | uuid | no | The `templates` version it runs now (changed by E8). No foreign key |
 | `templateName` | text(100) | no | Snapshot |
-| `templateVersionNumber` | int | no | Snapshot |
+| `templateVersionNumber` | int | no | Snapshot of the version it runs now (E8 changes it) |
+| `createdFromVersionNumber` | int | no | The version number it was created from; equal to `templateVersionNumber` until it is moved (E8) |
 | `ownerSubject` | text(200) | no | The identity's subject of the owner (E3) |
 | `ownerName` | text(200) | no | The owner's display name when created. **Sensitive property** (not in events) |
 | `wantedState` | text | no | `running`, `stopped` or `destroyed` |
@@ -93,7 +94,7 @@ Indexes: unique `(tenantId, environmentId, componentName)` (L1); `(tenantId, pul
 |---|---|---|---|
 | `environmentId` | uuid | no | Foreign key to Environment |
 | `sequence` | int | no | 1, 2, ... per environment |
-| `reason` | text | no | `create`, `setSlot`, `follow`, `start`, `redeploy` |
+| `reason` | text | no | `create`, `setSlot`, `follow`, `start`, `redeploy`, `upgrade` (E8) |
 | `requestedBySubject` | text(200) | yes | Null when requested by a job |
 | `state` | text | no | `queued`, `building`, `starting`, `succeeded`, `failed`, `cancelled` or `superseded` (D2) |
 | `requestedAt` | timestamp | no | The queue is ordered by it (D7, D8) |
@@ -103,7 +104,8 @@ Indexes: unique `(tenantId, environmentId, componentName)` (L1); `(tenantId, pul
 | `failureCode` | text(100) | yes | Stable code |
 | `failureSummary` | text(500) | yes | The engine's error text, with every secret value replaced by the secret's name before it is stored (D5) |
 | `engineUpdateId` | text(100) | yes | The engine's record of this run |
-| `logTail` | text(64000) | yes | The end of the log, with every secret value of the environment replaced by the secret's name **before it is stored** (D5), kept after destroy (D2) |
+| `logTail` | text(64000) | yes | Cleared (null) 7 days after `finishedAt` by the job of M3 (the setting `logRetentionDays`). The end of the log, with every secret value of the environment replaced by the secret's name **before it is stored** (D5), kept after destroy (D2) |
+| `logTailClearedAt` | timestamp | yes | Set when the job of M3 cleared `logTail` |
 | `composeText` | text(200000) | yes | The rendering with secrets replaced by placeholders (D5) |
 | `composeDigest` | text(64) | yes | SHA-256 of `composeText` |
 

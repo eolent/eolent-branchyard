@@ -41,6 +41,8 @@ An **environment** is a named, isolated running copy of a template in which each
 - **E6.** **Stop** keeps the environment's data and frees its processor and memory; **start** brings it back and waits until its components are healthy; **destroy** removes everything of it, including its database and login and its clones, and frees its host name. Destroy cannot be undone, and the destroyed environment's record stays for history.
 - **E7.** An environment reports its **links**: the address of each exposed component, built from the component name and the host name.
 
+- **E8.** An administrator can **move an environment to a newer published version of its template**. The environment keeps its name, host name, database, owner and expiry. Slots are matched to components **by name**: a component present in both keeps its slot, one added by the newer version gets a slot on the default branch, one removed loses its slot. The newer version must be published (not retired), have a higher number, and use the same database engine and database name pattern, otherwise the move is refused with the reason. The move is a deployment (reason `upgrade`); the one-time steps of the newer version run again, so a migration reaches the existing database. The environment's record shows which version it came from and which it runs now.
+
 ### Slots
 
 - **L1.** Every built component of the version has a slot, set when the environment is created (default: the repository's default branch). A component started from an image has none.
@@ -52,7 +54,7 @@ An **environment** is a named, isolated running copy of a template in which each
 ### Deployments
 
 - **D1.** Creating an environment, changing a slot, starting it and a followed pull request moving each request a deployment. An environment has **at most one deployment running and one waiting**; a new request while one waits replaces the waiting one (the latest wish wins), and a request while one runs waits behind it. These waiting requests, and the waits of D7 and D8, are all waiting **deployments**: there is one queue.
-- **D2.** A deployment records its reason, who or what requested it, the time it was requested, started and finished, the commit of each slot it used, the outcome (`succeeded`, `failed`, `cancelled`, `superseded`), a short failure code and summary, the identifier of the engine's own record, and the **tail of the log** (kept after the environment is destroyed).
+- **D2.** A deployment records its reason, who or what requested it, the time it was requested, started and finished, the commit of each slot it used, the outcome (`succeeded`, `failed`, `cancelled`, `superseded`), a short failure code and summary, the identifier of the engine's own record, and the **tail of the log**, which is kept **7 days after the deployment finished** (decided 2026-12-09; the setting `logRetentionDays`), also after the environment is destroyed, and then cleared; the rest of the deployment's record stays.
 - **D3.** A failed deployment does not change any slot. The environment shows the last deployment that succeeded and the failed one next to it.
 - **D4.** The files the engine runs are **rendered from the template version and the slots** by one function with no side effects. It writes only settings its list allows. A rendering that would need a setting outside the list is refused, and the deployment fails before anything reaches the engine.
 - **D5.** **Secrets** an environment needs (generated passwords, among them the password of its database login) are created per environment, stored **encrypted, one value per secret and environment** (Eolent's secret settings are one value per declared name, so these are encrypted columns written with the platform's secret mechanism), and handed to the engine only inside the files it runs. The rendering kept in the deployment shows them as placeholders, and no API, log or event returns their value. The **name** of the database login is an identifier, not a secret, and is shown with the environment. What is stored from the engine's output (the log tail, the failure summary and the observation note) has the values of the environment's secrets replaced by their names **before** it is stored.
@@ -66,6 +68,7 @@ An **environment** is a named, isolated running copy of a template in which each
 - **K1.** The Contracts offer: which environments (not destroyed) have a slot on each of a set of pull request ids, with each environment's name, state and links. The web uses it for the "runs in" column of the pull request list.
 - **M1.** Every workday morning a job lists what the engine has under Branchyard's naming that Branchyard has no record of, and what Branchyard records that the engine lacks. It **reports**, it never deletes. An administrator can read the last report.
 - **M2.** Every workday morning a job asks the engine to remove unused images and build cache; a warning is raised when the server's data disk is over 80 % full.
+- **M3.** Every workday morning a job clears the log tail of every deployment that finished more than `logRetentionDays` (7) days ago (D2). It changes nothing else of the deployment.
 
 ### Concurrency and repeats
 
@@ -89,6 +92,7 @@ An **environment** is a named, isolated running copy of a template in which each
 | `Environments.Environments.ChangeOwn` | deploy, change slots, extend, stop, start and destroy one's own (E3) |
 | `Environments.Environments.ChangeAny` | the same for anyone's |
 | `Environments.Preview.Read` | D9 |
+| `Environments.Environments.Upgrade` | E8 (the administrator only) |
 | `Environments.Settings.Manage` | the limits |
 | `Environments.Reports.Read` | the report of M1 |
 
@@ -96,7 +100,7 @@ The viewer role gets `Read`; the tester role gets `Read`, `Create`, `ChangeOwn` 
 
 ## 7. Events
 
-`environments.environment.created`, `.ready` (all components healthy), `.failed`, `.stopped`, `.started`, `.expiring` (one workday before it stops), `.extended`, `.destroyed`; `environments.deployment.started`, `.succeeded`, `.failed`. An event carries the ids, the state and the host name; it never carries a name of a person or a secret.
+`environments.environment.created`, `.ready` (all components healthy), `.failed`, `.stopped`, `.started`, `.expiring` (one workday before it stops), `.extended`, `.upgraded`, `.destroyed`; `environments.deployment.started`, `.succeeded`, `.failed`. An event carries the ids, the state and the host name; it never carries a name of a person or a secret.
 
 ## 8. Out of scope for v1
 
@@ -110,8 +114,8 @@ The viewer role gets `Read`; the tester role gets `Read`, `Create`, `ChangeOwn` 
 ## 9. Open questions
 
 1. **Resume after the server restarts.** After a server start, Branchyard (not the engine's own restart policy) decides what runs. Whether the start order of several environments needs a rule beyond the queue is left to the first build, which sets the limit at 1.
-2. **Logs.** v1 keeps the tail of each deployment's log and reads the running containers' logs live from the engine. Whether more is kept is decided by how often tails turn out too short.
-3. **A template version retired while environments use it.** They keep running; new slot changes still use the stored rendering inputs. Whether an administrator may re-render an old environment on a newer version is not decided here.
+2. **Logs: decided 2026-12-09, 7 days.** The tail of each deployment's log is kept for 7 days after the deployment finished (D2, M3); the running containers' logs are read live from the engine. A longer tail or longer retention is a setting, not a change of requirements.
+3. **A template version retired while environments use it: decided 2026-12-09.** They keep running and keep their stored rendering inputs, and an administrator may move them to a newer published version (E8).
 
 ## 10. Enforced by
 
@@ -122,7 +126,8 @@ The viewer role gets `Read`; the tester role gets `Read`, `Create`, `ChangeOwn` 
 | D7, X2 (limit) | A serialised capacity check in one transaction, using the counting rule of the ERD (section 5), with a contract test of two racing starts |
 | D4 | A golden-file test of the renderer for every setting it knows, and a test that each setting outside its list makes the rendering fail |
 | D5 | A test that no operation, log, event, stored rendering, stored log tail or failure summary contains a secret value, including an engine output that echoes one |
-| E4, E5, M1, M2 | The module manifest's `jobs` entries, checked by the manifest checks, and tests of each job against the engine adapter replaced by recorded answers |
+| E4, E5, M1, M2, M3 | The module manifest's `jobs` entries, checked by the manifest checks, and tests of each job against the engine adapter replaced by recorded answers |
+| E8 | Domain and acceptance tests: slots matched by name, refused for a retired, lower or incompatible version, one-time steps run again, the record shows both versions |
 | E1, E3, E6, E7, L1–L5, D2, D3, D6, D8, D9 | Domain and acceptance tests of the module, with the engine and the SQL database admin replaced by fakes, plus one smoke test against a real engine |
 | K1 | The module's Contracts tests |
 | X1 | The `version` column and the platform's idempotency support (see the ERD, section 2), and the black-box conformance suite for concurrency and idempotency |
