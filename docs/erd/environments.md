@@ -146,6 +146,22 @@ Indexes: unique `(tenantId, environmentId, name)`.
 
 ## 5. What the database enforces, and what it cannot
 
+**Transitions against the place rule** (the fixed list the contract tests target; "place" means the definition below):
+
+| Event | `wantedState` | Queued deployment | Holds a place? |
+|---|---|---|---|
+| Create, a place is free | `running` | none | yes, from the grant |
+| Create or start, no place free | `running` | one, `waitingFor` `capacity` | **no** until the queue grants it |
+| Grant from the queue | `running` | the deployment leaves `queued` | yes |
+| Slot change or follow while a start waits | `running` | **unchanged** (a capacity wait is never replaced); the slot only records the wish | no |
+| Slot change or follow while stopped | `stopped` | none | no (L5) |
+| Slot change or follow while running | `running` | may replace a waiting non-capacity deployment, never a capacity wait | yes, unchanged |
+| Stop requested | `stopped` | none | **yes** until the engine confirms (`observedState` `stopped`) |
+| Engine confirms stop | `stopped` | none | no |
+| Destroy requested | `destroyed` | none | yes until the engine confirms removal |
+| First deployment of a new environment fails | `stopped` (by the system) | none | yes until the engine confirms the stop, then no |
+| Replacing a waiting deployment (not a capacity wait) | unchanged | old `superseded` first, new inserted second | unchanged |
+
 The database enforces: the one name and one host name per living environment (E2), one running and one waiting deployment per environment (D1), one slot per component (L1), the shape of a slot and a deployment's final states. It cannot enforce:
 
 - **The running limit and the build limit (D7, D8, X2).** They count rows across the table. **The one definition of "holds a place"** (the PRD and the tests refer to this paragraph and do not restate it): an environment **holds a place** when **either** (1) its `wantedState` is `running` and it has no deployment that is `queued` with `waitingFor` `capacity`, **or** (2) its `wantedState` is `stopped` or `destroyed` and the engine has **not yet confirmed** it (`observedState` is not `stopped` or `destroyed`), because its containers may still run. Nothing else holds a place. So the observed state can only **keep** a place a moment longer, never grant one: a lagging engine delays the next start, and cannot allow more containers than the limit. A failed environment holds its place until it is stopped or destroyed; the **system stops an environment whose first deployment failed** (PRD D3), which releases the place once the engine confirms. A deployment holds a **build slot** while its `state` is `building`; the limit of D8 counts those, and a deployment moves from `queued` to `building` **under the same tenant-wide lock** below, so two deployments cannot take the last build slot together. **Every writer that can take a place (a create, a start, a grant from the queue) first takes one lock that all of them share: a tenant-wide advisory lock, `pg_advisory_xact_lock` on PostgreSQL and `sp_getapplock` on SQL Server (the data layer's lock service, to verify when the skeleton is generated), held to the end of its transaction.** It then counts the places by the definition above and decides, inside that transaction. A lock on "the rows that count" would miss a starter that holds no place yet, so the lock is on the tenant, not on rows. A contract test runs two writers that must not both pass. A request that only lowers the count (a stop, a destroy) does not need the lock.
