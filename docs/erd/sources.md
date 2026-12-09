@@ -110,7 +110,7 @@ A project's or a source's failure is written to its `lastPoll*` columns in a sep
 | Lookup | Served by |
 |---|---|
 | Get by id, get many by ids (project, pull request) | primary key |
-| Search pull requests (K1, R6) | `(tenantId, state, updatedAtHost)`, `(tenantId, projectId, state)`; text over title, branch names and author with a case-insensitive `ToLower()` on both sides |
+| Search pull requests (K1, R6) | `(tenantId, state, updatedAtHost)`, `(tenantId, projectId, state)`; text over title, branch names and author with a case-insensitive `ToLower()` on both sides. **The text match is a scan, not an index lookup:** the state and project indexes narrow the rows first (open pull requests of a team number in the tens to low hundreds), then the text is compared row by row. That is acceptable at this scale; if it ever is not, a stored lower-cased search column with an index is the change, with no effect on the contract |
 | Search projects | `(tenantId, sourceId, hostKey, repoKey)` and the display name |
 | Resolve a project by key (K5) | with the source's name: `Source.nameKey` to `sourceId`, then the unique index `(tenantId, sourceId, hostKey, repoKey)`, which finds one row or none; without it, a search on `(tenantId, hostKey, repoKey)`: no row, one row, or the stable error `ambiguous` |
 | Branch lookup (K3) | no table: the adapter asks the host at that moment |
