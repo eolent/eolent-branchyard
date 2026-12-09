@@ -1,0 +1,57 @@
+#cloud-config
+# First boot of the Branchyard VM: data disk on /srv, Docker Engine with its data on that disk, unattended upgrades.
+# Everything that depends on an installation (tunnels, the engine, certificates, secrets) is done later by scripts.
+
+package_update: true
+package_upgrade: true
+
+apt:
+  sources:
+    docker.list:
+      source: "deb [arch=amd64] https://download.docker.com/linux/ubuntu $RELEASE stable"
+      keyid: 9DC858229FC7DD38854AE2D88D81803C0EBFCD88
+
+packages:
+  - ca-certificates
+  - curl
+  - jq
+  - age
+  - unattended-upgrades
+  - docker-ce
+  - docker-ce-cli
+  - containerd.io
+  - docker-buildx-plugin
+  - docker-compose-plugin
+
+# The data disk is LUN 0 (see main.bicep); the label survives a change of device name.
+disk_setup:
+  /dev/disk/azure/scsi1/lun0:
+    table_type: gpt
+    layout: true
+    overwrite: false
+
+fs_setup:
+  - device: /dev/disk/azure/scsi1/lun0
+    partition: 1
+    filesystem: ext4
+    label: branchyard-data
+
+mounts:
+  - ["LABEL=branchyard-data", "/srv", "ext4", "defaults,nofail", "0", "2"]
+
+write_files:
+  - path: /etc/docker/daemon.json
+    permissions: "0644"
+    content: |
+      {
+        "data-root": "/srv/docker",
+        "log-driver": "json-file",
+        "log-opts": { "max-size": "10m", "max-file": "3" },
+        "live-restore": true
+      }
+
+runcmd:
+  - mkdir -p /srv/branchyard /srv/docker
+  - chmod 0755 /srv/branchyard
+  - systemctl enable --now docker
+  - touch /var/lib/cloud/instance/branchyard-first-boot-done
