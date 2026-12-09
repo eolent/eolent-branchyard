@@ -1,0 +1,146 @@
+# ERD: Templates
+
+- **Module:** `templates`, tenant-scoped (every table has a `tenantId`; in the single-tenant deployment it always holds the built-in tenant)
+- **PRD:** [Templates](../prd/templates.md). Requirement ids (V3, C9 and so on) refer to it.
+- **Status:** Draft
+- **Date:** 2026-12-09
+
+## 1. Diagram
+
+```mermaid
+erDiagram
+    Template ||--o{ TemplateVersion : has
+    Template ||--o{ HostName : "pool of"
+    TemplateVersion ||--o{ Component : contains
+    Component ||--o{ ComponentSetting : "environment of"
+    Component ||--o{ ComponentWait : "waits for"
+```
+
+A component's `projectId` points at a project of the `sources` module. It is a plain column: no foreign key to another module (ADR 0009), and the module reads `sources` only through its Contracts.
+
+## 2. Conventions of every table
+
+| Column | Type | Meaning |
+|---|---|---|
+| `id` | uuid | Primary key, time-ordered (version 7) |
+| `tenantId` | uuid | The tenant. Part of every unique index. Every query filters by it |
+| `createdAt`, `updatedAt` | timestamp (UTC) | Maintained by the platform |
+| `version` | text | Concurrency token (X1). On Template and TemplateVersion |
+
+Every table has a unique key `(tenantId, id)`, and every foreign key between tables of this module includes `tenantId`; the keys below are written without it for readability. Comparison keys (`nameKey`) are computed by the application and stored.
+
+## 3. Tables
+
+### Template
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `name` | text(100) | no | |
+| `nameKey` | text(100) | no | Comparison key of `name` |
+| `description` | text(1000) | yes | |
+| `status` | text | no | `active` or `deactivated` (T2) |
+
+Indexes: unique `(tenantId, nameKey)` (T1).
+
+### HostName
+
+The pool of a template. It belongs to the template, not to a version, so addresses stay stable across versions.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `templateId` | uuid | no | Foreign key to Template |
+| `name` | text(20) | no | Lower-case letters and digits |
+| `position` | int | no | Order in the pool |
+
+Indexes: unique `(tenantId, name)` (C9: one name never belongs to two templates, and not twice to one).
+
+### TemplateVersion
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `templateId` | uuid | no | Foreign key to Template |
+| `state` | text | no | `draft`, `published` or `retired` |
+| `number` | int | yes | Null while a draft; the next number of the template when published (V3) |
+| `definitionText` | text(65000) | no | The text exactly as saved (V5) |
+| `definitionDigest` | text(64) | yes | SHA-256 of `definitionText`, set when published (V3) |
+| `databaseEngine` | text | yes | `none` or `sqlserver`; null while the draft has errors |
+| `databaseNamePattern` | text(100) | yes | Contains `{{env}}` (C8) |
+| `errorCount` | int | no | Number of errors of the last check; 0 for a publishable draft |
+| `publishedAt` | timestamp | yes | |
+| `retiredAt` | timestamp | yes | |
+
+Constraints: `state` in its set; `number`, `definitionDigest` and `publishedAt` are not null exactly when `state` is `published` or `retired`; `retiredAt` is not null exactly when `state` is `retired`; `errorCount` is 0 when `state` is not `draft`.
+Indexes: unique `(tenantId, templateId, number)` where `number` is not null; unique `(tenantId, templateId)` where `state = 'draft'` (V2, one draft per template).
+
+### Component
+
+The parsed components of a version, kept for every version (a draft included) so they can be queried.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `versionId` | uuid | no | Foreign key to TemplateVersion |
+| `name` | text(30) | no | C1 |
+| `position` | int | no | Start order |
+| `kind` | text | no | `build` or `image` |
+| `projectId` | uuid | yes | The `sources` project, resolved at publish (C3). No foreign key |
+| `projectKey` | text(400) | yes | `hostKey/repoKey` as written; kept so a resolved id can be shown and re-checked |
+| `image` | text(300) | yes | With a tag or digest (C4). Set when `kind` is `image` |
+| `dockerfile` | text(300) | yes | Path in the repository; default `Dockerfile` |
+| `buildContext` | text(300) | yes | Path in the repository; default `.` |
+| `command` | text(1000) | yes | |
+| `port` | int | yes | Container port |
+| `isExposed` | bool | no | |
+| `isOneTime` | bool | no | |
+| `memoryLimitMb` | int | no | C7 |
+| `cpuLimit` | numeric(4,2) | no | C7, in CPUs |
+
+Constraints: `kind` in its set; `projectId`/`projectKey` are not null exactly when `kind` is `build`, `image` exactly when it is `image`; `isExposed` implies `port` is not null and `isOneTime` is false (C2).
+Indexes: unique `(tenantId, versionId, name)` (C1); `(tenantId, projectId)` to find the templates that use a project.
+
+### ComponentSetting
+
+One environment setting of a component, with placeholders still in it.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `componentId` | uuid | no | Foreign key to Component |
+| `name` | text(200) | no | Name of the environment variable |
+| `valueTemplate` | text(2000) | no | May contain placeholders (C6) |
+
+Indexes: unique `(tenantId, componentId, name)`.
+
+### ComponentWait
+
+The `after` relation.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `componentId` | uuid | no | The component that waits. Foreign key to Component |
+| `waitsForId` | uuid | no | The component it waits for. Foreign key to Component, in the same version |
+
+Indexes: unique `(tenantId, componentId, waitsForId)`. A check constraint `componentId <> waitsForId`; cycles are refused by the checker (C2), which a database cannot express.
+
+## 4. What the check writes, and what it cannot
+
+Saving a draft parses the text and, in one transaction, replaces the draft's `Component`, `ComponentSetting` and `ComponentWait` rows, sets `errorCount` and stores the text (V1). The checker (C1–C9) is domain code. The database enforces: unique names (T1, C1, C9), one draft (V2), the consistency of a published version (V3, V4), the shape of a component. It cannot enforce: cycles in `after` (C2), the reach of placeholders (C6), that a project resolves (C3, needs `sources`), limits against the installation's ceiling (C7). Those are checks of the module's domain layer, run at save and again at publish.
+
+**Publishing** runs the full check again, resolves each repository through `sources`, writes `projectId`, takes the next number as `max(number) + 1` inside a serialisable transaction (the unique index refuses a duplicate if two publishes race), sets the digest, state and time, and publishes `templates.version.published` through the outbox.
+
+## 5. Lookups and the contract
+
+| Lookup | Served by |
+|---|---|
+| Get by id, get many by ids (template, version) | primary key |
+| Search templates | `(tenantId, nameKey)` |
+| Versions of a template | `(tenantId, templateId, number)` |
+| Normalised definition of a published or retired version (K2) | the version row and its `Component`, `ComponentSetting` and `ComponentWait` rows by `versionId`, assembled in start order; stable because the rows of a published version never change (V3, K3) |
+| Which templates use a project | `(tenantId, projectId)` on Component |
+
+A draft is never returned by a lookup for another module (K2).
+
+## 6. Notes for the implementations
+
+- **Never deleted.** A published version is never physically deleted (ADR 0009: `environments` holds its id). Drafts can be discarded, which deletes the draft row and its children. Templates are deactivated.
+- **Immutability** of a published version's rows is a rule of the domain layer and of the only write path (the data layer's version check), plus a test that every write operation refuses a non-draft; a database trigger is not used because it would differ between PostgreSQL and SQL Server.
+- **PostgreSQL** is the deployment database; the module uses the portable subset (filtered unique indexes exist in both products).
+- **Events and audit** are written through the platform's outbox; the module has no event table.
