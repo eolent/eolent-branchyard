@@ -12,7 +12,7 @@ erDiagram
     Template ||--o{ TemplateVersion : has
     Template ||--o{ HostName : "pool of"
     TemplateVersion ||--o{ Component : contains
-    Component ||--o{ ComponentSetting : "environment of"
+    Component ||--o{ ComponentSetting : "settings of"
     Component ||--o{ ComponentWait : "waits for"
 ```
 
@@ -55,7 +55,7 @@ The pool of a template. It belongs to the template, not to a version, so address
 | `name` | text(20) | no | Lower-case letters and digits |
 | `position` | int | no | Order in the pool |
 
-Indexes: unique `(tenantId, name)` (C9: one name never belongs to two templates, and not twice to one).
+Indexes: unique `(tenantId, name)` (C9: one name never belongs to two templates, and not twice to one); `(tenantId, templateId, position)` for the pool lookup of K4 (a template's pool, in order).
 
 ### TemplateVersion
 
@@ -98,7 +98,7 @@ The parsed components of a version, kept for every version (a draft included) so
 | `memoryLimitMb` | int | no | C7 |
 | `cpuLimit` | numeric(4,2) | no | C7, in CPUs |
 
-Constraints: `kind` in its set; `projectKey` is not null exactly when `kind` is `build`, `image` exactly when it is `image`; `projectId` may be null only in a **draft**: it is set when the version is published (C3), which is a rule of the publish step and not a check constraint, because the version's state is in another table; `isExposed` implies `port` is not null and `isOneTime` is false (C2).
+Constraints: `kind` in its set; `projectKey` is not null exactly when `kind` is `build`, `image` exactly when it is `image`; `projectId` may be null only in a **draft**: it is set when the version is published (C3), which is a rule of the publish step and not a check constraint, because the version's state is in another table; `isExposed` implies `port` is not null and `isOneTime` is false (C2). **Not enforced by a database constraint:** that a build component of a **published or retired** version has a non-null `projectId`; that is a rule of the publish step (the version's state is in another table), tested by the module, and the PRD's enforcement row for V3 covers only the version's own columns.
 Indexes: unique `(tenantId, versionId, name)` (C1); `(tenantId, projectId)` to find the templates that use a project.
 
 ### ComponentSetting
