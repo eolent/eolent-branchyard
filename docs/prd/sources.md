@@ -87,7 +87,7 @@ The code hosts Branchyard has to support are **old, self-hosted Bitbucket Server
 
 | Entity | States | Transitions |
 |---|---|---|
-| Source | active, needsCredential, deactivated | active ⇄ deactivated; active → needsCredential when the address or the user name changes (S6); needsCredential → active when a credential is entered; needsCredential ⇄ deactivated |
+| Source | active, needsCredential, deactivated | active ⇄ deactivated; active → needsCredential when the address or the user name changes (S6); needsCredential → active when a credential is entered; needsCredential → deactivated, and deactivated → needsCredential when the credential is still missing (reactivating a source **never** makes it `active` without a credential: a deactivated source reactivates to `active` only if it has one) |
 | Project | active, deactivated | active ⇄ deactivated |
 | Project (following) | followed, not followed | either way, while the project is active |
 | Pull request | open, merged, declined, gone | open → merged, declined or gone (R2). Back to open from **each** of merged, declined and gone, whenever the host lists the pull request as open again (a reopened one, or one that was only unreachable); the closing time is cleared. No other transitions |
