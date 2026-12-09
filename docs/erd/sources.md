@@ -41,7 +41,7 @@ There is no `legacyId`: nothing is migrated into this module.
 | `nameKey` | text(100) | no | Comparison key of `name` |
 | `baseUrl` | text(500) | no | Absolute address of the host, without a trailing slash |
 | `baseUrlKey` | text(500) | no | Comparison key of `baseUrl` |
-| `credentialSetting` | text(200) | no | The **name** of the secret setting that holds the credential (S1). Never the value |
+| `credentialSetting` | text(200) | no | The **name** of the secret setting that holds the credential (S1). Never the value. **Provisional:** it follows the fallback of the PRD's question 1 (one secret setting per source, named `sources.credential.<sourceId>`); if Eolent's settings module offers a secret per record, this column goes away |
 | `status` | text | no | `active` or `deactivated` |
 | `lastPolledAt` | timestamp | yes | Start of the last poll of this source |
 | `lastPollStatus` | text | no | `never`, `ok` or `failed` |
@@ -68,7 +68,7 @@ Indexes: unique `(tenantId, nameKey)` and unique `(tenantId, kind, baseUrlKey)` 
 | `lastPollStatus` | text | no | `never`, `ok` or `failed` |
 | `lastPollError` | text(500) | yes | As on Source |
 
-Constraints: `status` and `lastPollStatus` in their sets; `isFollowed` is false when `status` is `deactivated` (P4).
+Constraints: `status` and `lastPollStatus` in their sets; `isFollowed` is false when `status` is `deactivated` (P4). The unique index below uses the lower-cased `hostKey` and `repoKey` (stored that way), which is what P1 means by "the same repository"; `name` is not unique.
 Indexes: unique `(tenantId, sourceId, hostKey, repoKey)` (P1); `(tenantId, hostKey, repoKey)` for resolving by key without a source (K5); `(tenantId, sourceId, isFollowed)` for the poll.
 
 ### PullRequest
@@ -82,8 +82,8 @@ Indexes: unique `(tenantId, sourceId, hostKey, repoKey)` (P1); `(tenantId, hostK
 | `sourceBranch` | text(255) | no | |
 | `targetBranch` | text(255) | no | |
 | `headCommit` | text(64) | no | Hash of the source branch's head |
-| `fromRepoKey` | text(400) | yes | `hostKey/repoKey` of the repository the source branch lives in, when the host says it |
-| `isFromFork` | bool | no | True when `fromRepoKey` differs from the project's (R5) |
+| `fromRepoKey` | text(401) | yes | `hostKey/repoKey` of the repository the source branch lives in, when the host says it (200 + 1 + 200 characters, the sizes of the two keys) |
+| `isFromFork` | bool | no | True when `fromRepoKey` differs from the project's, **and true when `fromRepoKey` is null** (R5: an unknown source repository is treated as a fork) |
 | `state` | text | no | `open`, `merged`, `declined` or `gone` |
 | `webUrl` | text(500) | yes | |
 | `openedAt` | timestamp | yes | When the host says it was opened |
@@ -92,7 +92,7 @@ Indexes: unique `(tenantId, sourceId, hostKey, repoKey)` (P1); `(tenantId, hostK
 | `firstSeenAt` | timestamp | no | |
 | `lastSeenAt` | timestamp | no | The last poll that saw it open |
 
-Constraints: `state` in its set; `closedAt` is null exactly when `state` is `open`; `number` > 0.
+Constraints: `state` in its set; `closedAt` is null exactly when `state` is `open`; `number` > 0. A pull request that is listed as open again (from `merged`, `declined` or `gone`) gets `state` `open` and `closedAt` null, so the constraint holds.
 Indexes: unique `(tenantId, projectId, number)` (R3); `(tenantId, state, updatedAtHost)` for the list; `(tenantId, projectId, state)` for filtering by project.
 
 ## 4. What the poll writes, and how it stays safe
@@ -112,7 +112,7 @@ A project's or a source's failure is written to its `lastPoll*` columns in a sep
 | Get by id, get many by ids (project, pull request) | primary key |
 | Search pull requests (K1, R6) | `(tenantId, state, updatedAtHost)`, `(tenantId, projectId, state)`; text over title, branch names and author with a case-insensitive `ToLower()` on both sides |
 | Search projects | `(tenantId, sourceId, hostKey, repoKey)` and the display name |
-| Resolve a project by key (K5) | the unique index `(tenantId, sourceId, hostKey, repoKey)`; without a source, a search on `(tenantId, hostKey, repoKey)` that must find one row or says it is ambiguous |
+| Resolve a project by key (K5) | with the source's name: `Source.nameKey` to `sourceId`, then the unique index `(tenantId, sourceId, hostKey, repoKey)`, which finds one row or none; without it, a search on `(tenantId, hostKey, repoKey)`: no row, one row, or the stable error `ambiguous` |
 | Branch lookup (K3) | no table: the adapter asks the host at that moment |
 
 Every result carries `status` or `state`, never the credential setting's name.

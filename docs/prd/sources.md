@@ -39,7 +39,7 @@ A person who wants to test a change needs to see the open pull requests of sever
 
 ### Projects
 
-- **P1.** An administrator can list the repositories that a source offers (not stored) and add chosen ones as projects. A repository is added at most once per source, whatever the case of its key and name.
+- **P1.** An administrator can list the repositories that a source offers (not stored) and add chosen ones as projects. A repository is added at most once per source: the host's key and the repository's name, compared without regard to case, identify it; the display name does not matter.
 - **P2.** A project carries the display name, the default branch, the clone address and the browse address. The poll refreshes the default branch and the display name.
 - **P3.** A project can be followed or not followed. Following can be switched at any time; not following keeps everything already stored and stops polling it.
 - **P4.** A project is deactivated, not deleted, when it is no longer wanted; a deactivated project is not polled and cannot be followed until it is reactivated.
@@ -50,7 +50,7 @@ A person who wants to test a change needs to see the open pull requests of sever
 - **R2.** A pull request seen for the first time is stored. A known one is updated when its title, branches, head commit or state changed. One that is no longer open at the host takes the state the host reports (`merged` or `declined`), or `gone` when the host cannot say; it is kept, never deleted.
 - **R3.** The poll is safe to run twice at the same time and to repeat: a pull request is identified by its project and its number, the database refuses a second row for the same pair, and a second run changes nothing the first did not.
 - **R4.** One failing source or project does not stop the poll of the others. Its failure is recorded as in S5 and on the project, and the next poll tries again.
-- **R5.** A pull request whose source branch lives in another repository than its target is marked as **from a fork**. The list shows the mark; the contract tells consumers.
+- **R5.** A pull request whose source branch lives in another repository than its target is marked as **from a fork**. When the host does not say where the source branch lives, the pull request is **also marked as from a fork** (the safe answer: code of an unknown repository is never deployed). The list shows the mark; the contract tells consumers.
 - **R6.** The list of pull requests can be filtered by project, by state (open by default), by text in the title, the branch names or the author, and is ordered by the host's last update, newest first. A blank filter value filters nothing.
 - **R7.** A person with the right can **refresh** one project or one source at once. A refresh of the same source is refused with a clear message when the previous one started less than ten seconds ago.
 - **R8.** Only metadata is stored: no source code, no diffs, no comments. The author's name is personal data of the code host's users: it is marked as sensitive and no event carries it.
@@ -61,7 +61,7 @@ A person who wants to test a change needs to see the open pull requests of sever
 - **K2.** A pull request lookup returns what a consumer snapshots: the project's clone address and display name, the source branch, the head commit, the number, the title, the state, whether it is from a fork, and the source's kind. Nothing else is promised.
 - **K3.** A **branch lookup** (project and branch name) asks the code host at that moment, not the stored copy, and answers the branch's head commit, or a stable error code when the branch does not exist or the host cannot be reached.
 - **K4.** A credential never leaves the module: no lookup returns it, and no other module reads the secret setting.
-- **K5.** A **resolve by key** lookup answers a project from its host key and repository key (and, when two sources have the same repository key, the source's display name). A template names its repositories this way, so it can be written by a person and resolved to ids when it is published.
+- **K5.** A **resolve by key** lookup answers a project from its host key and repository key, and optionally the source's display name. When more than one project matches and no source name was given, it answers a stable error `ambiguous` (never an arbitrary one of them); with the source's name it answers exactly one or none. A template names its repositories this way, so it can be written by a person and resolved to ids when it is published.
 
 ### Concurrency and repeats
 
@@ -73,7 +73,7 @@ A person who wants to test a change needs to see the open pull requests of sever
 |---|---|---|
 | Source, Project | active, deactivated | active ⇄ deactivated |
 | Project (following) | followed, not followed | either way, while the project is active |
-| Pull request | open, merged, declined, gone | open → merged, declined or gone; a pull request that opens again at the host (declined, then reopened) goes back to open |
+| Pull request | open, merged, declined, gone | open → merged, declined or gone (R2). Back to open from **each** of merged, declined and gone, whenever the host lists the pull request as open again (a reopened one, or one that was only unreachable); the closing time is cleared. No other transitions |
 
 ## 6. Permissions
 
