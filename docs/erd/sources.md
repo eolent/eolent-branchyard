@@ -41,6 +41,9 @@ There is no `legacyId`: nothing is migrated into this module.
 | `nameKey` | text(100) | no | Comparison key of `name` |
 | `baseUrl` | text(500) | no | Absolute address of the host, without a trailing slash |
 | `baseUrlKey` | text(500) | no | Comparison key of `baseUrl` |
+| `authScheme` | text | no | `basic` or `bearer` (H3) |
+| `username` | text(200) | yes | The user name of `basic`; an identifier, not a secret. Null for `bearer` |
+| `serverVersion` | text(50) | yes | The host's version as the last connection test (S3) reported it (H6). Information, never trusted for logic beyond choosing how to read answers |
 | `credentialSetting` | text(200) | no | The **name** of the secret setting that holds the credential (S1). Never the value. **Provisional:** it follows the fallback of the PRD's question 1 (one secret setting per source, named `sources.credential.<sourceId>`); if Eolent's settings module offers a secret per record, this column goes away |
 | `status` | text | no | `active` or `deactivated` |
 | `lastPolledAt` | timestamp | yes | Start of the last poll of this source |
@@ -48,7 +51,7 @@ There is no `legacyId`: nothing is migrated into this module.
 | `lastPollError` | text(500) | yes | Short summary of the last failure, without the credential (S5) |
 | `consecutiveFailures` | int | no | Polls failed in a row; 0 after a success |
 
-Constraints: `kind`, `status` and `lastPollStatus` in their sets; `consecutiveFailures` >= 0; `lastPollError` is null unless `lastPollStatus` is `failed`.
+Constraints: `kind`, `status` and `lastPollStatus` in their sets; `authScheme` in its set; `username` is not null exactly when `authScheme` is `basic`; `lastPollError` holds one of the stable names of H5 (or a short text built from it), never a host's own text; `consecutiveFailures` >= 0; `lastPollError` is null unless `lastPollStatus` is `failed`.
 Indexes: unique `(tenantId, nameKey)` and unique `(tenantId, kind, baseUrlKey)` (S2).
 
 ### Project
@@ -123,3 +126,65 @@ Every result carries `status` or `state`, never the credential setting's name.
 - **PostgreSQL.** The deployment database is PostgreSQL. The module uses only the portable subset of Eolent's data layer (filtered unique indexes work on both products), so the data contracts can run on SQL Server too.
 - **Events and audit** are written through the platform's outbox; this module has no event table of its own. Poll runs are kept by the jobs module, not here.
 - **Time.** All timestamps are UTC; the poll's working-day window is the job's schedule, not data.
+
+## 7. The poll and the code host client
+
+This section shows how the data of section 3 is filled from an old code host, and what runs where. Requirement ids refer to the [PRD](../prd/sources.md), section "Reaching the code host".
+
+### What runs where
+
+```mermaid
+flowchart LR
+    J[Poll job<br/>scheduler, every 2 min] --> P[Poll service<br/>Application layer]
+    P -->|ICodeHostClient| C[BitbucketServerClient<br/>Infrastructure layer]
+    C -->|HTTPS over the private network| H[(Code host)]
+    P --> S[(Source, Project, PullRequest)]
+    P -->|outbox, same transaction| E[events]
+    C -.-> K[(secret setting:<br/>credential)]
+```
+
+- **The job** is declared in the module's manifest (R1: every two minutes, working days, 06:00–22:00 Berlin time). It runs inside the application as the `system` actor, names itself in the audit trail (`x-component`) and sets the tenant explicitly before it touches a tenant-scoped table (in the single-tenant deployment: the built-in tenant). The scheduler's claim lets one instance run it at a time; R3 makes a second run harmless anyway.
+- **The poll service** (Application layer) holds the logic of section 4 and knows only the interface below, the module's stores and the outbox. It does not know HTTP.
+- **The client** (Infrastructure layer) implements the interface for one product. It is registered with the platform's outside-call package, which gives it the time limits, the repeat rule for reads, the circuit and the redirect rule of H4. It is registered **without** the private-address guard (H8).
+- **The credential** is read from the secret setting named by `Source.credentialSetting` when a call is made, put into the authorisation of that request, and not kept.
+
+### The interface
+
+The module's own types; no product type crosses it (H2).
+
+| Operation | Returns | Used by |
+|---|---|---|
+| `TestConnection(connection)` | the host's version, or a failure name | S3, writing `serverVersion` |
+| `ListRepositories(connection, hostKey?)` | repositories the host offers (key, name, default branch, addresses) | P1 (discovery) |
+| `ListOpenPullRequests(connection, project, page)` | one page of open pull requests, with whether another page follows | the poll (R1) |
+| `GetPullRequest(connection, project, number)` | one pull request with its state | the poll, for one that vanished from the list (R2) |
+| `GetBranchHead(connection, project, branch)` | the head commit of a branch, or `notFound` | K3 |
+
+`connection` is a value made for the call and never stored: the source's base address, the authentication scheme, the user name and the credential read from its secret setting. A failure is one of the names of H5.
+
+### What the Bitbucket Server client reads
+
+The client maps the host's REST interface (version 1.0 of its API) to the types above. The shape, to be **verified against the real server in the first build** (PRD question 2):
+
+| Operation | The host's request (roughly) | Paging |
+|---|---|---|
+| connection test | the application properties | none |
+| repositories | the repositories of a project, and the list of projects | `start` and `limit`; the answer says whether it is the last page and where the next starts |
+| open pull requests | the pull requests of a repository, state open, newest first | the same |
+| one pull request | the pull request by its number | none |
+| branch head | the branches of a repository, filtered by name | the same |
+
+Old servers differ from new ones (for example the name of the field that holds a branch's head commit changed between major versions); the client reads the variants it knows (H6) and fails with `unsupportedAnswer` when none matches. A fork is recognised from the repository the source branch lives in (R5); when the host does not say, `fromRepoKey` stays null and `isFromFork` is true.
+
+### One poll, step by step
+
+1. The job asks for the active sources, and for each the followed, active projects (`(tenantId, sourceId, isFollowed)`).
+2. For each source: read the credential, build the connection; for each project, page through `ListOpenPullRequests` within the request limit of H7.
+3. Apply the pages as in section 4: upsert by `(projectId, number)`; then, for the project's pull requests that are `open` in the table and were not in the list, call `GetPullRequest` one by one and write the state the host reports (or `gone`).
+4. Write the result: on success `lastPolledAt`, `lastPollStatus` `ok` and `consecutiveFailures` 0 on the source and the project; on a failure the stable name in `lastPollError`, `consecutiveFailures` + 1, and carry on with the next project and source (R4).
+
+Nothing about paging or a request is stored: a poll that is cut short by H7 simply leaves its projects with an older `lastPolledAt`, and the next run starts with the projects polled least recently.
+
+### Tests of this part
+
+The client is tested with recorded answers (H9): a fixture folder per supported host version, one answer per operation and per failure. The poll service is tested with a fake of the interface, so it needs no HTTP.
