@@ -50,7 +50,7 @@ None of this is written for Branchyard:
 | Need | From Eolent |
 |---|---|
 | Users, roles, permissions, who may do what | Identity and permission services; Branchyard declares permissions per module and ships three roles (below) |
-| Sign-in | The company sign-in service (OIDC); the identity provider is chosen in the first build step |
+| Sign-in | The company sign-in service (OIDC); the identity provider is chosen when the application skeleton is generated (step 3 of the order of work) |
 | Tenancy | Single-tenant mode: every table keeps a tenant column that nobody sees, so the deployment can later become multi-tenant |
 | Secrets (a code host token, the container engine's API key) | Secret settings (ADR 0020): stored encrypted, never returned by an API, never logged |
 | Background jobs and their schedule, run history, failure events | The jobs module (ADR 0019), with the `workingDays` calendar |
@@ -83,7 +83,7 @@ Each module declares its own permissions following the permission contract; the 
 
 ## 7. Open questions
 
-These are decided in the PRDs; they are listed here because they cut across modules.
+These are open for the PRDs or for the skeleton step; they are listed here because they cut across modules. Each says where it is decided.
 
 - **Sign-in provider.** The company sign-in service is used with one OIDC provider. Which one is decided once, when the application skeleton is generated (step 3 of the order of work below), because all three modules share it; it is not a decision of any single PRD.
 - **Whether templates are edited in the web** or only imported from files. The `templates` PRD proposes import first, with a validated shape, and an editor later.
