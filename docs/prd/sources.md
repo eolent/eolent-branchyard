@@ -53,7 +53,7 @@ A person who wants to test a change needs to see the open pull requests of sever
 - **R4.** One failing source or project does not stop the poll of the others. Its failure is recorded as in S5 and on the project, and the next poll tries again.
 - **R5.** A pull request whose source branch lives in another repository than its target is marked as **from a fork**. When the host does not say where the source branch lives, the pull request is **also marked as from a fork** (the safe answer: code of an unknown repository is never deployed). The list shows the mark; the contract tells consumers.
 - **R6.** The list of pull requests can be filtered by project, by state (open by default), by text in the title, the branch names or the author, and is ordered by the host's last update, newest first. A blank filter value filters nothing.
-- **R7.** A person with the right can **refresh** one project or one source at once. A refresh of the same source is refused with a clear message when the previous one started less than ten seconds ago.
+- **R7.** A person with the right can **refresh** one project or one source at once. The refresh of a project counts as a refresh of its **source**, because the limits of the host are the source's: a refresh of a project or a source is refused with a clear message when the source was last polled, by the schedule or by a refresh, less than ten seconds ago.
 - **R8.** Only metadata is stored: no source code, no diffs, no comments. The author's name is personal data of the code host's users: it is marked as sensitive and no event carries it.
 
 ### Reaching the code host
