@@ -73,7 +73,7 @@ The code hosts Branchyard has to support are **old, self-hosted Bitbucket Server
 
 ### Contract offered to other modules
 
-- **K1.** The Contracts offer, for projects and for pull requests: **get by id**, **get many by ids** and **search** (and K5). Every result carries the state, and whether the record is active.
+- **K1.** The Contracts offer, for projects and for pull requests: **get by id**, **get many by ids** and **search** (and K5). Every result carries its **state**: for a project, whether it is active or deactivated; for a pull request, whether it is open, merged, declined or gone (a pull request has no separate "active" flag: it is current exactly while it is `open`).
 - **K2.** A pull request lookup returns what a consumer snapshots: the project's clone address and display name, the source branch, the head commit, the number, the title, the state, whether it is from a fork, and the source's kind. Nothing else is promised.
 - **K3.** A **branch lookup** (project and branch name) asks the code host at that moment, not the stored copy, and answers the branch's head commit, or a stable error code when the branch does not exist or the host cannot be reached.
 - **K4.** A credential never leaves the module: no lookup returns it, and no other module reads the stored secret.
