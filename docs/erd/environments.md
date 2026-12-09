@@ -24,9 +24,11 @@ References to other modules are plain columns with no foreign key (ADR 0009): `t
 | `id` | uuid | Primary key, time-ordered (version 7) |
 | `tenantId` | uuid | The tenant. Part of every unique index. Every query filters by it |
 | `createdAt`, `updatedAt` | timestamp (UTC) | Maintained by the platform |
-| `version` | text | Concurrency token (X1). On Environment, Slot and Deployment |
+| `version` | text | Concurrency token (X1): the stale-version check of the `If-Match` precondition compares it. On Environment, Slot and Deployment |
 
 Every table has a unique key `(tenantId, id)`, and every foreign key between tables of this module includes `tenantId`; the keys below are written without it for readability. Comparison keys (`nameKey`) are computed by the application and stored.
+
+**Idempotency (X1).** Repeating a create or a deployment request with the same idempotency key returns the first result. The keys and the stored first results are kept by the Eolent platform's idempotency support (as in the other Eolent modules), not by a table of this module; their retention is the platform's setting (to verify when the skeleton is generated). This module only has to make its operations repeat-safe: a repeated create does not take a second host name, and a repeated deployment request does not queue a second deployment.
 
 ## 3. Settings, not tables
 
@@ -58,10 +60,9 @@ The **limits** are settings of the Eolent settings module, not rows: `maxRunning
 | `databaseName` | text(100) | yes | Resolved database name (D6) |
 | `databaseLogin` | text(100) | yes | The environment's own login |
 | `engineStackName` | text(100) | yes | The engine's name for the environment's running files |
-| `queuedAt` | timestamp | yes | Set while the environment waits for capacity (D7) |
 
 Constraints: `wantedState` and `observedState` in their sets; `destroyedAt` is not null exactly when `wantedState` is `destroyed`; `destroyAt` is null unless `wantedState` is `stopped`.
-Indexes: unique `(tenantId, nameKey)` where `wantedState <> 'destroyed'` (E2); unique `(tenantId, hostName)` where `wantedState <> 'destroyed'` (E2); `(tenantId, wantedState, expiresAt)` for the expiry job; `(tenantId, wantedState, destroyAt)` for the destroy job; `(tenantId, queuedAt)` where `queuedAt` is not null for the queue.
+Indexes: unique `(tenantId, nameKey)` where `wantedState <> 'destroyed'` (E2); unique `(tenantId, hostName)` where `wantedState <> 'destroyed'` (E2); `(tenantId, wantedState, expiresAt)` for the expiry job; `(tenantId, wantedState, destroyAt)` for the destroy job.
 
 ### Slot
 
@@ -96,6 +97,7 @@ Indexes: unique `(tenantId, environmentId, componentName)` (L1); `(tenantId, pul
 | `requestedBySubject` | text(200) | yes | Null when requested by a job |
 | `state` | text | no | `queued`, `building`, `starting`, `succeeded`, `failed`, `cancelled` or `superseded` (D2) |
 | `requestedAt` | timestamp | no | The queue is ordered by it (D7, D8) |
+| `waitingFor` | text | yes | While `state` is `queued`: `capacity` (waiting for a place among the running environments, D7) or `build` (waiting for a build slot, D8) |
 | `startedAt` | timestamp | yes | |
 | `finishedAt` | timestamp | yes | |
 | `failureCode` | text(100) | yes | Stable code |
@@ -105,8 +107,8 @@ Indexes: unique `(tenantId, environmentId, componentName)` (L1); `(tenantId, pul
 | `composeText` | text(200000) | yes | The rendering with secrets replaced by placeholders (D5) |
 | `composeDigest` | text(64) | yes | SHA-256 of `composeText` |
 
-Constraints: `state` and `reason` in their sets; `finishedAt` is not null exactly when `state` is `succeeded`, `failed`, `cancelled` or `superseded`; `failureCode` only when `state` is `failed`.
-Indexes: unique `(tenantId, environmentId, sequence)`; unique `(tenantId, environmentId)` where `state in ('building','starting')` (D1: one running); unique `(tenantId, environmentId)` where `state = 'queued'` (D1: one waiting); `(tenantId, state, requestedAt)` for the queue of D7 and D8.
+Constraints: `state` and `reason` in their sets; `waitingFor` is not null exactly when `state` is `queued`, and is `capacity` or `build`; `finishedAt` is not null exactly when `state` is `succeeded`, `failed`, `cancelled` or `superseded`; `failureCode` only when `state` is `failed`.
+Indexes: unique `(tenantId, environmentId, sequence)`; unique `(tenantId, environmentId)` where `state in ('building','starting')` (D1: one running); unique `(tenantId, environmentId)` where `state = 'queued'` (D1: one waiting); `(tenantId, state, waitingFor, requestedAt)` for the queue of D7 and D8. **The queue has one source of truth, the queued deployments**; an environment that waits for capacity is one whose queued deployment has `waitingFor` `capacity`, and its position is its rank by `requestedAt` among those.
 
 ### DeploymentSlot
 
@@ -132,6 +134,7 @@ Names the secrets an environment owns; the **values** are secret settings (ADR 0
 | `environmentId` | uuid | no | Foreign key to Environment |
 | `name` | text(100) | no | The template's secret name |
 | `settingName` | text(200) | no | The name of the secret setting that holds the value |
+| `valueDeletedAt` | timestamp | yes | Set when the environment is destroyed and the secret setting is deleted; the row stays |
 
 Indexes: unique `(tenantId, environmentId, name)`.
 
@@ -150,12 +153,13 @@ The database enforces: the one name and one host name per living environment (E2
 | Get by id, list (filter by state, owner, template) | primary key; `(tenantId, wantedState, expiresAt)`; owner and template scans over a small table |
 | Environments that have a slot on given pull requests (K1) | `(tenantId, pullRequestId)` on Slot, joined to Environment; destroyed ones are left out |
 | Expiring, to destroy, to follow | the three indexes above and `(tenantId, pullRequestId)` |
-| The queue | `(tenantId, state, requestedAt)` on Deployment and `(tenantId, queuedAt)` on Environment |
+| The queue | `(tenantId, state, waitingFor, requestedAt)` on Deployment |
 | Free host names of a template | the template's pool (from `templates`) minus the host names of living environments |
 
 ## 7. Notes for the implementations
 
-- **Destroyed environments are kept** (history, audit), with their name and host name released through the partial unique indexes. Their deployments, slots and log tails are kept; secrets are deleted when the environment is destroyed (the `EnvironmentSecret` rows and the secret settings they name).
+- **Destroyed environments are kept** (history, audit), with their name and host name released through the partial unique indexes. Their deployments, slots and log tails are kept; the **secret settings** are deleted when the environment is destroyed and the `EnvironmentSecret` rows are kept with `valueDeletedAt` set, so the audit trail still knows which secrets existed, never their values.
 - **Never trust the engine for secrets:** the engine receives the real rendering inside its stack; Branchyard keeps only the placeholder version.
+- **Redaction of engine output (D5).** The engine's log and its error texts can echo a generated password or the database login (a database container's start-up, a failed migration). Before `logTail` and `failureSummary` are stored, every value of the environment's secrets is replaced by the secret's name; a test feeds an output that contains each secret and checks the stored columns.
 - **PostgreSQL** is the deployment database; the module uses the portable subset (filtered unique indexes exist in both products).
 - **Events and audit** are written through the platform's outbox in the same transaction as the change; the module has no event table.

@@ -51,11 +51,11 @@ An **environment** is a named, isolated running copy of a template in which each
 
 ### Deployments
 
-- **D1.** Creating an environment, changing a slot, starting it and a followed pull request moving each request a deployment. An environment has **at most one deployment running and one waiting**; a new request while one waits replaces the waiting one (the latest wish wins), and a request while one runs waits behind it.
+- **D1.** Creating an environment, changing a slot, starting it and a followed pull request moving each request a deployment. An environment has **at most one deployment running and one waiting**; a new request while one waits replaces the waiting one (the latest wish wins), and a request while one runs waits behind it. These waiting requests, and the waits of D7 and D8, are all waiting **deployments**: there is one queue.
 - **D2.** A deployment records its reason, who or what requested it, the time it was requested, started and finished, the commit of each slot it used, the outcome (`succeeded`, `failed`, `cancelled`, `superseded`), a short failure code and summary, the identifier of the engine's own record, and the **tail of the log** (kept after the environment is destroyed).
 - **D3.** A failed deployment does not change any slot. The environment shows the last deployment that succeeded and the failed one next to it.
 - **D4.** The files the engine runs are **rendered from the template version and the slots** by one function with no side effects. It writes only settings its list allows. A rendering that would need a setting outside the list is refused, and the deployment fails before anything reaches the engine.
-- **D5.** **Secrets** an environment needs (generated passwords, its database login) are created per environment, stored as secret settings and handed to the engine only inside the files it runs. The rendering kept in the deployment shows them as placeholders, and no API, log or event returns their value.
+- **D5.** **Secrets** an environment needs (generated passwords, its database login) are created per environment, stored as secret settings and handed to the engine only inside the files it runs. The rendering kept in the deployment shows them as placeholders, and no API, log or event returns their value. What is stored from the engine's output (the log tail and the failure summary) has the values of the environment's secrets replaced by their names **before** it is stored.
 - **D6.** Before the first deployment of an environment with a database, its database and login are created; when the environment is destroyed they are dropped. A failure to create them fails the deployment.
 - **D7.** **Capacity.** At most the configured number of environments are **running** at once (it starts at 1). A request to create or start one beyond that waits in a queue, ordered by the time of the request, with the message "waiting for capacity" and its position. When a running environment stops or is destroyed, the first in the queue proceeds.
 - **D8.** At most the configured number of deployments **build** at once (it starts at 1); the rest wait in the same queue, in order.
@@ -121,9 +121,9 @@ The viewer role gets `Read`; the tester role gets `Read`, `Create`, `ChangeOwn` 
 | D1 | Two filtered unique indexes: at most one running and at most one waiting deployment per environment |
 | D7, X2 (limit) | A serialised capacity check in one transaction, with a contract test of two racing starts |
 | D4 | A golden-file test of the renderer for every setting it knows, and a test that each setting outside its list makes the rendering fail |
-| D5 | A test that no operation, log, event or stored rendering contains a secret value |
+| D5 | A test that no operation, log, event, stored rendering, stored log tail or failure summary contains a secret value, including an engine output that echoes one |
 | E4, E5, M1, M2 | The module manifest's `jobs` entries, checked by the manifest checks, and tests of each job against the engine adapter replaced by recorded answers |
 | E1, E3, E6, E7, L1–L5, D2, D3, D6, D8, D9 | Domain and acceptance tests of the module, with the engine and the SQL database admin replaced by fakes, plus one smoke test against a real engine |
 | K1 | The module's Contracts tests |
-| X1 | The black-box conformance suite for concurrency and idempotency |
+| X1 | The `version` column and the platform's idempotency support (see the ERD, section 2), and the black-box conformance suite for concurrency and idempotency |
 | Permissions, events | The module manifest, validated by the manifest checks |
