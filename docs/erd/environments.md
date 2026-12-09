@@ -57,13 +57,15 @@ The **limits** are settings of the Eolent settings module, not rows: `maxRunning
 | `expiresAt` | timestamp | no | E5 |
 | `stoppedAt` | timestamp | yes | When it was last stopped; the grace period counts from it |
 | `destroyAt` | timestamp | yes | Computed from `stoppedAt` and the grace period |
-| `destroyedAt` | timestamp | yes | |
+| `destroyedAt` | timestamp | yes | Set when the removal is **finished** (stack, clones, database and login gone); the name and the host name are held until then |
+| `definitionSnapshot` | text (unbounded) | no | The normalised definition of the template version it runs now (components, build and wiring, database, as `templates` returns it), copied when the environment is created and again when it is moved (E8). Rendering uses this copy, so a retired version is not needed |
+| `definitionDigest` | text(64) | no | SHA-256 of `definitionSnapshot` |
 | `databaseName` | text(100) | yes | Resolved database name (D6) |
 | `databaseLogin` | text(100) | yes | The **name** of the environment's own login: an identifier, not a secret (derived from the host name). Its password is a secret in `EnvironmentSecret` (D5) |
 | `engineStackName` | text(100) | yes | The engine's name for the environment's running files |
 
-Constraints: `wantedState` and `observedState` in their sets; `destroyedAt` is not null exactly when `wantedState` is `destroyed`; `destroyAt` is null unless `wantedState` is `stopped`.
-Indexes: unique `(tenantId, nameKey)` where `wantedState <> 'destroyed'` (E2); unique `(tenantId, hostName)` where `wantedState <> 'destroyed'` (E2); `(tenantId, wantedState, expiresAt)` for the expiry job; `(tenantId, wantedState, destroyAt)` for the destroy job.
+Constraints: `wantedState` and `observedState` in their sets; `destroyedAt` is not null only when `wantedState` is `destroyed` (it is null while the removal is still running); `destroyAt` is null unless `wantedState` is `stopped`.
+Indexes: unique `(tenantId, nameKey)` where `destroyedAt is null` (E2); unique `(tenantId, hostName)` where `destroyedAt is null` (E2); `(tenantId, wantedState, expiresAt)` for the expiry job; `(tenantId, wantedState, destroyAt)` for the destroy job.
 
 ### Slot
 
@@ -144,7 +146,7 @@ Indexes: unique `(tenantId, environmentId, name)`.
 
 The database enforces: the one name and one host name per living environment (E2), one running and one waiting deployment per environment (D1), one slot per component (L1), the shape of a slot and a deployment's final states. It cannot enforce:
 
-- **The running limit and the build limit (D7, D8, X2).** They count rows across the table. **What counts:** an environment **holds a place** among the running ones when its `wantedState` is `running` and it has no deployment that is `queued` with `waitingFor` `capacity`; the observed state never counts (an engine that lags must not change who may start), and a stopped or destroyed environment holds none. A deployment holds a **build slot** while its `state` is `building`; the limit of D8 counts those. The serialised check and the contract test use exactly this rule. The check and the change run in one **serialisable transaction** on the environment rows that count (taking a lock on a single "capacity" row, an advisory lock, or a serialisable isolation level, whichever the data layer provides on both products), and a contract test runs two writers that must not both pass.
+- **The running limit and the build limit (D7, D8, X2).** They count rows across the table. **What counts:** an environment **holds a place** among the running ones when its `wantedState` is `running` and it has no deployment that is `queued` with `waitingFor` `capacity`; the observed state never counts (an engine that lags must not change who may start), and a stopped or destroyed environment holds none. A deployment holds a **build slot** while its `state` is `building`; the limit of D8 counts those. The serialised check and the contract test use exactly this rule. **Every writer that can take a place (a create, a start, a grant from the queue) first takes one lock that all of them share: a tenant-wide advisory lock, `pg_advisory_xact_lock` on PostgreSQL and `sp_getapplock` on SQL Server (the data layer's lock service, to verify when the skeleton is generated), held to the end of its transaction.** It then counts the places and decides, inside that transaction. A lock on "the rows that count" would miss a starter that holds no place yet, so the lock is on the tenant, not on rows. A contract test runs two writers that must not both pass. A request that only lowers the count (a stop, a destroy) does not need the lock.
 - **That a pull request is not from a fork or still open (L3),** that a template version is published (E1), that a repository is still active: these are answers of other modules, checked in the domain layer at the moment of the change and stored as snapshots.
 - **That the engine's state matches (E4):** the observed columns are set from the engine's answers by the sync job and shown, never trusted as the record of what should exist.
 
@@ -160,8 +162,9 @@ The database enforces: the one name and one host name per living environment (E2
 
 ## 7. Notes for the implementations
 
-- **Destroyed environments are kept** (history, audit), with their name and host name released through the partial unique indexes. Their deployments, slots and log tails are kept; the secret **values** are cleared when the environment is destroyed (`valueEncrypted` set to null) and the `EnvironmentSecret` rows are kept with `valueDeletedAt` set, so the audit trail still knows which secrets existed, never their values.
+- **Destroyed environments are kept** (history, audit), with their name and host name released, through the partial unique indexes on `destroyedAt`, only after the removal has finished. Their deployments, slots and log tails are kept; the secret **values** are cleared when the environment is destroyed (`valueEncrypted` set to null) and the `EnvironmentSecret` rows are kept with `valueDeletedAt` set, so the audit trail still knows which secrets existed, never their values.
 - **Never trust the engine for secrets:** the engine receives the real rendering inside its stack; Branchyard keeps only the placeholder version.
+- **Replacing the waiting deployment (D1).** In one transaction the old queued row is first set to `superseded` and the new one is inserted second; in the other order the unique index on the waiting deployment would refuse the insert.
 - **Redaction of engine output (D5).** The engine's log and its error texts can echo a generated password, the database password or a token (a database container's start-up, a failed migration). Before `logTail`, `failureSummary` and `observationNote` are stored, every value of the environment's secrets is replaced by the secret's name; a test feeds an output that contains each secret and checks the stored columns. **Redaction comes first, then the cut to the column's length (64,000 characters for `logTail`)**: the tail is taken from the already redacted text, so a secret that the cut would have split in two cannot leave a readable half behind.
 - **PostgreSQL** is the deployment database; the module uses the portable subset (filtered unique indexes exist in both products).
 - **Events and audit** are written through the platform's outbox in the same transaction as the change; the module has no event table.
