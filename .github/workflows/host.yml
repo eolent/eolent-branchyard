@@ -1,0 +1,21 @@
+name: Host scripts
+
+on:
+  pull_request:
+    paths:
+      - "host/**"
+      - ".github/workflows/host.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  shell:
+    name: Shell check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - name: shellcheck and syntax
+        run: |
+          shellcheck host/*.sh
+          bash -n host/*.sh
