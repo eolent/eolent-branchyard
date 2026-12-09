@@ -52,13 +52,13 @@ The **limits** are settings of the Eolent settings module, not rows: `maxRunning
 | `wantedState` | text | no | `running`, `stopped` or `destroyed` |
 | `observedState` | text | no | `unknown`, `creating`, `running`, `degraded`, `stopped`, `failed` or `destroyed` |
 | `observedAt` | timestamp | yes | When the engine last answered |
-| `observationNote` | text(500) | yes | A difference between the record and the engine, shown to the user |
+| `observationNote` | text(500) | yes | A difference between the record and the engine, shown to the user. Engine-derived text: secret values are replaced by the secret's name before it is stored (D5) |
 | `expiresAt` | timestamp | no | E5 |
 | `stoppedAt` | timestamp | yes | When it was last stopped; the grace period counts from it |
 | `destroyAt` | timestamp | yes | Computed from `stoppedAt` and the grace period |
 | `destroyedAt` | timestamp | yes | |
 | `databaseName` | text(100) | yes | Resolved database name (D6) |
-| `databaseLogin` | text(100) | yes | The environment's own login |
+| `databaseLogin` | text(100) | yes | The **name** of the environment's own login: an identifier, not a secret (derived from the host name). Its password is a secret in `EnvironmentSecret` (D5) |
 | `engineStackName` | text(100) | yes | The engine's name for the environment's running files |
 
 Constraints: `wantedState` and `observedState` in their sets; `destroyedAt` is not null exactly when `wantedState` is `destroyed`; `destroyAt` is null unless `wantedState` is `stopped`.
@@ -142,7 +142,7 @@ Indexes: unique `(tenantId, environmentId, name)`.
 
 The database enforces: the one name and one host name per living environment (E2), one running and one waiting deployment per environment (D1), one slot per component (L1), the shape of a slot and a deployment's final states. It cannot enforce:
 
-- **The running limit and the build limit (D7, D8, X2).** They count rows across the table. The check and the change run in one **serialisable transaction** on the environment rows that count (taking a lock on a single "capacity" row, an advisory lock, or a serialisable isolation level, whichever the data layer provides on both products), and a contract test runs two writers that must not both pass.
+- **The running limit and the build limit (D7, D8, X2).** They count rows across the table. **What counts:** an environment **holds a place** among the running ones when its `wantedState` is `running` and it has no deployment that is `queued` with `waitingFor` `capacity`; the observed state never counts (an engine that lags must not change who may start), and a stopped or destroyed environment holds none. A deployment holds a **build slot** while its `state` is `building`; the limit of D8 counts those. The serialised check and the contract test use exactly this rule. The check and the change run in one **serialisable transaction** on the environment rows that count (taking a lock on a single "capacity" row, an advisory lock, or a serialisable isolation level, whichever the data layer provides on both products), and a contract test runs two writers that must not both pass.
 - **That a pull request is not from a fork or still open (L3),** that a template version is published (E1), that a repository is still active: these are answers of other modules, checked in the domain layer at the moment of the change and stored as snapshots.
 - **That the engine's state matches (E4):** the observed columns are set from the engine's answers by the sync job and shown, never trusted as the record of what should exist.
 
@@ -160,6 +160,6 @@ The database enforces: the one name and one host name per living environment (E2
 
 - **Destroyed environments are kept** (history, audit), with their name and host name released through the partial unique indexes. Their deployments, slots and log tails are kept; the **secret settings** are deleted when the environment is destroyed and the `EnvironmentSecret` rows are kept with `valueDeletedAt` set, so the audit trail still knows which secrets existed, never their values.
 - **Never trust the engine for secrets:** the engine receives the real rendering inside its stack; Branchyard keeps only the placeholder version.
-- **Redaction of engine output (D5).** The engine's log and its error texts can echo a generated password or the database login (a database container's start-up, a failed migration). Before `logTail` and `failureSummary` are stored, every value of the environment's secrets is replaced by the secret's name; a test feeds an output that contains each secret and checks the stored columns.
+- **Redaction of engine output (D5).** The engine's log and its error texts can echo a generated password, the database password or a token (a database container's start-up, a failed migration). Before `logTail`, `failureSummary` and `observationNote` are stored, every value of the environment's secrets is replaced by the secret's name; a test feeds an output that contains each secret and checks the stored columns.
 - **PostgreSQL** is the deployment database; the module uses the portable subset (filtered unique indexes exist in both products).
 - **Events and audit** are written through the platform's outbox in the same transaction as the change; the module has no event table.
