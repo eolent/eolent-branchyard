@@ -37,7 +37,7 @@ A person who wants to test a change needs to see the open pull requests of sever
 - **S3.** An administrator can ask a source to **test its connection**. The operation changes nothing, and answers success or a stable error code (unreachable, refused, unauthorised); it never echoes the credential.
 - **S4.** A source can be deactivated and reactivated. A deactivated source is not polled; its projects and pull requests stay readable; reactivating it resumes polling.
 - **S5.** A source shows when it was last polled, whether the last poll succeeded and, after a failure, a short summary of the error (without the credential). It also shows how many polls in a row failed.
-- **S6.** The stored credential is sent to the address of the source, so **changing the address or the user name clears the credential**: the administrator must enter it again, and until then the source is not polled (its state says why). Every change of the address is an audited change, with the old and the new address. An installation can set a **list of allowed host names**; when it is set, a source whose address names another host is refused. (The list is the remedy for the exception of H8.)
+- **S6.** The stored credential is sent to the address of the source, so **changing the address or the user name clears the credential**: the administrator must enter it again, and until then the source is not polled and its state is `needsCredential`, which says why. Every change of the address is an audited change, with the old and the new address. An installation can set a **list of allowed host names**; when it is set, a source whose address names another host is refused. (The list is the remedy for the exception of H8.)
 
 ### Projects
 
@@ -87,7 +87,8 @@ The code hosts Branchyard has to support are **old, self-hosted Bitbucket Server
 
 | Entity | States | Transitions |
 |---|---|---|
-| Source, Project | active, deactivated | active ⇄ deactivated |
+| Source | active, needsCredential, deactivated | active ⇄ deactivated; active → needsCredential when the address or the user name changes (S6); needsCredential → active when a credential is entered; needsCredential ⇄ deactivated |
+| Project | active, deactivated | active ⇄ deactivated |
 | Project (following) | followed, not followed | either way, while the project is active |
 | Pull request | open, merged, declined, gone | open → merged, declined or gone (R2). Back to open from **each** of merged, declined and gone, whenever the host lists the pull request as open again (a reopened one, or one that was only unreachable); the closing time is cleared. No other transitions |
 
