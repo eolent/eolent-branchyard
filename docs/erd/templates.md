@@ -31,6 +31,8 @@ Every table has a unique key `(tenantId, id)`, and every foreign key between tab
 
 ## 3. Tables
 
+Every table below also has the columns of section 2 (`id`, `tenantId`, `createdAt`, `updatedAt`, and `version` where section 2 says so); only the other columns are listed.
+
 ### Template
 
 | Column | Type | Null | Notes |
