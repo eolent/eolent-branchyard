@@ -127,14 +127,14 @@ Indexes: unique `(tenantId, deploymentId, componentName)`.
 
 ### EnvironmentSecret
 
-Names the secrets an environment owns; the **values** are secret settings (ADR 0020), never a column.
+The secrets an environment owns. The value is an **encrypted column**, written with the platform's secret mechanism (ADR 0020), write-only: no API or lookup returns it, and only the module's deployment step decrypts it, to put it into the files it hands to the engine. (A secret setting is one value per declared name, so it cannot hold a value per environment.)
 
 | Column | Type | Null | Notes |
 |---|---|---|---|
 | `environmentId` | uuid | no | Foreign key to Environment |
 | `name` | text(100) | no | The template's secret name |
-| `settingName` | text(200) | no | The name of the secret setting that holds the value |
-| `valueDeletedAt` | timestamp | yes | Set when the environment is destroyed and the secret setting is deleted; the row stays |
+| `valueEncrypted` | bytea / varbinary | yes | The value, encrypted. Null after the environment is destroyed |
+| `valueDeletedAt` | timestamp | yes | Set when the environment is destroyed and `valueEncrypted` is cleared; the row stays |
 
 Indexes: unique `(tenantId, environmentId, name)`.
 
@@ -158,7 +158,7 @@ The database enforces: the one name and one host name per living environment (E2
 
 ## 7. Notes for the implementations
 
-- **Destroyed environments are kept** (history, audit), with their name and host name released through the partial unique indexes. Their deployments, slots and log tails are kept; the **secret settings** are deleted when the environment is destroyed and the `EnvironmentSecret` rows are kept with `valueDeletedAt` set, so the audit trail still knows which secrets existed, never their values.
+- **Destroyed environments are kept** (history, audit), with their name and host name released through the partial unique indexes. Their deployments, slots and log tails are kept; the secret **values** are cleared when the environment is destroyed (`valueEncrypted` set to null) and the `EnvironmentSecret` rows are kept with `valueDeletedAt` set, so the audit trail still knows which secrets existed, never their values.
 - **Never trust the engine for secrets:** the engine receives the real rendering inside its stack; Branchyard keeps only the placeholder version.
 - **Redaction of engine output (D5).** The engine's log and its error texts can echo a generated password, the database password or a token (a database container's start-up, a failed migration). Before `logTail`, `failureSummary` and `observationNote` are stored, every value of the environment's secrets is replaced by the secret's name; a test feeds an output that contains each secret and checks the stored columns.
 - **PostgreSQL** is the deployment database; the module uses the portable subset (filtered unique indexes exist in both products).
