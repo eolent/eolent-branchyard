@@ -125,7 +125,8 @@ The viewer and tester roles get `Read`; the administrator gets everything.
 |---|---|
 | T1 (names), C9 | Unique indexes (see the [ERD](../erd/templates.md)) and a contract test where two writers race |
 | V2 | A unique index: one draft per template |
-| V3, K3, K4 | A check constraint that a published version has a number, a digest and a time, a test that saving a published version is refused, and a test that the digest is stable |
+| V3, K3 | A check constraint that a published version has a number, a digest and a time, a test that saving a published version is refused, and a test that the digest is stable |
+| K4 | A test that the host-name pool is read from the template (so an edit of the pool is seen at once) and is not part of any version's definition |
 | C1–C8 | A table-driven test of the checker with one case per rule and a fixture of valid templates; a test that every setting the language defines is covered by a renderer golden file |
 | C5 | A test that each setting on the list of refused ones is refused, and an architecture test that the checker's list of known settings is the renderer's list |
 | T2, V1, V4, V5 | Domain and acceptance tests of the module |
