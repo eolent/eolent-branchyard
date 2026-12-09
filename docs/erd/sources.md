@@ -44,7 +44,7 @@ There is no `legacyId`: nothing is migrated into this module.
 | `authScheme` | text | no | `basic` in v1; `bearer` is reserved for a server that has tokens (H3) |
 | `username` | text(200) | yes | The user name of `basic`; an identifier, not a secret. Null for `bearer` |
 | `serverVersion` | text(50) | yes | The host's version as the last connection test (S3) reported it (H6). Information, never trusted for logic beyond choosing how to read answers |
-| `credentialEncrypted` | bytea / varbinary | yes | The password, encrypted by the platform's secret mechanism (S1). Null only while `status` is `needsCredential` (cleared by a change of the address or the user name, PRD S6); the source is not polled while it is null. Written by create and by replacing the credential, never read back by an API or a lookup; read only by the code host client when it makes a call |
+| `credentialEncrypted` | bytea / varbinary | yes | The password, encrypted by the platform's secret mechanism (S1). Null only while `status` is `needsCredential` (cleared by a change of the address or the user name, PRD S6) or `deactivated` (a source deactivated while it was in `needsCredential` keeps no credential); the source is not polled while it is null. Written by create and by replacing the credential, never read back by an API or a lookup; read only by the code host client when it makes a call |
 | `credentialSetAt` | timestamp | no | When the credential was last set; shown to the administrator, so they can see whether it is old (the value never is) |
 | `status` | text | no | `active`, `needsCredential` (the credential was cleared by a change of the address or the user name, S6; the source is not polled) or `deactivated` |
 | `lastPolledAt` | timestamp | yes | Start of the last poll of this source, by the schedule or by a refresh. R7 refuses a refresh within ten seconds of it |
@@ -52,7 +52,7 @@ There is no `legacyId`: nothing is migrated into this module.
 | `lastPollError` | text(500) | yes | One of the stable names of H5, with a short text built from it, never the host's own text and never the credential (S5). **A rule of the application, not of the database** (a database cannot check the contents of a text) |
 | `consecutiveFailures` | int | no | Polls failed in a row; 0 after a success |
 
-Constraints: `kind`, `status` and `lastPollStatus` in their sets; `authScheme` in its set; `username` is not null exactly when `authScheme` is `basic`; `lastPollError` is null unless `lastPollStatus` is `failed`; `consecutiveFailures` >= 0; `credentialEncrypted` is null only when `status` is `needsCredential` and is not null when `status` is `active`.
+Constraints: `kind`, `status` and `lastPollStatus` in their sets; `authScheme` in its set; `username` is not null exactly when `authScheme` is `basic`; `lastPollError` is null unless `lastPollStatus` is `failed`; `consecutiveFailures` >= 0; `credentialEncrypted` is null only when `status` is `needsCredential` or `deactivated`, and is not null when `status` is `active`. Reactivating a deactivated source whose credential is null sets `needsCredential`, not `active` (a rule of the application).
 Indexes: unique `(tenantId, nameKey)` and unique `(tenantId, kind, baseUrlKey)` (S2).
 
 ### Project
