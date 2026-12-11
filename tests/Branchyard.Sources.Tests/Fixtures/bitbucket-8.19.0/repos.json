@@ -1,0 +1,5 @@
+{"size":3,"limit":100,"isLastPage":true,"start":0,"values":[
+{"slug":"shop","id":1,"name":"Shop","scmId":"git","state":"AVAILABLE","forkable":true,"project":{"key":"APP","id":1,"name":"App","public":false,"type":"NORMAL"},
+ "links":{"clone":[{"href":"ssh://git@forge.example.test:7999/app/shop.git","name":"ssh"},{"href":"https://jdoe@forge.example.test/scm/app/shop.git","name":"http"}],"self":[{"href":"https://forge.example.test/projects/APP/repos/shop/browse"}]}},
+{"slug":"tools","id":2,"name":"Tools","project":{"key":"APP"},"links":{"clone":[{"href":"ssh://git@forge.example.test:7999/app/tools.git","name":"ssh"}],"self":[{"href":"https://forge.example.test/projects/APP/repos/tools/browse"}]}},
+{"slug":"bare","project":{"key":"OPS"}}]}

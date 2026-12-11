@@ -266,4 +266,67 @@ public sealed class ApiTests : IAsyncDisposable
         Assert.Equal(HttpStatusCode.MethodNotAllowed, (await client.DeleteAsync(url)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/api/v1/pull-requests/not-a-guid")).StatusCode);
     }
+
+    [Fact]
+    [Trait("requirement", "S3")]
+    public async Task A_connection_test_answers_the_version_or_a_stable_code_and_never_the_credential()
+    {
+        var client = Admin();
+        var (created, _) = await CreateSourceAsync(client);
+        var url = "/api/v1/sources/" + created.GetProperty("id").GetString() + "/test-connection";
+
+        var (ok, raw, response) = await SendAsync(client, HttpMethod.Post, url);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.True(ok.GetProperty("success").GetBoolean());
+        Assert.Equal("4.4.1", ok.GetProperty("serverVersion").GetString());
+        Assert.DoesNotContain(Password, raw, StringComparison.Ordinal);
+        Assert.Equal(Password, _host.CodeHost.Connections.Single().Password); // the client got it for the call, nobody else
+
+        _host.CodeHost.Failure = new Branchyard.Sources.Application.CodeHostException("unreachable");
+        var (failed, failedRaw, failedResponse) = await SendAsync(client, HttpMethod.Post, url);
+        Assert.Equal(HttpStatusCode.OK, failedResponse.StatusCode);
+        Assert.False(failed.GetProperty("success").GetBoolean());
+        Assert.Equal("unreachable", failed.GetProperty("errorCode").GetString());
+        Assert.DoesNotContain(Password, failedRaw, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("requirement", "S3")]
+    public async Task Testing_and_discovering_need_their_own_permissions_and_stay_in_the_tenant()
+    {
+        var (created, _) = await CreateSourceAsync(Admin());
+        var id = created.GetProperty("id").GetString();
+        var nobody = _host.Client(SourcesApiHost.NoRoleA, SourcesApiHost.TenantA);
+        Assert.Equal(HttpStatusCode.Forbidden, (await SendAsync(nobody, HttpMethod.Post, $"/api/v1/sources/{id}/test-connection")).Response.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await SendAsync(nobody, HttpMethod.Get, $"/api/v1/sources/{id}/repositories")).Response.StatusCode);
+
+        var other = _host.Client(SourcesApiHost.AdminB, SourcesApiHost.TenantB);
+        Assert.Equal(HttpStatusCode.NotFound, (await SendAsync(other, HttpMethod.Post, $"/api/v1/sources/{id}/test-connection")).Response.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await SendAsync(other, HttpMethod.Get, $"/api/v1/sources/{id}/repositories")).Response.StatusCode);
+        Assert.Empty(_host.CodeHost.Connections);
+    }
+
+    [Fact]
+    [Trait("requirement", "P1")]
+    public async Task Discovery_lists_what_the_host_offers_and_names_a_failure_without_the_hosts_text()
+    {
+        var client = Admin();
+        var (created, _) = await CreateSourceAsync(client);
+        var url = "/api/v1/sources/" + created.GetProperty("id").GetString() + "/repositories";
+
+        var (page, _, response) = await SendAsync(client, HttpMethod.Get, url + "?hostKey=OPS&start=3");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("OPS", page.GetProperty("items")[0].GetProperty("hostKey").GetString());
+        Assert.Equal(JsonValueKind.Null, page.GetProperty("nextStart").ValueKind);
+        await _host.InTenantAsync(SourcesApiHost.TenantA, context => Assert.Empty(context.Set<Project>())); // nothing is stored
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(client, HttpMethod.Get, url + "?start=-1")).Response.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(client, HttpMethod.Get, url + "?start=abc")).Response.StatusCode);
+
+        _host.CodeHost.Failure = new Branchyard.Sources.Application.CodeHostException("unreachable");
+        var (_, raw, failed) = await SendAsync(client, HttpMethod.Get, url);
+        Assert.Equal(HttpStatusCode.BadGateway, failed.StatusCode);
+        Assert.Contains("Sources.CodeHost.Unreachable", raw, StringComparison.Ordinal);
+        Assert.DoesNotContain(Password, raw, StringComparison.Ordinal);
+    }
 }

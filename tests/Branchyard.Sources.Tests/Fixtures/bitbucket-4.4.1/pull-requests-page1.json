@@ -1,0 +1,11 @@
+{"size":2,"limit":100,"isLastPage":false,"start":0,"nextPageStart":2,"values":[
+{"id":12,"version":3,"title":"Add the export","state":"OPEN","open":true,"closed":false,"createdDate":1765440000000,"updatedDate":1765443600000,
+ "fromRef":{"id":"refs/heads/feature/export","displayId":"feature/export","latestChangeset":"1111111111111111111111111111111111111111","repository":{"slug":"shop","name":"Shop","project":{"key":"APP"}}},
+ "toRef":{"id":"refs/heads/master","displayId":"master","latestChangeset":"2222222222222222222222222222222222222222","repository":{"slug":"shop","name":"Shop","project":{"key":"APP"}}},
+ "author":{"user":{"name":"jdoe","displayName":"Jane Doe","slug":"jdoe"},"role":"AUTHOR"},
+ "links":{"self":[{"href":"https://forge.example.test/projects/APP/repos/shop/pull-requests/12"}]}},
+{"id":11,"version":0,"title":"Fix typo","state":"OPEN","open":true,"closed":false,"createdDate":1765353600000,"updatedDate":1765357200000,
+ "fromRef":{"id":"refs/heads/typo","displayId":"typo","latestChangeset":"3333333333333333333333333333333333333333","repository":{"slug":"shop-fork","name":"Shop fork","project":{"key":"~JDOE"}}},
+ "toRef":{"id":"refs/heads/master","displayId":"master","latestChangeset":"2222222222222222222222222222222222222222","repository":{"slug":"shop","name":"Shop","project":{"key":"APP"}}},
+ "author":{"user":{"name":"jdoe","displayName":"Jane Doe"}},
+ "links":{"self":[{"href":"https://forge.example.test/projects/APP/repos/shop/pull-requests/11"}]}}]}

@@ -253,6 +253,24 @@
       "permission": "Sources.CodeHosts.Deactivate",
       "tenancy": "tenantScoped",
       "entity": "Source"
+    },
+    {
+      "operationId": "sourcesSourcesRepositories",
+      "method": "GET",
+      "path": "/api/v1/sources/{sourceId}/repositories",
+      "description": "The repositories a code host offers, one page from the offset 'start', of one host key when 'hostKey' is given. Nothing is stored.",
+      "permission": "Sources.Projects.Discover",
+      "tenancy": "tenantScoped",
+      "entity": "Source"
+    },
+    {
+      "operationId": "sourcesSourcesTestConnection",
+      "method": "POST",
+      "path": "/api/v1/sources/{sourceId}/test-connection",
+      "description": "Test the connection to a code host: it answers success with the host's version, or a stable error code.",
+      "permission": "Sources.CodeHosts.TestConnection",
+      "tenancy": "tenantScoped",
+      "entity": "Source"
     }
   ],
   "events": [

@@ -1,0 +1,4 @@
+{"id":8,"version":4,"title":"Done","state":"MERGED","open":false,"closed":true,"createdDate":1765180800000,"updatedDate":1765184400000,
+ "fromRef":{"id":"refs/heads/done","displayId":"done","repository":{"slug":"shop","project":{"key":"APP"}}},
+ "toRef":{"id":"refs/heads/master","displayId":"master","latestChangeset":"2222222222222222222222222222222222222222","repository":{"slug":"shop","project":{"key":"APP"}}},
+ "author":{"user":{"name":"jdoe","displayName":"Jane Doe"}},"links":{"self":[{"href":"https://forge.example.test/projects/APP/repos/shop/pull-requests/8"}]}}

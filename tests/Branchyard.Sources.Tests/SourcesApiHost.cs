@@ -48,6 +48,9 @@ public sealed class SourcesApiHost : IAsyncDisposable
     private readonly WebApplication _app;
     private readonly TestTokenIssuer _issuer = new();
 
+    /// <summary>The code host the host talks to in place of a network: tests script its answers.</summary>
+    public FakeCodeHost CodeHost { get; } = new();
+
     private sealed class Context(DbContextOptions<Context> options, ITenantContext tenant, IModuleCatalog catalog, IEnumerable<IModuleModel> models)
         : EolentDbContext(options, tenant, catalog, models);
 
@@ -67,6 +70,7 @@ public sealed class SourcesApiHost : IAsyncDisposable
         builder.WebHost.UseTestServer();
         builder.Logging.ClearProviders();
         builder.Services.AddEolent(modules => modules.AddModule(new SourcesModule()));
+        builder.Services.AddSingleton<Branchyard.Sources.Application.ICodeHostClient>(CodeHost);
         builder.Services.AddEolentTenancy();
         builder.Services.AddSingleton<ITenantDirectory, Tenants>();
         builder.Services.AddEolentAuthorization();
