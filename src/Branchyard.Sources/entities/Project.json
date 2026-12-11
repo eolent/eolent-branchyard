@@ -1,0 +1,85 @@
+{
+  "definitionVersion": 2,
+  "module": "Sources",
+  "entity": "Project",
+  "plural": "Projects",
+  "apiPath": "projects",
+  "idParam": "projectId",
+  "operationPrefix": "sourcesProjects",
+  "fields": [
+    {
+      "name": "sourceId",
+      "type": "guid",
+      "required": true
+    },
+    {
+      "name": "hostKey",
+      "type": "string",
+      "required": true,
+      "length": 200
+    },
+    {
+      "name": "repoKey",
+      "type": "string",
+      "required": true,
+      "length": 200
+    },
+    {
+      "name": "name",
+      "type": "string",
+      "required": true,
+      "length": 255
+    },
+    {
+      "name": "defaultBranch",
+      "type": "string",
+      "required": false,
+      "length": 255
+    },
+    {
+      "name": "cloneUrl",
+      "type": "string",
+      "required": true,
+      "length": 500
+    },
+    {
+      "name": "webUrl",
+      "type": "string",
+      "required": false,
+      "length": 500
+    },
+    {
+      "name": "isFollowed",
+      "type": "bool",
+      "required": true
+    },
+    {
+      "name": "status",
+      "type": "string",
+      "required": true,
+      "length": 50
+    },
+    {
+      "name": "lastPolledAt",
+      "type": "datetime",
+      "required": false
+    },
+    {
+      "name": "lastPollStatus",
+      "type": "string",
+      "required": true,
+      "length": 50
+    },
+    {
+      "name": "lastPollError",
+      "type": "string",
+      "required": false,
+      "length": 500
+    }
+  ],
+  "create": true,
+  "update": true,
+  "delete": false,
+  "deletePermission": "Delete",
+  "references": {}
+}

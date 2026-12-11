@@ -1,0 +1,13 @@
+{
+  "Sources.Source.AddressInvalid.Detail": "The address must be an absolute http or https address of a host, without a user name, password, query or fragment.",
+  "Sources.Source.AddressNotHttps.Detail": "The address must use https. An installation can allow http with the setting Sources.AllowInsecureHttp.",
+  "Sources.Source.NoAllowedHostNames.Detail": "No host names are allowed yet. An administrator sets the setting Sources.AllowedHostNames before a code host can be added.",
+  "Sources.Source.HostNotAllowed.Detail": "The host of this address is not in the list of allowed host names (the setting Sources.AllowedHostNames).",
+  "Sources.Source.NameExists.Detail": "A code host with this name already exists: {existingId}.",
+  "Sources.Source.AddressExists.Detail": "A code host of this kind with this address already exists: {existingId}.",
+  "Sources.Source.Duplicate.Detail": "Another code host with this name or address was created at the same moment.",
+  "Sources.Project.SourceNotFound.Detail": "The code host does not exist.",
+  "Sources.Project.Exists.Detail": "This repository is already a project of this code host: {existingId}.",
+  "Sources.Project.Duplicate.Detail": "The same repository was added at the same moment.",
+  "Sources.Project.Deactivated.Detail": "A deactivated project cannot be followed. Reactivate it first."
+}

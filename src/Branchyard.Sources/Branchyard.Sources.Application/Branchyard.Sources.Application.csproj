@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Branchyard.Sources.Application</RootNamespace>
+    <Description>Use cases of the Sources module.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Eolent.Kernel" />
+    <PackageReference Include="Eolent.Kernel.Validation" />
+    <PackageReference Include="Eolent.Architecture" PrivateAssets="all" ExcludeAssets="compile;runtime" />
+    <ProjectReference Include="..\Branchyard.Sources.Contracts\Branchyard.Sources.Contracts.csproj" />
+    <ProjectReference Include="..\Branchyard.Sources.Domain\Branchyard.Sources.Domain.csproj" />
+  </ItemGroup>
+
+</Project>

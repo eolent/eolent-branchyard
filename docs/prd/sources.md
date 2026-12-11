@@ -42,7 +42,7 @@ A person who wants to test a change needs to see the open pull requests of sever
 ### Projects
 
 - **P1.** An administrator can list the repositories that a source offers (not stored) and add chosen ones as projects. A repository is added at most once per source: the host's key and the repository's name, compared without regard to case, identify it; the display name does not matter.
-- **P2.** A project carries the display name, the default branch, the clone address and the browse address. The poll refreshes the default branch and the display name.
+- **P2.** A project carries the display name, the default branch, the clone address and the browse address. The poll refreshes the default branch and the display name. The clone address and the browse address follow the rules of a source's address (S1, S6): an absolute `https` address (`http` only when the installation allows it), naming one of the installation's allowed host names, with no user name, password, query or fragment in it.
 - **P3.** A project can be followed or not followed. Following can be switched at any time; not following keeps everything already stored and stops polling it.
 - **P4.** A project is deactivated, not deleted, when it is no longer wanted; a deactivated project is not polled and cannot be followed until it is reactivated.
 
@@ -107,7 +107,7 @@ There is no row-level restriction: whoever may read pull requests reads all stor
 
 ## 7. Events
 
-`sources.source.created`, `.updated`, `.deactivated`, `.reactivated`; the same four for `sources.project`; `sources.pull-request.created`, `.updated` (the head commit, the branches or the state changed), `.closed` (it stopped being open). An event carries the id, the project's id, the number and, for the head commit change, the new commit. It never carries a title or an author's name.
+`sources.source.created`, `.updated`, `.deactivated`, `.reactivated`; the same four for `sources.project`; `sources.pull-request.created`, `.updated` (the head commit, the branches or the state changed; a change that only moves the host's last update time, such as a comment, reorders the list and is not an event), `.closed` (it stopped being open). An event carries the id, the project's id, the number and, for the head commit change, the new commit. It never carries a title or an author's name.
 
 ## 8. Out of scope for v1
 
@@ -119,7 +119,7 @@ There is no row-level restriction: whoever may read pull requests reads all stor
 
 ## 9. Open questions
 
-1. **The platform's secret mechanism for a column.** The name of the kernel service that encrypts a per-record value, and how a key is rotated, are looked up when the skeleton is generated; the requirement (S1) does not depend on the answer. *(The earlier question whether a settings secret can be per source is answered: it cannot, a setting has one value per declared name.)*
+1. **The platform's secret mechanism for a column.** *Answered in the first build:* Eolent's [ADR 0026](https://github.com/eolent/eolent/blob/main/docs/adr/0026-secrets-that-belong-to-a-record.md) (secrets that belong to a record): the kernel's `RecordSecret` protects the value under a purpose that names the module, the entity, the property and the record's id, the column is registered so the key-ring re-encryption reaches it, and the value is never returned, audited, logged or put in an event. The requirement (S1) did not depend on the answer. *(The earlier question whether a settings secret can be per source is answered: it cannot, a setting has one value per declared name.)*
 2. **The exact answers of 4.4.1.** The oldest version is decided (H6). Its exact answers (field names, paging, the shape of a fork) are recorded from a real 4.4.1 server in the first build; this changes the client and its recorded fixtures, not the requirements.
 3. **Rate limits of the code host.** Bitbucket Server answers per-repository pull request lists; with many followed projects, a poll every two minutes may need to be spread. Decided by measuring in the first build, not by this PRD; R1 only fixes the nominal interval.
 4. **Pull requests to branches other than the default.** v1 lists all open pull requests of a followed project whatever their target.

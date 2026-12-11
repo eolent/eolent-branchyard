@@ -817,6 +817,53 @@
           "Microsoft.IdentityModel.Tokens": "8.19.2"
         }
       },
+      "branchyard.sources": {
+        "type": "Project",
+        "dependencies": {
+          "Branchyard.Sources.Api": "[1.0.0, )",
+          "Branchyard.Sources.Application": "[1.0.0, )",
+          "Branchyard.Sources.Contracts": "[0.1.0-alpha.1, )",
+          "Branchyard.Sources.Domain": "[1.0.0, )",
+          "Branchyard.Sources.Infrastructure": "[1.0.0, )"
+        }
+      },
+      "branchyard.sources.api": {
+        "type": "Project",
+        "dependencies": {
+          "Branchyard.Sources.Application": "[1.0.0, )",
+          "Branchyard.Sources.Contracts": "[0.1.0-alpha.1, )",
+          "Branchyard.Sources.Infrastructure": "[1.0.0, )",
+          "Eolent.Kernel": "[0.2.0-alpha.8, )",
+          "Eolent.Kernel.AspNetCore": "[0.2.0-alpha.8, )"
+        }
+      },
+      "branchyard.sources.application": {
+        "type": "Project",
+        "dependencies": {
+          "Branchyard.Sources.Contracts": "[0.1.0-alpha.1, )",
+          "Branchyard.Sources.Domain": "[1.0.0, )",
+          "Eolent.Kernel": "[0.2.0-alpha.8, )",
+          "Eolent.Kernel.Validation": "[0.2.0-alpha.8, )"
+        }
+      },
+      "branchyard.sources.contracts": {
+        "type": "Project"
+      },
+      "branchyard.sources.domain": {
+        "type": "Project",
+        "dependencies": {
+          "Eolent.Kernel": "[0.2.0-alpha.8, )"
+        }
+      },
+      "branchyard.sources.infrastructure": {
+        "type": "Project",
+        "dependencies": {
+          "Branchyard.Sources.Application": "[1.0.0, )",
+          "Branchyard.Sources.Contracts": "[0.1.0-alpha.1, )",
+          "Branchyard.Sources.Domain": "[1.0.0, )",
+          "Eolent.Kernel.Data": "[0.2.0-alpha.8, )"
+        }
+      },
       "Eolent.Kernel": {
         "type": "CentralTransitive",
         "requested": "[0.2.0-alpha.8, )",

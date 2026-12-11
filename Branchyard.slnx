@@ -2,7 +2,16 @@
   <Folder Name="/src/">
     <Project Path="src/Branchyard.Host/Branchyard.Host.csproj" />
   </Folder>
+  <Folder Name="/src/Branchyard.Sources/">
+    <Project Path="src/Branchyard.Sources/Branchyard.Sources.Api/Branchyard.Sources.Api.csproj" />
+    <Project Path="src/Branchyard.Sources/Branchyard.Sources.Application/Branchyard.Sources.Application.csproj" />
+    <Project Path="src/Branchyard.Sources/Branchyard.Sources.Contracts/Branchyard.Sources.Contracts.csproj" />
+    <Project Path="src/Branchyard.Sources/Branchyard.Sources.Domain/Branchyard.Sources.Domain.csproj" />
+    <Project Path="src/Branchyard.Sources/Branchyard.Sources.Infrastructure/Branchyard.Sources.Infrastructure.csproj" />
+    <Project Path="src/Branchyard.Sources/Branchyard.Sources/Branchyard.Sources.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Branchyard.Architecture.Tests/Branchyard.Architecture.Tests.csproj" />
+    <Project Path="tests/Branchyard.Sources.Tests/Branchyard.Sources.Tests.csproj" />
   </Folder>
 </Solution>

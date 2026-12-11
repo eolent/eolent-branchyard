@@ -1,0 +1,332 @@
+{
+  "manifestVersion": "0.2",
+  "name": "sources",
+  "version": "0.2.0-alpha.8",
+  "displayName": "Sources",
+  "description": "Knows which code hosts, repositories and open pull requests exist. Polls the code hosts for the metadata of open pull requests and offers it to other modules through its Contracts.",
+  "permissions": [
+    {
+      "name": "Sources.CodeHosts",
+      "displayName": "Code hosts"
+    },
+    {
+      "name": "Sources.CodeHosts.Read",
+      "displayName": "Read code hosts",
+      "parent": "Sources.CodeHosts"
+    },
+    {
+      "name": "Sources.CodeHosts.Create",
+      "displayName": "Connect code hosts",
+      "parent": "Sources.CodeHosts"
+    },
+    {
+      "name": "Sources.CodeHosts.Update",
+      "displayName": "Change code hosts",
+      "parent": "Sources.CodeHosts"
+    },
+    {
+      "name": "Sources.CodeHosts.Deactivate",
+      "displayName": "Deactivate and reactivate code hosts",
+      "parent": "Sources.CodeHosts"
+    },
+    {
+      "name": "Sources.CodeHosts.TestConnection",
+      "displayName": "Test the connection of code hosts",
+      "parent": "Sources.CodeHosts"
+    },
+    {
+      "name": "Sources.Projects",
+      "displayName": "Projects"
+    },
+    {
+      "name": "Sources.Projects.Read",
+      "displayName": "Read projects",
+      "parent": "Sources.Projects"
+    },
+    {
+      "name": "Sources.Projects.Create",
+      "displayName": "Add projects",
+      "parent": "Sources.Projects"
+    },
+    {
+      "name": "Sources.Projects.Update",
+      "displayName": "Change and follow projects",
+      "parent": "Sources.Projects"
+    },
+    {
+      "name": "Sources.Projects.Deactivate",
+      "displayName": "Deactivate and reactivate projects",
+      "parent": "Sources.Projects"
+    },
+    {
+      "name": "Sources.Projects.Discover",
+      "displayName": "List the repositories a code host offers for projects",
+      "parent": "Sources.Projects"
+    },
+    {
+      "name": "Sources.PullRequests",
+      "displayName": "Pull requests"
+    },
+    {
+      "name": "Sources.PullRequests.Read",
+      "displayName": "Read pull requests",
+      "parent": "Sources.PullRequests"
+    },
+    {
+      "name": "Sources.PullRequests.Refresh",
+      "displayName": "Refresh pull requests",
+      "parent": "Sources.PullRequests"
+    }
+  ],
+  "settings": [
+    {
+      "name": "Sources.AllowedHostNames",
+      "displayName": "Allowed host names",
+      "description": "The host names the address of a code host may name, separated by spaces, commas or semicolons. Empty: no code host can be created.",
+      "valueType": "string",
+      "default": "",
+      "scope": "global"
+    },
+    {
+      "name": "Sources.AllowInsecureHttp",
+      "displayName": "Allow http addresses",
+      "description": "Whether the address of a code host may use http instead of https.",
+      "valueType": "boolean",
+      "default": false,
+      "scope": "global"
+    },
+    {
+      "name": "Sources.MaxRequestsPerPoll",
+      "displayName": "Most requests per poll",
+      "description": "The most requests one poll makes to one code host.",
+      "valueType": "integer",
+      "default": 200,
+      "scope": "global"
+    }
+  ],
+  "entities": [
+    {
+      "name": "Source",
+      "tenancy": "tenantScoped",
+      "auditing": true,
+      "sensitiveProperties": [
+        "password"
+      ]
+    },
+    {
+      "name": "Project",
+      "tenancy": "tenantScoped",
+      "auditing": true
+    },
+    {
+      "name": "PullRequest",
+      "tenancy": "tenantScoped",
+      "auditing": true,
+      "sensitiveProperties": [
+        "authorName"
+      ]
+    }
+  ],
+  "operations": [
+    {
+      "operationId": "sourcesProjectsList",
+      "method": "GET",
+      "path": "/api/v1/projects",
+      "description": "The repositories that are projects, newest first; filter by sourceId and isFollowed.",
+      "permission": "Sources.Projects.Read",
+      "tenancy": "tenantScoped",
+      "entity": "Project"
+    },
+    {
+      "operationId": "sourcesProjectsCreate",
+      "method": "POST",
+      "path": "/api/v1/projects",
+      "description": "Add a repository as a project.",
+      "permission": "Sources.Projects.Create",
+      "tenancy": "tenantScoped",
+      "entity": "Project"
+    },
+    {
+      "operationId": "sourcesProjectsGet",
+      "method": "GET",
+      "path": "/api/v1/projects/{projectId}",
+      "description": "One project.",
+      "permission": "Sources.Projects.Read",
+      "tenancy": "tenantScoped",
+      "entity": "Project"
+    },
+    {
+      "operationId": "sourcesProjectsUpdate",
+      "method": "PATCH",
+      "path": "/api/v1/projects/{projectId}",
+      "description": "Rename a project, follow it or stop following it (JSON Merge Patch).",
+      "permission": "Sources.Projects.Update",
+      "tenancy": "tenantScoped",
+      "entity": "Project"
+    },
+    {
+      "operationId": "sourcesProjectsDeactivate",
+      "method": "POST",
+      "path": "/api/v1/projects/{projectId}/deactivate",
+      "description": "Deactivate a project; it is no longer followed.",
+      "permission": "Sources.Projects.Deactivate",
+      "tenancy": "tenantScoped",
+      "entity": "Project"
+    },
+    {
+      "operationId": "sourcesProjectsReactivate",
+      "method": "POST",
+      "path": "/api/v1/projects/{projectId}/reactivate",
+      "description": "Reactivate a project; it is not followed until asked.",
+      "permission": "Sources.Projects.Deactivate",
+      "tenancy": "tenantScoped",
+      "entity": "Project"
+    },
+    {
+      "operationId": "sourcesPullRequestsList",
+      "method": "GET",
+      "path": "/api/v1/pull-requests",
+      "description": "Pull requests, newest host update first. Open ones unless filter[state] names states (comma separated, for example open,merged,declined,gone for every state). q matches the title, the branch names and the author.",
+      "permission": "Sources.PullRequests.Read",
+      "tenancy": "tenantScoped",
+      "entity": "PullRequest"
+    },
+    {
+      "operationId": "sourcesPullRequestsGet",
+      "method": "GET",
+      "path": "/api/v1/pull-requests/{pullRequestId}",
+      "description": "One pull request.",
+      "permission": "Sources.PullRequests.Read",
+      "tenancy": "tenantScoped",
+      "entity": "PullRequest"
+    },
+    {
+      "operationId": "sourcesSourcesList",
+      "method": "GET",
+      "path": "/api/v1/sources",
+      "description": "The code hosts of the current tenant, newest first.",
+      "permission": "Sources.CodeHosts.Read",
+      "tenancy": "tenantScoped",
+      "entity": "Source"
+    },
+    {
+      "operationId": "sourcesSourcesCreate",
+      "method": "POST",
+      "path": "/api/v1/sources",
+      "description": "Connect a code host.",
+      "permission": "Sources.CodeHosts.Create",
+      "tenancy": "tenantScoped",
+      "entity": "Source"
+    },
+    {
+      "operationId": "sourcesSourcesGet",
+      "method": "GET",
+      "path": "/api/v1/sources/{sourceId}",
+      "description": "One code host.",
+      "permission": "Sources.CodeHosts.Read",
+      "tenancy": "tenantScoped",
+      "entity": "Source"
+    },
+    {
+      "operationId": "sourcesSourcesUpdate",
+      "method": "PATCH",
+      "path": "/api/v1/sources/{sourceId}",
+      "description": "Change a code host (JSON Merge Patch). Changing the address or the user name clears the credential.",
+      "permission": "Sources.CodeHosts.Update",
+      "tenancy": "tenantScoped",
+      "entity": "Source"
+    },
+    {
+      "operationId": "sourcesSourcesDeactivate",
+      "method": "POST",
+      "path": "/api/v1/sources/{sourceId}/deactivate",
+      "description": "Switch polling of a code host off.",
+      "permission": "Sources.CodeHosts.Deactivate",
+      "tenancy": "tenantScoped",
+      "entity": "Source"
+    },
+    {
+      "operationId": "sourcesSourcesReactivate",
+      "method": "POST",
+      "path": "/api/v1/sources/{sourceId}/reactivate",
+      "description": "Reactivate a code host: active with a credential, otherwise it needs one.",
+      "permission": "Sources.CodeHosts.Deactivate",
+      "tenancy": "tenantScoped",
+      "entity": "Source"
+    }
+  ],
+  "events": [
+    {
+      "name": "sources.source.created",
+      "direction": "publishes",
+      "entity": "Source",
+      "description": "A code host was connected."
+    },
+    {
+      "name": "sources.source.updated",
+      "direction": "publishes",
+      "entity": "Source",
+      "description": "A code host was changed."
+    },
+    {
+      "name": "sources.source.deactivated",
+      "direction": "publishes",
+      "entity": "Source",
+      "description": "A code host was deactivated."
+    },
+    {
+      "name": "sources.source.reactivated",
+      "direction": "publishes",
+      "entity": "Source",
+      "description": "A code host was reactivated."
+    },
+    {
+      "name": "sources.project.created",
+      "direction": "publishes",
+      "entity": "Project",
+      "description": "A repository was added as a project."
+    },
+    {
+      "name": "sources.project.updated",
+      "direction": "publishes",
+      "entity": "Project",
+      "description": "A project was renamed, followed or no longer followed."
+    },
+    {
+      "name": "sources.project.deactivated",
+      "direction": "publishes",
+      "entity": "Project",
+      "description": "A project was deactivated."
+    },
+    {
+      "name": "sources.project.reactivated",
+      "direction": "publishes",
+      "entity": "Project",
+      "description": "A project was reactivated."
+    },
+    {
+      "name": "sources.pull-request.created",
+      "direction": "publishes",
+      "entity": "PullRequest",
+      "description": "A pull request was seen for the first time. Carries ids and the number, never a title or an author."
+    },
+    {
+      "name": "sources.pull-request.updated",
+      "direction": "publishes",
+      "entity": "PullRequest",
+      "description": "A pull request's head commit, branches or state changed. Carries the new head commit when it moved."
+    },
+    {
+      "name": "sources.pull-request.closed",
+      "direction": "publishes",
+      "entity": "PullRequest",
+      "description": "A pull request stopped being open."
+    }
+  ],
+  "localization": {
+    "defaultCulture": "en",
+    "resources": [
+      "i18n/en.json"
+    ]
+  }
+}
