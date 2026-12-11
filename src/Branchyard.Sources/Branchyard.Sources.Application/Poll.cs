@@ -88,6 +88,12 @@ public static class PollErrors
         _ => "failed: the call to the code host failed",
     };
 
+    /// <summary>
+    /// The text recorded on a project that alone needs more requests than the limit of a poll (PRD H7). It is recorded so that the project goes to the back of the order and the others are reached; without it the
+    /// same project would be first, and run out of requests, in every poll.
+    /// </summary>
+    public const string OverBudget = "failed: the project needs more requests than one poll may make (Sources.MaxRequestsPerPoll)";
+
     /// <summary>Whether the failure concerns the whole source (so the poll stops asking it) and not one repository.</summary>
     public static bool IsSourceWide(string failure) => failure is CodeHostFailures.Unreachable or CodeHostFailures.Unauthorised or CodeHostFailures.Refused or CodeHostFailures.RateLimited;
 }
@@ -160,10 +166,10 @@ public sealed class PollSteps
         {
             await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
         }
-        catch (Exception exception) when (throttle && exception is ConcurrencyConflictException or UniqueViolationException)
+        catch (Exception exception) when (exception is ConcurrencyConflictException or UniqueViolationException)
         {
-            // Another poll of this source started between the read and the save: the same answer as a refresh that came too soon.
-            throw TooSoon();
+            // Another poll of this source started between the read and the save. A person's refresh gets the answer of a refresh that came too soon; the schedule skips the source for this run.
+            return throttle ? throw TooSoon() : null;
         }
 
         var limit = await _configuration.GetMaxRequestsPerPollAsync(cancellationToken).ConfigureAwait(false);
@@ -195,8 +201,8 @@ public sealed class PollSteps
         await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Writes the failure of a project in a transaction of its own (PRD R4).</summary>
-    public async Task RecordProjectFailureAsync(Guid projectId, string failure, CancellationToken cancellationToken)
+    /// <summary>Writes the failure of a project, <paramref name="error"/> being the text of <see cref="PollErrors"/>, in a transaction of its own (PRD R4).</summary>
+    public async Task RecordProjectFailureAsync(Guid projectId, string error, CancellationToken cancellationToken)
     {
         var project = await _projects.GetAsync(projectId, cancellationToken).ConfigureAwait(false);
         if (project is null)
@@ -205,7 +211,7 @@ public sealed class PollSteps
         }
 
         var now = _time.GetUtcNow();
-        project.RecordPollFailure(now, PollErrors.Text(failure));
+        project.RecordPollFailure(now, error);
         project.UpdatedAt = now;
         await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
     }

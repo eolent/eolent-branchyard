@@ -391,13 +391,73 @@ public sealed class PollTests
         forge.Open["acme/api"] = [ScriptedForge.Pr(1)];
         // The first commit of a poll marks the source as started; the second is the project's apply, which loses.
         fixture.Unit.ThrowConcurrencyOnce = false;
-        var losing = new LosingUnit(fixture.Unit);
+        var losing = new LosingUnit(fixture.Unit, 2);
         var service = fixture.PollService(forge, losing);
 
         var result = Assert.Single(await service.PollAllAsync(default));
 
         Assert.Equal((0, 0, 1), (result.ProjectsPolled, result.ProjectsFailed, result.ProjectsSkipped));
         Assert.Equal(PollStatus.Ok, source.LastPollStatus); // a lost race is not a failure
+    }
+
+    [Fact]
+    [Trait("requirement", "R4")]
+    public async Task A_source_whose_start_loses_a_race_is_skipped_by_the_schedule_and_the_next_source_is_polled()
+    {
+        var (fixture, forge, _, first, _) = await StartAsync();
+        var second = await fixture.SourceService().CreateAsync(NewSource("Other forge", "https://other.example.test"), default);
+        await fixture.ProjectService().CreateAsync(new CreateProject(second.Id, "ops", "tools", "Tools", "https://other.example.test/scm/ops/tools.git", null, null, true), default);
+        forge.Open["ops/tools"] = [ScriptedForge.Pr(7, repo: "ops/tools")];
+        var service = fixture.PollService(forge, new LosingUnit(fixture.Unit, 1)); // the very first commit: the start of the first source
+
+        var results = await service.PollAllAsync(default);
+
+        Assert.Equal(second.Id, Assert.Single(results).SourceId);
+        Assert.Equal(7, fixture.PullRequests.Single().Number);
+        Assert.Equal(PollStatus.Never, first.LastPollStatus);
+    }
+
+    [Fact]
+    [Trait("requirement", "R4")]
+    public async Task A_write_that_loses_a_race_after_the_read_does_not_stop_the_poll_of_the_next_source()
+    {
+        var (fixture, forge, _, first, _) = await StartAsync();
+        var second = await fixture.SourceService().CreateAsync(NewSource("Other forge", "https://other.example.test"), default);
+        await fixture.ProjectService().CreateAsync(new CreateProject(second.Id, "ops", "tools", "Tools", "https://other.example.test/scm/ops/tools.git", null, null, true), default);
+        forge.Open["ops/tools"] = [ScriptedForge.Pr(7, repo: "ops/tools")];
+        var service = fixture.PollService(forge, new LosingUnit(fixture.Unit, 3)); // start (1), the project's apply (2), the finish of the first source (3)
+
+        var results = await service.PollAllAsync(default);
+
+        Assert.Equal(2, results.Count);
+        Assert.Equal(CodeHostFailures.Failed, results[0].Failure);
+        Assert.Equal(first.Id, results[0].SourceId);
+        Assert.Equal(PollStatus.Ok, second.LastPollStatus);
+        Assert.Equal(7, fixture.PullRequests.Single(static p => p.Number == 7).Number);
+    }
+
+    [Fact]
+    [Trait("requirement", "H7")]
+    public async Task A_project_that_alone_needs_more_requests_than_a_poll_may_make_is_marked_so_that_the_others_are_reached()
+    {
+        var (fixture, forge, poll, source, big) = await StartAsync(projects: 2);
+        var small = fixture.Projects.Single(static p => p.RepoKey == "repo1");
+        fixture.Configuration.MaxRequests = 2;
+        forge.PageSize = 1;
+        forge.Open["acme/api"] = [.. Enumerable.Range(1, 3).Select(n => ScriptedForge.Pr(n))]; // its repository and three pages: four requests
+
+        var first = Assert.Single(await poll.PollAllAsync(default));
+
+        Assert.Equal(1, first.ProjectsFailed);
+        Assert.Equal((PollStatus.Failed, Fixture.Start), (big.LastPollStatus, big.LastPolledAt));
+        Assert.Equal(PollErrors.OverBudget, big.LastPollError);
+        Assert.Empty(fixture.PullRequests); // nothing partial
+        Assert.Equal(PollStatus.Ok, source.LastPollStatus); // a limit of ours is not a failure of the host
+
+        fixture.Time.Now += TimeSpan.FromMinutes(2);
+        var second = Assert.Single(await poll.PollAllAsync(default));
+        Assert.Equal(1, second.ProjectsPolled);
+        Assert.Equal(PollStatus.Ok, small.LastPollStatus); // it was reached, because the big one went to the back
     }
 
     [Fact]
@@ -472,11 +532,11 @@ public sealed class PollTests
     }
 }
 
-/// <summary>A unit of work whose second commit loses a race: the first (the source's start) and later ones succeed.</summary>
-internal sealed class LosingUnit(FakeUnit inner) : Eolent.Kernel.Persistence.IUnitOfWork
+/// <summary>A unit of work whose commits with the given numbers (counted from 1) lose a race; the others succeed. A poll commits the start of a source, each project's apply, its failures and the finish.</summary>
+internal sealed class LosingUnit(FakeUnit inner, params int[] losing) : Eolent.Kernel.Persistence.IUnitOfWork
 {
     private int _calls;
 
     public Task CommitAsync(CancellationToken cancellationToken)
-        => ++_calls == 2 ? throw new ConcurrencyConflictException("lost the race", new InvalidOperationException()) : inner.CommitAsync(cancellationToken);
+        => losing.Contains(++_calls) ? throw new ConcurrencyConflictException("lost the race", new InvalidOperationException()) : inner.CommitAsync(cancellationToken);
 }

@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Eolent.Kernel.Errors;
+using Eolent.Kernel.Persistence;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Branchyard.Sources.Application;
@@ -34,10 +36,18 @@ public sealed class PollService
         foreach (var sourceId in sources)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var result = await PollSourceAsync(sourceId, throttle: false, onlyProject: null, cancellationToken).ConfigureAwait(false);
-            if (result is not null)
+            try
             {
-                results.Add(result);
+                var result = await PollSourceAsync(sourceId, throttle: false, onlyProject: null, cancellationToken).ConfigureAwait(false);
+                if (result is not null)
+                {
+                    results.Add(result);
+                }
+            }
+            catch (Exception exception) when (exception is ConcurrencyConflictException or UniqueViolationException or EolentUnavailableException)
+            {
+                // A write of this source's poll lost a race (someone changed the source or a project meanwhile) or the database was unavailable: this source waits for the next run, the others go on (PRD R4).
+                results.Add(new SourcePollResult(sourceId, 0, 0, 0, 0, CodeHostFailures.Failed, 0, 0, 0));
             }
         }
 
@@ -81,6 +91,14 @@ public sealed class PollService
 
                 if (outcome.Status == ProjectPollStatus.OutOfBudget)
                 {
+                    if (polled + failed + skipped == 0)
+                    {
+                        // It was first and still did not fit, so it never will: mark the attempt, or it stays first in every poll and starves the others (PRD H7).
+                        await RecordAsync(projectId, PollErrors.OverBudget, cancellationToken).ConfigureAwait(false);
+                        failed++;
+                        left--;
+                    }
+
                     break; // the rest keep their older times and are the first of the next poll (PRD H7)
                 }
 
@@ -97,10 +115,7 @@ public sealed class PollService
                     default:
                         failed++;
                         failure ??= outcome.Failure;
-                        using (var scope = _scopes.CreateScope())
-                        {
-                            await scope.ServiceProvider.GetRequiredService<PollSteps>().RecordProjectFailureAsync(projectId, outcome.Failure!, cancellationToken).ConfigureAwait(false);
-                        }
+                        await RecordAsync(projectId, PollErrors.Text(outcome.Failure!), cancellationToken).ConfigureAwait(false);
 
                         if (PollErrors.IsSourceWide(outcome.Failure!))
                         {
@@ -120,5 +135,18 @@ public sealed class PollService
         }
 
         return new SourcePollResult(sourceId, polled, failed, skipped, left, failure, created, updated, closed);
+    }
+
+    private async Task RecordAsync(Guid projectId, string error, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var scope = _scopes.CreateScope();
+            await scope.ServiceProvider.GetRequiredService<PollSteps>().RecordProjectFailureAsync(projectId, error, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is ConcurrencyConflictException or UniqueViolationException)
+        {
+            // Someone changed the project meanwhile; the next poll records its own result.
+        }
     }
 }
