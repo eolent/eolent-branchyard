@@ -101,6 +101,32 @@ public sealed class CodeHostServiceTests
 
     [Fact]
     [Trait("requirement", "S3")]
+    public async Task A_credential_that_cannot_be_revealed_is_unauthorised_in_both_operations_and_no_call_is_made()
+    {
+        var (fixture, host, service, source) = await StartAsync();
+        fixture.Sources[0].Password = "damaged";
+        Assert.Equal(new ConnectionTestResult(false, null, CodeHostFailures.Unauthorised), await service.TestConnectionAsync(source.Id, default));
+        Assert.Equal("Sources.CodeHost.Unauthorised", (await Assert.ThrowsAsync<EolentException>(() => service.ListRepositoriesAsync(source.Id, null, 0, default))).Code);
+        Assert.Empty(host.Connections);
+    }
+
+    [Fact]
+    [Trait("requirement", "H6")]
+    public async Task A_host_that_became_unsupported_no_longer_keeps_the_version_recorded_before()
+    {
+        var (fixture, host, service, source) = await StartAsync();
+        await service.TestConnectionAsync(source.Id, default);
+        Assert.Equal("4.4.1", fixture.Sources[0].ServerVersion);
+        host.Failure = new CodeHostException(CodeHostFailures.Unreachable);
+        await service.TestConnectionAsync(source.Id, default);
+        Assert.Equal("4.4.1", fixture.Sources[0].ServerVersion); // it is only unreachable
+        host.Failure = new CodeHostException(CodeHostFailures.UnsupportedAnswer);
+        await service.TestConnectionAsync(source.Id, default);
+        Assert.Null(fixture.Sources[0].ServerVersion);
+    }
+
+    [Fact]
+    [Trait("requirement", "S3")]
     public async Task An_unknown_source_is_not_found()
     {
         var (_, _, service, _) = await StartAsync();

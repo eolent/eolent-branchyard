@@ -24,6 +24,7 @@ public sealed class BitbucketServerClient : ICodeHostClient
     public static readonly Version OldestSupported = new(4, 4, 1);
 
     private const int PageSize = 100;
+    private const int MaxBranchPages = 20;
     private const string Api = "/rest/api/1.0";
 
     private readonly HttpClient _http;
@@ -76,20 +77,39 @@ public sealed class BitbucketServerClient : ICodeHostClient
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(branch);
         var path = $"{Api}/projects/{Segment(hostKey)}/repos/{Segment(repoKey)}/branches";
-        using var document = await GetAsync(connection, path, "limit=" + PageSize.ToString(CultureInfo.InvariantCulture) + "&filterText=" + Uri.EscapeDataString(branch), cancellationToken).ConfigureAwait(false);
-        return Read(() =>
+
+        // filterText matches a part of the name, so the exact branch is looked for in every page of the matches, up to a bound (PRD H7).
+        var start = 0;
+        for (var page = 0; page < MaxBranchPages; page++)
         {
-            // filterText matches a part of the name, so the exact branch is picked from the page.
-            foreach (var value in document.RootElement.GetProperty("values").EnumerateArray())
+            using var document = await GetAsync(connection, path, Paging(start) + "&filterText=" + Uri.EscapeDataString(branch), cancellationToken).ConfigureAwait(false);
+            var found = Read(() =>
             {
-                if (value.GetProperty("displayId").GetString() == branch)
+                foreach (var value in document.RootElement.GetProperty("values").EnumerateArray())
                 {
-                    return HeadOf(value) ?? throw new CodeHostException(CodeHostFailures.UnsupportedAnswer);
+                    if (value.GetProperty("displayId").GetString() == branch)
+                    {
+                        return HeadOf(value) ?? throw new CodeHostException(CodeHostFailures.UnsupportedAnswer);
+                    }
                 }
+
+                return null;
+            });
+            if (found is not null)
+            {
+                return found;
             }
 
-            throw new CodeHostException(CodeHostFailures.NotFound);
-        });
+            var next = Read(() => Page(document.RootElement, static _ => 0).NextStart);
+            if (next is not { } following)
+            {
+                break;
+            }
+
+            start = following;
+        }
+
+        throw new CodeHostException(CodeHostFailures.NotFound);
     }
 
     private static string PullRequests(string hostKey, string repoKey) => $"{Api}/projects/{Segment(hostKey)}/repos/{Segment(repoKey)}/pull-requests";
@@ -269,6 +289,11 @@ public sealed class BitbucketServerClient : ICodeHostClient
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
+        }
+        catch (Eolent.Kernel.Http.OutgoingAddressRefusedException exception)
+        {
+            // This application refused the address (a private network the operator has not listed, PRD H8): the host was never asked, and the operator has something to configure.
+            throw new CodeHostException(CodeHostFailures.Refused, exception);
         }
         catch (Exception exception) when (exception is HttpRequestException or OperationCanceledException or TimeoutException || IsResilience(exception))
         {

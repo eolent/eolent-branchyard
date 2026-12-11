@@ -146,7 +146,7 @@ flowchart LR
 
 - **The job** is declared in the module's manifest (R1: every two minutes, working days, 06:00–22:00 Berlin time). It runs inside the application as the `system` actor, names itself in the audit trail (`x-component`) and sets the tenant explicitly before it touches a tenant-scoped table (in the single-tenant deployment: the built-in tenant). The scheduler's claim lets one instance run it at a time; R3 makes a second run harmless anyway.
 - **The poll service** (Application layer) holds the logic of section 4 and knows only the interface below, the module's stores and the outbox. It does not know HTTP.
-- **The client** (Infrastructure layer) implements the interface for one product. It is registered with the platform's outside-call package, which gives it the time limits, the repeat rule for reads, the circuit and the redirect rule of H4. It is registered **without** the private-address guard (H8).
+- **The client** (Infrastructure layer) implements the interface for one product. It is registered with the platform's outside-call package, which gives it the time limits, the repeat rule for reads, the circuit and the redirect rule of H4. It is registered **with** the private-address check and the operator's list of networks for it (H8).
 - **The credential** is read from `Source.credentialEncrypted` and decrypted when a call is made, put into the authorisation of that request, and not kept.
 
 ### The interface

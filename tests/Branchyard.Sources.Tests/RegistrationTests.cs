@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Threading.Tasks;
 using Branchyard.Sources.Api;
 using Branchyard.Sources.Application;
 using Eolent.Kernel.Http;
@@ -15,17 +16,18 @@ public sealed class RegistrationTests
 {
     [Fact]
     [Trait("requirement", "H8")]
-    public void The_code_host_client_is_registered_without_the_private_address_check_and_with_the_platform_pipeline()
+    public void The_code_host_client_is_registered_with_the_private_address_check()
     {
         var services = new ServiceCollection();
         services.AddLogging();
+        services.AddSingleton<Microsoft.Extensions.Hosting.IHostEnvironment>(new Microsoft.Extensions.Hosting.Internal.HostingEnvironment { EnvironmentName = "Production" });
         new SourcesModule().ConfigureServices(services);
         using var provider = services.BuildServiceProvider();
 
         // The platform keeps which clients check addresses in an internal member; this reads it, because the registration is exactly what the PRD states.
         var addresses = provider.GetRequiredService<IOptions<OutgoingAddressOptions>>().Value;
         var registered = (IDictionary<string, bool>)typeof(OutgoingAddressOptions).GetProperty("RegisteredClients", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!.GetValue(addresses)!;
-        Assert.False(registered["Sources.CodeHost"]); // the exception of PRD H8, which the address rules of a source replace
+        Assert.True(registered["Sources.CodeHost"]);
         Assert.IsType<Branchyard.Sources.Infrastructure.BitbucketServerClient>(provider.CreateScope().ServiceProvider.GetRequiredService<ICodeHostClient>());
     }
 
@@ -39,5 +41,20 @@ public sealed class RegistrationTests
             Assert.DoesNotContain(assembly.GetTypes(), static t => t.Name.Contains("Bitbucket", StringComparison.OrdinalIgnoreCase));
             Assert.DoesNotContain(assembly.GetReferencedAssemblies(), static a => a.Name!.Contains("Bitbucket", StringComparison.OrdinalIgnoreCase));
         }
+    }
+
+    [Fact]
+    [Trait("requirement", "H8")]
+    public async Task A_private_address_that_is_not_listed_is_refused_before_any_connection_and_named_refused()
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddSingleton<Microsoft.Extensions.Hosting.IHostEnvironment>(new Microsoft.Extensions.Hosting.Internal.HostingEnvironment { EnvironmentName = "Production" });
+        new SourcesModule().ConfigureServices(services);
+        await using var provider = services.BuildServiceProvider();
+        var client = provider.CreateScope().ServiceProvider.GetRequiredService<ICodeHostClient>();
+
+        var failure = await Assert.ThrowsAsync<CodeHostException>(() => client.TestConnectionAsync(new CodeHostConnection("https://10.20.30.40", "basic", "ci", "pw"), default));
+        Assert.Equal(CodeHostFailures.Refused, failure.Code);
     }
 }

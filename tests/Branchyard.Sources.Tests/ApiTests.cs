@@ -171,13 +171,13 @@ public sealed class ApiTests : IAsyncDisposable
         var (created, raw, response) = await SendAsync(client, HttpMethod.Post, "/api/v1/projects", project);
         Assert.True(response.StatusCode == HttpStatusCode.Created, raw);
         Assert.Equal("acme", created.GetProperty("hostKey").GetString());
-        Assert.False(created.GetProperty("isFollowed").GetBoolean());
+        Assert.True(created.GetProperty("isFollowed").GetBoolean());
         Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(client, HttpMethod.Post, "/api/v1/projects", project)).Response.StatusCode);
 
         var url = "/api/v1/projects/" + created.GetProperty("id").GetString();
-        var (followed, _, followResponse) = await SendAsync(client, HttpMethod.Patch, url, new { isFollowed = true }, response.Headers.ETag!.ToString(), "application/merge-patch+json");
+        var (followed, _, followResponse) = await SendAsync(client, HttpMethod.Patch, url, new { isFollowed = false }, response.Headers.ETag!.ToString(), "application/merge-patch+json");
         Assert.Equal(HttpStatusCode.OK, followResponse.StatusCode);
-        Assert.True(followed.GetProperty("isFollowed").GetBoolean());
+        Assert.False(followed.GetProperty("isFollowed").GetBoolean());
         var (off, _, _) = await SendAsync(client, HttpMethod.Post, url + "/deactivate", null, followResponse.Headers.ETag!.ToString());
         Assert.Equal("deactivated", off.GetProperty("status").GetString());
         Assert.False(off.GetProperty("isFollowed").GetBoolean());

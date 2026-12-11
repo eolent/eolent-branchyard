@@ -31,9 +31,9 @@ public sealed class SourcesModule : EolentModule
         services.TryAddScoped<PullRequestService>();
         services.TryAddScoped<CodeHostService>();
 
-        // The code host client (PRD H2 to H5): time limits, repeats of reads only, a circuit and no redirects come from the platform. It is registered without CheckAddresses, which is the exception of PRD H8:
-        // the code hosts are on a private network, and the address of a source can be set only by an administrator and only to a host name of the required list (PRD S6). Each request names its own host.
-        services.AddEolentHttpClient<ICodeHostClient, BitbucketServerClient>("Sources.CodeHost");
+        // The code host client (PRD H2 to H5): time limits, repeats of reads only, a circuit and no redirects come from the platform. It checks addresses (PRD H8): a private host is reachable only when the operator lists its network under
+        // Eolent:OutgoingAddresses:Clients:Sources.CodeHost:AllowedNetworks (Eolent ADR 0025). Each request names its own host; the address rules of a source (PRD S6) decide which names are possible.
+        services.AddEolentHttpClient<ICodeHostClient, BitbucketServerClient>("Sources.CodeHost", options => options.CheckAddresses = true);
 
         // Other modules use this one only through its Contracts project (ADR 0009).
         services.TryAddScoped<IProjectLookup>(static provider => provider.GetRequiredService<ProjectService>());

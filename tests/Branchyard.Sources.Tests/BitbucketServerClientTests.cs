@@ -170,6 +170,27 @@ public sealed class BitbucketServerClientTests
 
     [Fact]
     [Trait("requirement", "K3")]
+    public async Task A_branch_on_a_later_page_of_the_matches_is_found()
+    {
+        var firstPage = Fixture("4.4.1", "branches.json").Replace("\"isLastPage\":true", "\"isLastPage\":false,\"nextPageStart\":2", StringComparison.Ordinal);
+        var secondPage = "{\"size\":1,\"limit\":100,\"isLastPage\":true,\"start\":2,\"values\":[{\"id\":\"refs/heads/feature\",\"displayId\":\"feature\",\"latestChangeset\":\"7777777777777777777777777777777777777777\"}]}";
+        var (client, handler) = Client(request => Json(request.RequestUri!.Query.Contains("start=2", StringComparison.Ordinal) ? secondPage : firstPage));
+        Assert.Equal(new string('7', 40), await client.GetBranchHeadAsync(Connection, "APP", "shop", "feature", default));
+        Assert.Equal(2, handler.Requests.Count);
+    }
+
+    [Fact]
+    [Trait("requirement", "H7")]
+    public async Task The_search_for_a_branch_stops_at_the_last_page_and_at_a_bound()
+    {
+        var endless = Fixture("4.4.1", "branches.json").Replace("\"isLastPage\":true", "\"isLastPage\":false,\"nextPageStart\":2", StringComparison.Ordinal);
+        var (client, handler) = Client(_ => Json(endless));
+        Assert.Equal(CodeHostFailures.NotFound, await FailureOf(() => client.GetBranchHeadAsync(Connection, "APP", "shop", "nothing", default)));
+        Assert.Equal(20, handler.Requests.Count);
+    }
+
+    [Fact]
+    [Trait("requirement", "K3")]
     public async Task A_branch_that_is_not_in_the_answer_is_notFound_even_when_a_longer_name_matches()
     {
         var (client, _) = Client(_ => Json(Fixture("4.4.1", "branches.json")));

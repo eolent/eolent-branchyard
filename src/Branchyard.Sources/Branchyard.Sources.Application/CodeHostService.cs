@@ -61,6 +61,14 @@ public sealed class CodeHostService
         }
         catch (CodeHostException failure)
         {
+            // A host that answers but is older than the oldest supported version no longer counts as the version recorded before.
+            if (failure.Code == CodeHostFailures.UnsupportedAnswer && source.ServerVersion is not null)
+            {
+                source.ServerVersion = null;
+                source.UpdatedAt = _time.GetUtcNow();
+                await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+            }
+
             return new ConnectionTestResult(false, null, failure.Code);
         }
     }
@@ -86,7 +94,7 @@ public sealed class CodeHostService
 
     private CodeHostConnection Connect(Source source)
     {
-        var password = _secrets.Reveal(SourceSecrets.Password, source.Id, source.Password!) ?? throw CodeHostErrors.Of(CodeHostFailures.Unauthorised);
+        var password = _secrets.Reveal(SourceSecrets.Password, source.Id, source.Password!) ?? throw new CodeHostException(CodeHostFailures.Unauthorised);
         return new CodeHostConnection(source.BaseUrl, source.AuthScheme, source.Username, password);
     }
 }

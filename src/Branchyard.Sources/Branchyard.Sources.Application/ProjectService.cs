@@ -22,7 +22,7 @@ namespace Branchyard.Sources.Application;
 /// <param name="CloneUrl">The address the container engine clones from.</param>
 /// <param name="WebUrl">The address a person opens.</param>
 /// <param name="DefaultBranch">The default branch, when known.</param>
-/// <param name="IsFollowed">Whether to poll it; false when omitted.</param>
+/// <param name="IsFollowed">Whether to poll it; true when omitted (PRD P3).</param>
 public sealed record CreateProject(Guid SourceId, string HostKey, string RepoKey, string Name, string CloneUrl, string? WebUrl, string? DefaultBranch, bool? IsFollowed);
 
 /// <summary>A JSON Merge Patch of a project: its display name and whether it is followed (PRD P3).</summary>
@@ -119,7 +119,7 @@ public sealed class ProjectService : IProjectLookup
             CloneUrl = request.CloneUrl.Trim(),
             WebUrl = string.IsNullOrWhiteSpace(request.WebUrl) ? null : request.WebUrl.Trim(),
             DefaultBranch = request.DefaultBranch?.Trim(),
-            IsFollowed = request.IsFollowed ?? false,
+            IsFollowed = request.IsFollowed ?? true,
             CreatedAt = now,
             UpdatedAt = now,
         };
