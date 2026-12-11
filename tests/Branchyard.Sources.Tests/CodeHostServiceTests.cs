@@ -42,7 +42,13 @@ public sealed class FakeCodeHost : ICodeHostClient
     public Task<HostRepository> GetRepositoryAsync(CodeHostConnection connection, string hostKey, string repoKey, CancellationToken cancellationToken)
     {
         Enter(connection);
-        return Task.FromResult(new HostRepository(hostKey, repoKey, repoKey, "main", null, null));
+        return Task.FromResult(new HostRepository(hostKey, repoKey, repoKey, null, null, null));
+    }
+
+    public Task<string?> GetDefaultBranchAsync(CodeHostConnection connection, string hostKey, string repoKey, CancellationToken cancellationToken)
+    {
+        Enter(connection);
+        return Task.FromResult<string?>("main");
     }
 
     public Task<HostPage<HostPullRequest>> ListOpenPullRequestsAsync(CodeHostConnection connection, string hostKey, string repoKey, int start, CancellationToken cancellationToken)

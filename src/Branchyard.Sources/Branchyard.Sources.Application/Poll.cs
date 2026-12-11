@@ -231,12 +231,14 @@ public sealed class PollSteps
         }
 
         HostRepository repository;
+        string? defaultBranch;
         var listed = new Dictionary<int, HostPullRequest>();
         var reported = new Dictionary<int, HostPullRequest?>();
         IReadOnlyList<PullRequest> open;
         try
         {
-            repository = await _client.GetRepositoryAsync(connection, project.HostKey, project.RepoKey, cancellationToken: Allow(budget, cancellationToken)).ConfigureAwait(false);
+            repository = await _client.GetRepositoryAsync(connection, project.HostKey, project.RepoKey, Allow(budget, cancellationToken)).ConfigureAwait(false);
+            defaultBranch = await _client.GetDefaultBranchAsync(connection, project.HostKey, project.RepoKey, Allow(budget, cancellationToken)).ConfigureAwait(false);
             int? start = 0;
             while (start is { } from)
             {
@@ -314,7 +316,7 @@ public sealed class PollSteps
             }
         }
 
-        if (project.Refresh(repository.Name, repository.DefaultBranch))
+        if (project.Refresh(repository.Name, defaultBranch))
         {
             project.UpdatedAt = now;
             _outbox.Publish(SourcesEvents.ProjectUpdated, new ProjectEventData(project.Id, project.SourceId), project.Id.ToString());

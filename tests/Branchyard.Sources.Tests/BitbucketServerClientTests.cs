@@ -119,6 +119,33 @@ public sealed class BitbucketServerClientTests
     [Theory]
     [InlineData("4.4.1")]
     [InlineData("8.19.0")]
+    [Trait("requirement", "H7")]
+    public async Task The_repository_and_its_default_branch_are_one_request_each_so_the_poll_can_count_them(string folder)
+    {
+        var (client, handler) = Client(request => Json(Fixture(folder, request.RequestUri!.AbsolutePath.EndsWith("/branches/default", StringComparison.Ordinal) ? "default-branch.json" : "repo.json")));
+
+        var repository = await client.GetRepositoryAsync(Connection, "APP", "shop", default);
+        Assert.Single(handler.Requests);
+        Assert.Equal(("shop", "Shop", "https://forge.example.test/scm/app/shop.git"), (repository.RepoKey, repository.Name, repository.CloneUrl));
+
+        Assert.Equal("master", await client.GetDefaultBranchAsync(Connection, "APP", "shop", default));
+        Assert.Equal(2, handler.Requests.Count);
+        Assert.Equal("/rest/api/1.0/projects/APP/repos/shop/branches/default", handler.Requests[1].Uri.AbsolutePath);
+    }
+
+    [Fact]
+    [Trait("requirement", "P2")]
+    public async Task A_repository_without_a_default_branch_answers_null_and_other_failures_still_fail()
+    {
+        var (client, _) = Client(_ => Json("{}", HttpStatusCode.NotFound));
+        Assert.Null(await client.GetDefaultBranchAsync(Connection, "APP", "empty", default));
+        var (failing, _) = Client(_ => Json("{}", HttpStatusCode.InternalServerError));
+        Assert.Equal(CodeHostFailures.Failed, await FailureOf(() => failing.GetDefaultBranchAsync(Connection, "APP", "shop", default)));
+    }
+
+    [Theory]
+    [InlineData("4.4.1")]
+    [InlineData("8.19.0")]
     [Trait("requirement", "R2")]
     public async Task One_pull_request_reports_the_state_the_host_gives(string folder)
     {

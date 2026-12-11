@@ -55,6 +55,12 @@ internal sealed class ScriptedForge : ICodeHostClient
         return Task.FromResult(Repositories.TryGetValue(hostKey + "/" + repoKey, out var repository) ? repository : new HostRepository(hostKey, repoKey, repoKey, null, null, null));
     }
 
+    public Task<string?> GetDefaultBranchAsync(CodeHostConnection connection, string hostKey, string repoKey, CancellationToken cancellationToken)
+    {
+        Enter("default", hostKey, repoKey);
+        return Task.FromResult(Repositories.TryGetValue(hostKey + "/" + repoKey, out var repository) ? repository.DefaultBranch : null);
+    }
+
     public Task<HostPage<HostPullRequest>> ListOpenPullRequestsAsync(CodeHostConnection connection, string hostKey, string repoKey, int start, CancellationToken cancellationToken)
     {
         Enter("list", hostKey, repoKey);
@@ -296,7 +302,7 @@ public sealed class PollTests
     {
         var (fixture, forge, poll, source, first) = await StartAsync(projects: 2);
         var second = fixture.Projects.Single(static p => p.RepoKey == "repo1");
-        fixture.Configuration.MaxRequests = 3; // a project needs two: its repository and one page
+        fixture.Configuration.MaxRequests = 4; // a project needs three: its repository, its default branch and one page
         forge.Open["acme/api"] = [ScriptedForge.Pr(1)];
         forge.Open["acme/repo1"] = [ScriptedForge.Pr(2, repo: "acme/repo1")];
 
@@ -442,9 +448,9 @@ public sealed class PollTests
     {
         var (fixture, forge, poll, source, big) = await StartAsync(projects: 2);
         var small = fixture.Projects.Single(static p => p.RepoKey == "repo1");
-        fixture.Configuration.MaxRequests = 2;
+        fixture.Configuration.MaxRequests = 3;
         forge.PageSize = 1;
-        forge.Open["acme/api"] = [.. Enumerable.Range(1, 3).Select(n => ScriptedForge.Pr(n))]; // its repository and three pages: four requests
+        forge.Open["acme/api"] = [.. Enumerable.Range(1, 3).Select(n => ScriptedForge.Pr(n))]; // its repository, its default branch and three pages: five requests
 
         var first = Assert.Single(await poll.PollAllAsync(default));
 
