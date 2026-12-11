@@ -7,6 +7,7 @@
 
   <ItemGroup>
     <PackageReference Include="Eolent.Kernel.Data" />
+    <PackageReference Include="Eolent.Kernel.Http" />
     <PackageReference Include="Eolent.Architecture" PrivateAssets="all" ExcludeAssets="compile;runtime" />
     <ProjectReference Include="..\Branchyard.Sources.Application\Branchyard.Sources.Application.csproj" />
     <ProjectReference Include="..\Branchyard.Sources.Contracts\Branchyard.Sources.Contracts.csproj" />

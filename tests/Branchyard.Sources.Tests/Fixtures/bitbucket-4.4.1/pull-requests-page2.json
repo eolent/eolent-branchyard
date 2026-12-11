@@ -1,0 +1,5 @@
+{"size":1,"limit":100,"isLastPage":true,"start":2,"values":[
+{"id":9,"version":1,"title":"No repository in the answer","state":"OPEN","createdDate":1765267200000,"updatedDate":1765270800000,
+ "fromRef":{"id":"refs/heads/old","latestChangeset":"4444444444444444444444444444444444444444"},
+ "toRef":{"id":"refs/heads/master","latestChangeset":"2222222222222222222222222222222222222222"},
+ "author":{"user":{"name":"asmith"}},"links":{"self":[]}}]}

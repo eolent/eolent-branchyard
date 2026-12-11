@@ -249,7 +249,7 @@ public sealed class ServiceTests
         var service = fixture.ProjectService();
         var project = await service.CreateAsync(new CreateProject(source.Id, " ACME ", "Api", "The API", "https://forge.example.test/scm/acme/api.git", null, "main", null), default);
         Assert.Equal(("acme", "api"), (project.HostKey, project.RepoKey));
-        Assert.False(project.IsFollowed);
+        Assert.True(project.IsFollowed);
         var again = await RefusedAsync(service.CreateAsync(new CreateProject(source.Id, "acme", "API", "Another name", "https://forge.example.test/scm/acme/api.git", null, null, null), default));
         Assert.Equal("Sources.Project.Exists", again.Code);
     }

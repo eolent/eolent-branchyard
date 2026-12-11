@@ -18,6 +18,7 @@ public static class SourcesEndpoints
     {
         ArgumentNullException.ThrowIfNull(endpoints);
         endpoints.MapSourceOperations();
+        endpoints.MapCodeHostOperations();
         endpoints.MapProjectOperations();
         endpoints.MapPullRequestOperations();
         return endpoints;

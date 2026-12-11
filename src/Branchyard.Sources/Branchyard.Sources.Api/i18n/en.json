@@ -9,5 +9,12 @@
   "Sources.Project.SourceNotFound.Detail": "The code host does not exist.",
   "Sources.Project.Exists.Detail": "This repository is already a project of this code host: {existingId}.",
   "Sources.Project.Duplicate.Detail": "The same repository was added at the same moment.",
-  "Sources.Project.Deactivated.Detail": "A deactivated project cannot be followed. Reactivate it first."
+  "Sources.Project.Deactivated.Detail": "A deactivated project cannot be followed. Reactivate it first.",
+  "Sources.CodeHost.Unreachable.Detail": "The code host does not answer: the network path, the VPN or the host is down.",
+  "Sources.CodeHost.Refused.Detail": "The code host refused the request.",
+  "Sources.CodeHost.Unauthorised.Detail": "The code host did not accept the credential, or no credential is stored.",
+  "Sources.CodeHost.NotFound.Detail": "The code host does not have what was asked for.",
+  "Sources.CodeHost.RateLimited.Detail": "The code host asked to slow down. Try again in a moment.",
+  "Sources.CodeHost.UnsupportedAnswer.Detail": "The code host answered something this application cannot read: its version may be older than the oldest supported one.",
+  "Sources.CodeHost.Failed.Detail": "The call to the code host failed."
 }

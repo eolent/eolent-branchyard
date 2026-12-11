@@ -52,6 +52,8 @@ services:
       Eolent__DataProtection__KeysPath: /keys
       Authentication__Authority: ${AUTHENTICATION_AUTHORITY:?set AUTHENTICATION_AUTHORITY in .env}
       Authentication__Audience: ${AUTHENTICATION_AUDIENCE:?set AUTHENTICATION_AUDIENCE in .env}
+      # The code host is on a private network: list its network for the code host client (PRD H8), for example
+      # Eolent__OutgoingAddresses__Clients__Sources.CodeHost__AllowedNetworks__0: 10.20.0.0/16
       # The first administrator of the application, required: the only way into a new single deployment. Invited at each start only while nobody has that address, so it can stay set; later ones are invited by an administrator.
       Identity__Bootstrap__TenantAdministrators__0: ${ADMINISTRATOR_EMAIL:?set ADMINISTRATOR_EMAIL in .env (the verified address of the first administrator)}
       Outbox__RetainDelivered: ${OUTBOX_RETAIN_DELIVERED:-7.00:00:00}

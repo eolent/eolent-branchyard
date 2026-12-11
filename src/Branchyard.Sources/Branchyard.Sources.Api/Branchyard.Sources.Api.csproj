@@ -8,6 +8,7 @@
   <ItemGroup>
     <PackageReference Include="Eolent.Kernel.AspNetCore" />
     <PackageReference Include="Eolent.Kernel" />
+    <PackageReference Include="Eolent.Kernel.Http" />
     <PackageReference Include="Eolent.Architecture" PrivateAssets="all" ExcludeAssets="compile;runtime" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
