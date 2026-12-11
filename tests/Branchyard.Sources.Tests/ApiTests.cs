@@ -356,7 +356,8 @@ public sealed class ApiTests : IAsyncDisposable
         var (shown, _, _) = await SendAsync(client, HttpMethod.Get, $"/api/v1/projects/{projectId}");
         Assert.Equal("ok", shown.GetProperty("lastPollStatus").GetString());
         var (sourceShown, _, _) = await SendAsync(client, HttpMethod.Get, $"/api/v1/sources/{sourceId}");
-        Assert.Equal("ok", sourceShown.GetProperty("lastPollStatus").GetString());
+        Assert.Equal("never", sourceShown.GetProperty("lastPollStatus").GetString()); // one project was checked, not the source
+        Assert.NotEqual(JsonValueKind.Null, sourceShown.GetProperty("lastPolledAt").ValueKind); // but it counts as a poll for the ten seconds
     }
 
     [Fact]

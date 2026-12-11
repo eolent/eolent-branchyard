@@ -490,6 +490,23 @@ public sealed class PollTests
     }
 
     [Fact]
+    [Trait("requirement", "S5")]
+    public async Task A_refresh_of_one_project_does_not_clear_the_failures_recorded_on_the_source()
+    {
+        var (fixture, forge, poll, source, project) = await StartAsync(projects: 2);
+        forge.Failures["acme/repo1"] = new CodeHostException(CodeHostFailures.NotFound);
+        await poll.PollAllAsync(default); // the second project fails: the source shows it
+        Assert.Equal((PollStatus.Failed, 1), (source.LastPollStatus, source.ConsecutiveFailures));
+        fixture.Time.Now += TimeSpan.FromMinutes(1);
+
+        var refreshed = await poll.PollSourceAsync(source.Id, throttle: true, project.Id, default); // the healthy one is refreshed
+
+        Assert.Equal(1, refreshed!.ProjectsPolled);
+        Assert.Equal((PollStatus.Failed, 1), (source.LastPollStatus, source.ConsecutiveFailures)); // it checked one project, not the source
+        Assert.Equal(fixture.Time.Now, source.LastPolledAt); // but it counts as a poll for the ten seconds (PRD R7)
+    }
+
+    [Fact]
     [Trait("requirement", "R7")]
     public async Task A_refresh_of_one_project_polls_only_that_project_and_a_source_that_cannot_be_polled_answers_nothing()
     {

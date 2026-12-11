@@ -131,7 +131,7 @@ public sealed class PollService
     finish:
         using (var scope = _scopes.CreateScope())
         {
-            await scope.ServiceProvider.GetRequiredService<PollSteps>().FinishAsync(sourceId, failure, cancellationToken).ConfigureAwait(false);
+            await scope.ServiceProvider.GetRequiredService<PollSteps>().FinishAsync(sourceId, failure, onlyProject is null, cancellationToken).ConfigureAwait(false);
         }
 
         return new SourcePollResult(sourceId, polled, failed, skipped, left, failure, created, updated, closed);

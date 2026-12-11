@@ -179,8 +179,11 @@ public sealed class PollSteps
         return new Start(connection, ids, new RequestBudget(limit));
     }
 
-    /// <summary>Writes the result of the poll of a source (PRD S5): success, or the stable name of the first failure.</summary>
-    public async Task FinishAsync(Guid sourceId, string? failure, CancellationToken cancellationToken)
+    /// <summary>
+    /// Writes the result of the poll of a source (PRD S5): the stable name of the first failure, or success. A success is written only when <paramref name="wholeSource"/> says every followed project was
+    /// asked: a refresh of one project leaves the health of the source as it was, because it checked no more than that project.
+    /// </summary>
+    public async Task FinishAsync(Guid sourceId, string? failure, bool wholeSource, CancellationToken cancellationToken)
     {
         var source = await _sources.GetAsync(sourceId, cancellationToken).ConfigureAwait(false);
         if (source is null)
@@ -190,6 +193,11 @@ public sealed class PollSteps
 
         if (failure is null)
         {
+            if (!wholeSource)
+            {
+                return;
+            }
+
             source.RecordPollSuccess();
         }
         else
