@@ -82,7 +82,7 @@
     {
       "name": "Sources.AllowedHostNames",
       "displayName": "Allowed host names",
-      "description": "The host names the address of a code host may name, separated by spaces or commas. Empty: no code host can be created.",
+      "description": "The host names the address of a code host may name, separated by spaces, commas or semicolons. Empty: no code host can be created.",
       "valueType": "string",
       "default": "",
       "scope": "global"

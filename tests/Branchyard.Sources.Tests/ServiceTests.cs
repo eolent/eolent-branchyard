@@ -53,6 +53,24 @@ public sealed class ServiceTests
         await Assert.ThrowsAsync<EolentValidationException>(() => service.CreateAsync(NewSource(password: blank), default));
     }
 
+    [Theory]
+    [Trait("requirement", "S2")]
+    [InlineData("   ")]
+    [InlineData("\t")]
+    public async Task A_name_of_only_whitespace_is_refused_when_creating_and_when_changing_a_source_and_a_project(string blank)
+    {
+        var (fixture, source) = await WithSourceAsync();
+        var sources = fixture.SourceService();
+        await Assert.ThrowsAsync<EolentValidationException>(() => sources.CreateAsync(NewSource(name: blank, url: "https://other.example.test"), default));
+        await Assert.ThrowsAsync<EolentValidationException>(() => sources.UpdateAsync(source, new UpdateSource { Name = blank }, default));
+        Assert.Equal("Main forge", source.Name);
+        var projects = fixture.ProjectService();
+        await Assert.ThrowsAsync<EolentValidationException>(() => projects.CreateAsync(new CreateProject(source.Id, "acme", "api", blank, "https://x.test/a.git", null, null, null), default));
+        await Assert.ThrowsAsync<EolentValidationException>(() => projects.CreateAsync(new CreateProject(source.Id, blank, "api", "API", "https://x.test/a.git", null, null, null), default));
+        Assert.Single(fixture.Sources);
+        Assert.Empty(fixture.Projects);
+    }
+
     [Fact]
     [Trait("requirement", "S6")]
     public async Task With_no_allowed_host_names_no_source_can_be_created()
