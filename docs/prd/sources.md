@@ -42,7 +42,7 @@ A person who wants to test a change needs to see the open pull requests of sever
 ### Projects
 
 - **P1.** An administrator can list the repositories that a source offers (not stored) and add chosen ones as projects. A repository is added at most once per source: the host's key and the repository's name, compared without regard to case, identify it; the display name does not matter.
-- **P2.** A project carries the display name, the default branch, the clone address and the browse address. The poll refreshes the default branch and the display name.
+- **P2.** A project carries the display name, the default branch, the clone address and the browse address. The poll refreshes the default branch and the display name. The clone address and the browse address follow the rules of a source's address (S1, S6): an absolute `https` address (`http` only when the installation allows it), naming one of the installation's allowed host names, with no user name, password, query or fragment in it.
 - **P3.** A project can be followed or not followed. Following can be switched at any time; not following keeps everything already stored and stops polling it.
 - **P4.** A project is deactivated, not deleted, when it is no longer wanted; a deactivated project is not polled and cannot be followed until it is reactivated.
 
@@ -107,7 +107,7 @@ There is no row-level restriction: whoever may read pull requests reads all stor
 
 ## 7. Events
 
-`sources.source.created`, `.updated`, `.deactivated`, `.reactivated`; the same four for `sources.project`; `sources.pull-request.created`, `.updated` (the head commit, the branches or the state changed), `.closed` (it stopped being open). An event carries the id, the project's id, the number and, for the head commit change, the new commit. It never carries a title or an author's name.
+`sources.source.created`, `.updated`, `.deactivated`, `.reactivated`; the same four for `sources.project`; `sources.pull-request.created`, `.updated` (the head commit, the branches or the state changed; a change that only moves the host's last update time, such as a comment, reorders the list and is not an event), `.closed` (it stopped being open). An event carries the id, the project's id, the number and, for the head commit change, the new commit. It never carries a title or an author's name.
 
 ## 8. Out of scope for v1
 

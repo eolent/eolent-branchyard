@@ -65,8 +65,8 @@ public sealed class ServiceTests
         await Assert.ThrowsAsync<EolentValidationException>(() => sources.UpdateAsync(source, new UpdateSource { Name = blank }, default));
         Assert.Equal("Main forge", source.Name);
         var projects = fixture.ProjectService();
-        await Assert.ThrowsAsync<EolentValidationException>(() => projects.CreateAsync(new CreateProject(source.Id, "acme", "api", blank, "https://x.test/a.git", null, null, null), default));
-        await Assert.ThrowsAsync<EolentValidationException>(() => projects.CreateAsync(new CreateProject(source.Id, blank, "api", "API", "https://x.test/a.git", null, null, null), default));
+        await Assert.ThrowsAsync<EolentValidationException>(() => projects.CreateAsync(new CreateProject(source.Id, "acme", "api", blank, "https://forge.example.test/a.git", null, null, null), default));
+        await Assert.ThrowsAsync<EolentValidationException>(() => projects.CreateAsync(new CreateProject(source.Id, blank, "api", "API", "https://forge.example.test/a.git", null, null, null), default));
         Assert.Single(fixture.Sources);
         Assert.Empty(fixture.Projects);
     }
@@ -258,8 +258,39 @@ public sealed class ServiceTests
     [Trait("requirement", "P1")]
     public async Task A_project_needs_an_existing_source()
     {
-        var item = await RefusedAsync(new Fixture().ProjectService().CreateAsync(new CreateProject(Guid.NewGuid(), "acme", "api", "x", "https://x.test/a.git", null, null, null), default));
+        var item = await RefusedAsync(new Fixture().ProjectService().CreateAsync(new CreateProject(Guid.NewGuid(), "acme", "api", "x", "https://forge.example.test/a.git", null, null, null), default));
         Assert.Equal("Sources.Project.SourceNotFound", item.Code);
+    }
+
+    [Theory]
+    [Trait("requirement", "S1")]
+    [Trait("requirement", "H8")]
+    [InlineData("https://elsewhere.example.test/scm/acme/api.git", SourceAddressPolicy.Codes.HostNotAllowed)]
+    [InlineData("https://ci:secret@forge.example.test/scm/acme/api.git", SourceAddressPolicy.Codes.Invalid)]
+    [InlineData("http://forge.example.test/scm/acme/api.git", SourceAddressPolicy.Codes.NotHttps)]
+    [InlineData("ssh://git@forge.example.test/acme/api.git", SourceAddressPolicy.Codes.Invalid)]
+    [InlineData("/scm/acme/api.git", SourceAddressPolicy.Codes.Invalid)]
+    public async Task The_clone_address_of_a_project_follows_the_rules_of_a_source_address(string cloneUrl, string code)
+    {
+        var (fixture, source) = await WithSourceAsync();
+        var item = await RefusedAsync(fixture.ProjectService().CreateAsync(new CreateProject(source.Id, "acme", "api", "API", cloneUrl, null, null, null), default));
+        Assert.Equal((code, "/cloneUrl"), (item.Code, item.BodyPath));
+        Assert.Empty(fixture.Projects);
+    }
+
+    [Theory]
+    [Trait("requirement", "S1")]
+    [InlineData("javascript:alert(1)")]
+    [InlineData("https://ci:secret@forge.example.test/projects/acme")]
+    [InlineData("https://elsewhere.example.test/projects/acme")]
+    public async Task The_web_address_of_a_project_is_checked_too_and_may_be_left_out(string webUrl)
+    {
+        var (fixture, source) = await WithSourceAsync();
+        var projects = fixture.ProjectService();
+        var item = await RefusedAsync(projects.CreateAsync(new CreateProject(source.Id, "acme", "api", "API", "https://forge.example.test/scm/acme/api.git", webUrl, null, null), default));
+        Assert.Equal("/webUrl", item.BodyPath);
+        var ok = await projects.CreateAsync(new CreateProject(source.Id, "acme", "api", "API", "https://forge.example.test/scm/acme/api.git", "  ", null, null), default);
+        Assert.Null(ok.WebUrl);
     }
 
     [Fact]
@@ -269,7 +300,7 @@ public sealed class ServiceTests
     {
         var (fixture, source) = await WithSourceAsync();
         var service = fixture.ProjectService();
-        var project = await service.CreateAsync(new CreateProject(source.Id, "acme", "api", "API", "https://x.test/a.git", null, null, null), default);
+        var project = await service.CreateAsync(new CreateProject(source.Id, "acme", "api", "API", "https://forge.example.test/a.git", null, null, null), default);
         await service.UpdateAsync(project, new UpdateProject { IsFollowed = true }, default);
         Assert.True(project.IsFollowed);
         await service.DeactivateAsync(project, default);

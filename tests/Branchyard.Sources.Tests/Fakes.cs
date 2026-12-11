@@ -36,7 +36,7 @@ internal sealed class Fixture
 
     public SourceService SourceService() => new(new SourceStore(Sources), Unit, new Ids(), new Clock(), new RecordSecret(Protector, NullLogger<RecordSecret>.Instance), Outbox, Configuration);
 
-    public ProjectService ProjectService() => new(new ProjectStore(Projects), new SourceStore(Sources), Unit, new Ids(), new Clock(), Outbox);
+    public ProjectService ProjectService() => new(new ProjectStore(Projects), new SourceStore(Sources), Unit, new Ids(), new Clock(), Outbox, Configuration);
 
     public PullRequestService PullRequestService() => new(new PullRequestStore(PullRequests), new ProjectStore(Projects), new SourceStore(Sources));
 }

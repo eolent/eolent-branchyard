@@ -64,9 +64,10 @@ public sealed class ProjectService : IProjectLookup
     private readonly IIdGenerator _ids;
     private readonly TimeProvider _time;
     private readonly IOutbox _outbox;
+    private readonly ISourcesConfiguration _configuration;
 
     /// <summary>Creates the service.</summary>
-    public ProjectService(IProjectStore store, ISourceStore sources, IUnitOfWork unit, IIdGenerator ids, TimeProvider time, IOutbox outbox)
+    public ProjectService(IProjectStore store, ISourceStore sources, IUnitOfWork unit, IIdGenerator ids, TimeProvider time, IOutbox outbox, ISourcesConfiguration configuration)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(sources);
@@ -74,7 +75,8 @@ public sealed class ProjectService : IProjectLookup
         ArgumentNullException.ThrowIfNull(ids);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(outbox);
-        (_store, _sources, _unit, _ids, _time, _outbox) = (store, sources, unit, ids, time, outbox);
+        ArgumentNullException.ThrowIfNull(configuration);
+        (_store, _sources, _unit, _ids, _time, _outbox, _configuration) = (store, sources, unit, ids, time, outbox, configuration);
     }
 
     /// <summary>Adds a repository as a project. A repository is added at most once per source, whatever the case of its keys and whatever its display name (PRD P1).</summary>
@@ -87,6 +89,25 @@ public sealed class ProjectService : IProjectLookup
             throw new EolentValidationException([new ValidationItem("Sources.Project.SourceNotFound", "/sourceId")]);
         }
 
+        // The clone address is where the container engine fetches code from and the web address is a link a person opens: both follow the rules of a source's address (https, an allowed host name,
+        // no user name or password in it), so a project cannot point the engine at a host the installation did not allow (PRD S1, S6, H8), nor carry a credential or a script link.
+        var rules = await _configuration.GetAddressRulesAsync(cancellationToken).ConfigureAwait(false);
+        var problems = new List<ValidationItem>();
+        if (SourceAddressPolicy.Check(request.CloneUrl, rules.AllowInsecureHttp, rules.AllowedHostNames) is { } cloneProblem)
+        {
+            problems.Add(new ValidationItem(cloneProblem, "/cloneUrl"));
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.WebUrl) && SourceAddressPolicy.Check(request.WebUrl, rules.AllowInsecureHttp, rules.AllowedHostNames) is { } webProblem)
+        {
+            problems.Add(new ValidationItem(webProblem, "/webUrl"));
+        }
+
+        if (problems.Count > 0)
+        {
+            throw new EolentValidationException(problems);
+        }
+
         var now = _time.GetUtcNow();
         var project = new Project
         {
@@ -96,7 +117,7 @@ public sealed class ProjectService : IProjectLookup
             RepoKey = ComparisonKey.Of(request.RepoKey),
             Name = request.Name.Trim(),
             CloneUrl = request.CloneUrl.Trim(),
-            WebUrl = request.WebUrl?.Trim(),
+            WebUrl = string.IsNullOrWhiteSpace(request.WebUrl) ? null : request.WebUrl.Trim(),
             DefaultBranch = request.DefaultBranch?.Trim(),
             IsFollowed = request.IsFollowed ?? false,
             CreatedAt = now,
