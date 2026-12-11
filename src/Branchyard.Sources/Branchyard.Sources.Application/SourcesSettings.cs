@@ -36,6 +36,9 @@ public interface ISourcesConfiguration
 {
     /// <summary>The rules for the address of a source.</summary>
     Task<SourceAddressRules> GetAddressRulesAsync(CancellationToken cancellationToken);
+
+    /// <summary>The most requests one poll makes to one source (PRD H7).</summary>
+    Task<int> GetMaxRequestsPerPollAsync(CancellationToken cancellationToken);
 }
 
 /// <summary>The settings module as the source of <see cref="ISourcesConfiguration"/>.</summary>
@@ -48,6 +51,13 @@ public sealed class SettingsSourcesConfiguration : ISourcesConfiguration
     {
         ArgumentNullException.ThrowIfNull(settings);
         _settings = settings;
+    }
+
+    /// <inheritdoc />
+    public async Task<int> GetMaxRequestsPerPollAsync(CancellationToken cancellationToken)
+    {
+        var value = await _settings.GetAsync<int>(SourcesSettings.MaxRequestsPerPoll, null, cancellationToken).ConfigureAwait(false);
+        return value > 0 ? value : 200;
     }
 
     /// <inheritdoc />

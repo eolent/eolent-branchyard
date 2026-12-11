@@ -89,6 +89,9 @@ public interface ICodeHostClient
     /// <summary>The repositories the host offers, of one host key when given (PRD P1), one page from <paramref name="start"/>.</summary>
     Task<HostPage<HostRepository>> ListRepositoriesAsync(CodeHostConnection connection, string? hostKey, int start, CancellationToken cancellationToken);
 
+    /// <summary>One repository with its default branch (PRD P2): the host's name and the branch the poll refreshes. A default branch the host cannot name (an empty repository) is null.</summary>
+    Task<HostRepository> GetRepositoryAsync(CodeHostConnection connection, string hostKey, string repoKey, CancellationToken cancellationToken);
+
     /// <summary>One page of the open pull requests of a repository, newest first (PRD R1, H7).</summary>
     Task<HostPage<HostPullRequest>> ListOpenPullRequestsAsync(CodeHostConnection connection, string hostKey, string repoKey, int start, CancellationToken cancellationToken);
 

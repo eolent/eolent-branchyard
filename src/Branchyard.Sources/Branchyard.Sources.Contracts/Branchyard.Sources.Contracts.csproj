@@ -5,7 +5,7 @@
     <!-- The one project of the module that is published: other modules and add-ons depend on these types and on nothing else of the module (ADR 0009). It has its own version, not the one of Eolent. -->
     <IsPackable>true</IsPackable>
     <PackageId>Branchyard.Sources.Contracts</PackageId>
-    <Version>0.1.0-alpha.1</Version>
+    <Version>0.1.0-alpha.2</Version>
     <Description>The types other Branchyard modules and add-ons use of the sources module: lookups of projects and pull requests by id, many ids, search and key. No credential and no wire format of a code host is in it.</Description>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>

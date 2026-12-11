@@ -56,6 +56,10 @@ public sealed class EfSourceStore : ISourceStore
     }
 
     /// <inheritdoc />
+    public async Task<IReadOnlyList<Guid>> ListPollableIdsAsync(CancellationToken cancellationToken)
+        => await _context.Set<Source>().AsNoTracking().Where(e => e.Status == SourceStatus.Active && e.Password != null).OrderBy(e => e.LastPolledAt == null ? 0 : 1).ThenBy(e => e.LastPolledAt).ThenBy(e => e.Id).Select(e => e.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
+
+    /// <inheritdoc />
     public Task<int> CountAsync(CancellationToken cancellationToken) => _context.Set<Source>().CountAsync(cancellationToken);
 
     /// <inheritdoc />
@@ -129,6 +133,10 @@ public sealed class EfProjectStore : IProjectStore
 
     /// <inheritdoc />
     public Task<int> CountAsync(ProjectFilter filter, CancellationToken cancellationToken) => Filtered(_context.Set<Project>(), filter).CountAsync(cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<Guid>> ListFollowedIdsAsync(Guid sourceId, CancellationToken cancellationToken)
+        => await _context.Set<Project>().AsNoTracking().Where(e => e.SourceId == sourceId && e.IsFollowed && e.Status == ProjectStatus.Active).OrderBy(e => e.LastPolledAt == null ? 0 : 1).ThenBy(e => e.LastPolledAt).ThenBy(e => e.Id).Select(e => e.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
 
     /// <inheritdoc />
     public void Add(Project project)
@@ -221,4 +229,23 @@ public sealed class EfPullRequestStore : IPullRequestStore
         return items;
     }
 #pragma warning restore CA1304, CA1311, CA1862
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<PullRequest>> ListOpenTrackedAsync(Guid projectId, CancellationToken cancellationToken)
+        => await _context.Set<PullRequest>().Where(e => e.ProjectId == projectId && e.State == PullRequestState.Open).ToListAsync(cancellationToken).ConfigureAwait(false);
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<PullRequest>> FindTrackedByNumbersAsync(Guid projectId, IReadOnlyCollection<int> numbers, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(numbers);
+        var wanted = numbers.ToList();
+        return await _context.Set<PullRequest>().Where(e => e.ProjectId == projectId && wanted.Contains(e.Number)).ToListAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public void Add(PullRequest pullRequest)
+    {
+        ArgumentNullException.ThrowIfNull(pullRequest);
+        _context.Set<PullRequest>().Add(pullRequest);
+    }
 }

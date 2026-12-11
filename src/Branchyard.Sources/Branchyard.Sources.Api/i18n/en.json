@@ -16,5 +16,8 @@
   "Sources.CodeHost.NotFound.Detail": "The code host does not have what was asked for.",
   "Sources.CodeHost.RateLimited.Detail": "The code host asked to slow down. Try again in a moment.",
   "Sources.CodeHost.UnsupportedAnswer.Detail": "The code host answered something this application cannot read: its version may be older than the oldest supported one.",
-  "Sources.CodeHost.Failed.Detail": "The call to the code host failed."
+  "Sources.CodeHost.Failed.Detail": "The call to the code host failed.",
+  "Sources.Refresh.TooSoon.Detail": "This code host was polled less than {seconds} seconds ago. Try again in a moment.",
+  "Sources.Project.NotFollowed.Detail": "Only a followed, active project can be refreshed.",
+  "Sources.Source.NotPollable.Detail": "This code host is not active or has no credential, so it cannot be polled."
 }

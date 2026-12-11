@@ -76,6 +76,15 @@
       "name": "Sources.PullRequests.Refresh",
       "displayName": "Refresh pull requests",
       "parent": "Sources.PullRequests"
+    },
+    {
+      "name": "Sources.Jobs",
+      "displayName": "Jobs"
+    },
+    {
+      "name": "Sources.Jobs.Run",
+      "displayName": "Start the jobs",
+      "parent": "Sources.Jobs"
     }
   ],
   "settings": [
@@ -125,6 +134,18 @@
       "sensitiveProperties": [
         "authorName"
       ]
+    }
+  ],
+  "jobs": [
+    {
+      "name": "Sources.Poll",
+      "schedule": {
+        "cron": "*/2 6-21 * * 1-5",
+        "timeZone": "Europe/Berlin",
+        "calendar": "workingDays"
+      },
+      "tenancy": "boundTenant",
+      "runPermission": "Sources.Jobs.Run"
     }
   ],
   "operations": [
@@ -179,6 +200,15 @@
       "path": "/api/v1/projects/{projectId}/reactivate",
       "description": "Reactivate a project; it is not followed until asked.",
       "permission": "Sources.Projects.Deactivate",
+      "tenancy": "tenantScoped",
+      "entity": "Project"
+    },
+    {
+      "operationId": "sourcesProjectsRefresh",
+      "method": "POST",
+      "path": "/api/v1/projects/{projectId}/refresh",
+      "description": "Poll a followed project now. It counts as a poll of its code host: refused with 429 when the host was polled less than ten seconds ago.",
+      "permission": "Sources.PullRequests.Refresh",
       "tenancy": "tenantScoped",
       "entity": "Project"
     },
@@ -251,6 +281,15 @@
       "path": "/api/v1/sources/{sourceId}/reactivate",
       "description": "Reactivate a code host: active with a credential, otherwise it needs one.",
       "permission": "Sources.CodeHosts.Deactivate",
+      "tenancy": "tenantScoped",
+      "entity": "Source"
+    },
+    {
+      "operationId": "sourcesSourcesRefresh",
+      "method": "POST",
+      "path": "/api/v1/sources/{sourceId}/refresh",
+      "description": "Poll every followed project of a code host now; refused with 429 when it was polled less than ten seconds ago.",
+      "permission": "Sources.PullRequests.Refresh",
       "tenancy": "tenantScoped",
       "entity": "Source"
     },

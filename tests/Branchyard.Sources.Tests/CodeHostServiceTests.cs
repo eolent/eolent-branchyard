@@ -39,7 +39,17 @@ public sealed class FakeCodeHost : ICodeHostClient
         return Task.FromResult(new HostPage<HostRepository>([new HostRepository(hostKey ?? "APP", "shop", "Shop", null, null, null)], null));
     }
 
-    public Task<HostPage<HostPullRequest>> ListOpenPullRequestsAsync(CodeHostConnection connection, string hostKey, string repoKey, int start, CancellationToken cancellationToken) => throw new NotSupportedException();
+    public Task<HostRepository> GetRepositoryAsync(CodeHostConnection connection, string hostKey, string repoKey, CancellationToken cancellationToken)
+    {
+        Enter(connection);
+        return Task.FromResult(new HostRepository(hostKey, repoKey, repoKey, "main", null, null));
+    }
+
+    public Task<HostPage<HostPullRequest>> ListOpenPullRequestsAsync(CodeHostConnection connection, string hostKey, string repoKey, int start, CancellationToken cancellationToken)
+    {
+        Enter(connection);
+        return Task.FromResult(new HostPage<HostPullRequest>([], null));
+    }
 
     public Task<HostPullRequest> GetPullRequestAsync(CodeHostConnection connection, string hostKey, string repoKey, int number, CancellationToken cancellationToken) => throw new NotSupportedException();
 
@@ -54,7 +64,7 @@ public sealed class CodeHostServiceTests
         var fixture = new Fixture();
         var source = await fixture.SourceService().CreateAsync(new CreateSource(null, "Main forge", "https://forge.example.test", null, "ci", "s3cret-value"), default);
         var host = new FakeCodeHost();
-        var service = new CodeHostService(new SourceStore(fixture.Sources), host, new RecordSecret(fixture.Protector, NullLogger<RecordSecret>.Instance), fixture.Unit, new Clock());
+        var service = new CodeHostService(new SourceStore(fixture.Sources), new ProjectStore(fixture.Projects), host, new RecordSecret(fixture.Protector, NullLogger<RecordSecret>.Instance), fixture.Unit, fixture.Time);
         return (fixture, host, service, source);
     }
 

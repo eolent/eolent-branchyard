@@ -36,6 +36,10 @@ Architecture tests (`tests/Branchyard.Architecture.Tests`) and the banned-API an
 
 `ICodeHostClient` (Application) is the only door to a host (PRD H2); `BitbucketServerClient` (Infrastructure) is the only code that knows Bitbucket's wire format, reads 4.4.1 and newer, and fails only with the stable names of `CodeHostFailures` (H5), never with the host's text. It is registered with `AddEolentHttpClient` **with** `CheckAddresses` (H8, pinned by `RegistrationTests`): a private host works only when the operator lists its network under `Eolent:OutgoingAddresses:Clients:Sources.CodeHost:AllowedNetworks`; each request names its own host, and `SourceAddressPolicy` decides which names are possible. The password is revealed for one call in `CodeHostService` and never kept. Tests use the hand-written answers in `tests/Branchyard.Sources.Tests/Fixtures/` (see its README) and a scripted `HttpMessageHandler`: one test per failure and per version difference.
 
+## The poll
+
+`PollJob` (cron in `module.json`, boundTenant) calls `PollService`, which gives each step of `PollSteps` a DI scope of its own (a failed or lost project must not take the others' unit of work with it, R4): begin a source (marks `lastPolledAt`; with `throttle` refuses within 10 s, R7), read a project completely outside any write (repository, every page, one call per vanished pull request, all against one `RequestBudget`, H7), then apply in one commit; a lost race is `Skipped`, a failure is written in a scope of its own. A failure of the whole source (`PollErrors.IsSourceWide`) stops asking it. The refresh operations call the same service.
+
 ## Rules that are easy to break
 
 - Never use `Guid.NewGuid()` for an entity or an event; use `IIdGenerator`.
@@ -45,14 +49,12 @@ Architecture tests (`tests/Branchyard.Architecture.Tests`) and the banned-API an
 - A document that must not change after it is issued takes a snapshot of what it needs from other modules (ADR 0009, rule 4).
 - The module ships no migrations: the application owns them (`docs/data-layer.md`).
 
-## What the platform does for you (so you do not write it again)
+## What the platform does for you
 
-- **Idempotency**: `.Idempotent()` on an endpoint makes the platform read the `Idempotency-Key`, replay the stored response for a repeat, and refuse a reused key with another body. The claim is saved in the same transaction as the work, which is why a use case must save through `IUnitOfWork.CommitAsync`: an idempotent endpoint whose use case saves any other way is not protected (the platform logs a warning).
-- **Concurrency**: `.RequiresIfMatch()` and `.EmitsETag()` declare the contract; the endpoint calls `CheckIfMatch` and `SetETag`, the data layer sets `Version`.
-- **Tenant isolation, audit and the outbox** come from the data layer and the unit of work.
+Idempotency (`.Idempotent()`; use cases must save through `IUnitOfWork.CommitAsync`), concurrency (`.RequiresIfMatch()`, `CheckIfMatch`, `SetETag`; the data layer sets `Version`), tenant isolation, audit and the outbox.
 
 ## Tests
 
 `dotnet test tests/Branchyard.Sources.Tests`. Write the rules as tests of the use cases with the store replaced by a list in memory (see `SourceServiceTests`); add a test on a real database for anything the database enforces (unique indexes, constraints) in the data tests of the repository. Name each test after the PRD requirement it checks.
 
-The store tests of the template run on the in-memory provider: they do not check how a query is translated or how the database compares text and ids. Text search (`Contains`) follows the database collation: on SQL Server it is usually case-insensitive and on PostgreSQL case-sensitive, so decide the rule you want and normalise in the store. The repository's data tests check the patterns the template uses (paging by sort value and id) on a real PostgreSQL and SQL Server (`KeysetPagingContract`); add a test there for any other query shape you introduce.
+The in-memory store tests do not check query translation or text collation (PostgreSQL compares text case-sensitively): add a data test in `PostgreSqlTests` for any new query shape.

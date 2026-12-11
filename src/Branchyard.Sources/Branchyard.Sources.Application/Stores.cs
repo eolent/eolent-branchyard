@@ -48,6 +48,9 @@ public interface ISourceStore
     /// <summary>A page of the sources, newest first, after <paramref name="after"/> when given.</summary>
     Task<Page<Source>> ListAsync(int limit, ListPosition? after, CancellationToken cancellationToken);
 
+    /// <summary>The ids of the sources the poll may call: active, with a credential (PRD S4, S6).</summary>
+    Task<IReadOnlyList<Guid>> ListPollableIdsAsync(CancellationToken cancellationToken);
+
     /// <summary>How many sources there are.</summary>
     Task<int> CountAsync(CancellationToken cancellationToken);
 
@@ -79,6 +82,9 @@ public interface IProjectStore
     /// <summary>How many projects pass the filter.</summary>
     Task<int> CountAsync(ProjectFilter filter, CancellationToken cancellationToken);
 
+    /// <summary>The ids of the followed, active projects of a source, the one polled least recently first, never polled before the rest (PRD H7).</summary>
+    Task<IReadOnlyList<Guid>> ListFollowedIdsAsync(Guid sourceId, CancellationToken cancellationToken);
+
     /// <summary>Starts tracking a new row.</summary>
     void Add(Project project);
 }
@@ -97,4 +103,13 @@ public interface IPullRequestStore
 
     /// <summary>How many pull requests pass the filter.</summary>
     Task<int> CountAsync(PullRequestFilter filter, CancellationToken cancellationToken);
+
+    /// <summary>The tracked pull requests of a project that are open.</summary>
+    Task<IReadOnlyList<PullRequest>> ListOpenTrackedAsync(Guid projectId, CancellationToken cancellationToken);
+
+    /// <summary>The tracked pull requests of a project with these numbers, in any state.</summary>
+    Task<IReadOnlyList<PullRequest>> FindTrackedByNumbersAsync(Guid projectId, IReadOnlyCollection<int> numbers, CancellationToken cancellationToken);
+
+    /// <summary>Starts tracking a new row; the unit of work saves it.</summary>
+    void Add(PullRequest pullRequest);
 }
