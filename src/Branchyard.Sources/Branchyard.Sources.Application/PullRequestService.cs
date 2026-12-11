@@ -71,7 +71,10 @@ public sealed class PullRequestService : IPullRequestLookup
     private static PullRequestFilter Normalize(PullRequestFilter filter)
     {
         ArgumentNullException.ThrowIfNull(filter);
-        IReadOnlyList<string> states = filter.States is null ? [PullRequestState.Open] : [.. filter.States.Where(static s => !string.IsNullOrWhiteSpace(s)).Select(static s => s.Trim()).Distinct(StringComparer.Ordinal)];
+        // Null states mean the default, open. An empty list means every state, but only when it is empty as it was given: a list of nothing but blank values filters nothing, which is the default again,
+        // so a blank never widens the list to every state.
+        var named = filter.States is null ? null : filter.States.Where(static s => !string.IsNullOrWhiteSpace(s)).Select(static s => s.Trim()).Distinct(StringComparer.Ordinal).ToList();
+        IReadOnlyList<string> states = filter.States is { Count: > 0 } && named!.Count == 0 ? [PullRequestState.Open] : named ?? [PullRequestState.Open];
         var text = string.IsNullOrWhiteSpace(filter.Text) ? null : filter.Text.Trim();
         return new PullRequestFilter(filter.ProjectId, states, text);
     }

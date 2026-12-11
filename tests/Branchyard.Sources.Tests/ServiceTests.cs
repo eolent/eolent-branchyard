@@ -366,6 +366,8 @@ public sealed class ServiceTests
         Assert.Empty(store.LastFilter!.Filter.States!);
         await service.ListAsync(10, null, new PullRequestFilter(States: ["merged", " ", "declined"], Text: "   "), default);
         Assert.Equal(["merged", "declined"], store.LastFilter!.Filter.States);
+        await service.ListAsync(10, null, new PullRequestFilter(States: [" ", string.Empty]), default);
+        Assert.Equal(["open"], store.LastFilter!.Filter.States);
         Assert.Null(store.LastFilter.Filter.Text);
     }
 

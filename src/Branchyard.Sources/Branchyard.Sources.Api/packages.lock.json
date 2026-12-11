@@ -194,7 +194,7 @@
       "branchyard.sources.application": {
         "type": "Project",
         "dependencies": {
-          "Branchyard.Sources.Contracts": "[1.0.0, )",
+          "Branchyard.Sources.Contracts": "[0.1.0-alpha.1, )",
           "Branchyard.Sources.Domain": "[1.0.0, )",
           "Eolent.Kernel": "[0.2.0-alpha.8, )",
           "Eolent.Kernel.Validation": "[0.2.0-alpha.8, )"
@@ -213,7 +213,7 @@
         "type": "Project",
         "dependencies": {
           "Branchyard.Sources.Application": "[1.0.0, )",
-          "Branchyard.Sources.Contracts": "[1.0.0, )",
+          "Branchyard.Sources.Contracts": "[0.1.0-alpha.1, )",
           "Branchyard.Sources.Domain": "[1.0.0, )",
           "Eolent.Kernel.Data": "[0.2.0-alpha.8, )"
         }
