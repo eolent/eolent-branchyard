@@ -266,8 +266,12 @@ public sealed class BitbucketServerClient : ICodeHostClient
             : reference.TryGetProperty("latestChangeset", out var changeset) && changeset.ValueKind == JsonValueKind.String ? changeset.GetString()
             : null;
 
+    // An address a person will open: only an absolute http or https one is kept, so a value the host sends with another scheme (javascript:, data:) never reaches a link.
     private static string? SelfAddress(JsonElement links)
-        => links.TryGetProperty("self", out var self) && self.ValueKind == JsonValueKind.Array && self.GetArrayLength() > 0 && self[0].TryGetProperty("href", out var href) ? href.GetString() : null;
+        => links.TryGetProperty("self", out var self) && self.ValueKind == JsonValueKind.Array && self.GetArrayLength() > 0 && self[0].TryGetProperty("href", out var href)
+            && href.GetString() is { } text && Uri.TryCreate(text, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp)
+            ? text
+            : null;
 
     // The clone links of the host name the scheme ("http" for an https address, "ssh"); an address with the user name the host puts in it is cleaned, because an address of a project carries no credentials (PRD P2).
     private static string? CloneAddress(JsonElement links)

@@ -244,7 +244,7 @@ function PullRequestDetail(props: { readonly id: string; readonly projectName: (
           </div>
         ))}
       </dl>
-      {pr.webUrl === null ? null : (
+      {pr.webUrl === null || !/^https?:\/\//i.test(pr.webUrl) ? null : (
         <a href={pr.webUrl} target="_blank" rel="noopener noreferrer">
           {t("sources.pullRequests.openAtHost")}
         </a>
