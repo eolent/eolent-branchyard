@@ -1,0 +1,104 @@
+{
+  "definitionVersion": 2,
+  "module": "Sources",
+  "entity": "PullRequest",
+  "plural": "PullRequests",
+  "apiPath": "pullrequests",
+  "idParam": "pullrequestId",
+  "operationPrefix": "sourcesPullRequests",
+  "fields": [
+    {
+      "name": "projectId",
+      "type": "guid",
+      "required": true
+    },
+    {
+      "name": "number",
+      "type": "int",
+      "required": true
+    },
+    {
+      "name": "title",
+      "type": "string",
+      "required": true,
+      "length": 500
+    },
+    {
+      "name": "authorName",
+      "type": "string",
+      "required": false,
+      "length": 200
+    },
+    {
+      "name": "sourceBranch",
+      "type": "string",
+      "required": true,
+      "length": 255
+    },
+    {
+      "name": "targetBranch",
+      "type": "string",
+      "required": true,
+      "length": 255
+    },
+    {
+      "name": "headCommit",
+      "type": "string",
+      "required": true,
+      "length": 64
+    },
+    {
+      "name": "fromRepoKey",
+      "type": "string",
+      "required": false,
+      "length": 401
+    },
+    {
+      "name": "isFromFork",
+      "type": "bool",
+      "required": true
+    },
+    {
+      "name": "state",
+      "type": "string",
+      "required": true,
+      "length": 50
+    },
+    {
+      "name": "webUrl",
+      "type": "string",
+      "required": false,
+      "length": 500
+    },
+    {
+      "name": "openedAt",
+      "type": "datetime",
+      "required": false
+    },
+    {
+      "name": "updatedAtHost",
+      "type": "datetime",
+      "required": false
+    },
+    {
+      "name": "closedAt",
+      "type": "datetime",
+      "required": false
+    },
+    {
+      "name": "firstSeenAt",
+      "type": "datetime",
+      "required": true
+    },
+    {
+      "name": "lastSeenAt",
+      "type": "datetime",
+      "required": true
+    }
+  ],
+  "create": false,
+  "update": false,
+  "delete": false,
+  "deletePermission": "Delete",
+  "references": {}
+}

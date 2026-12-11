@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Branchyard.Sources</RootNamespace>
+    <Description>The Eolent Sources module: install this package and add SourcesModule.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Branchyard.Sources.Api\Branchyard.Sources.Api.csproj" />
+    <ProjectReference Include="..\Branchyard.Sources.Application\Branchyard.Sources.Application.csproj" />
+    <ProjectReference Include="..\Branchyard.Sources.Contracts\Branchyard.Sources.Contracts.csproj" />
+    <ProjectReference Include="..\Branchyard.Sources.Domain\Branchyard.Sources.Domain.csproj" />
+    <ProjectReference Include="..\Branchyard.Sources.Infrastructure\Branchyard.Sources.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>

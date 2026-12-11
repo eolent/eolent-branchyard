@@ -1,0 +1,102 @@
+{
+  "definitionVersion": 2,
+  "module": "Sources",
+  "entity": "Source",
+  "plural": "Sources",
+  "apiPath": "sources",
+  "idParam": "sourceId",
+  "operationPrefix": "sourcesSources",
+  "fields": [
+    {
+      "name": "kind",
+      "type": "string",
+      "required": true,
+      "length": 50
+    },
+    {
+      "name": "name",
+      "type": "string",
+      "required": true,
+      "length": 100
+    },
+    {
+      "name": "nameKey",
+      "type": "string",
+      "required": true,
+      "length": 100
+    },
+    {
+      "name": "baseUrl",
+      "type": "string",
+      "required": true,
+      "length": 500
+    },
+    {
+      "name": "baseUrlKey",
+      "type": "string",
+      "required": true,
+      "length": 500
+    },
+    {
+      "name": "authScheme",
+      "type": "string",
+      "required": true,
+      "length": 50
+    },
+    {
+      "name": "username",
+      "type": "string",
+      "required": false,
+      "length": 200
+    },
+    {
+      "name": "serverVersion",
+      "type": "string",
+      "required": false,
+      "length": 50
+    },
+    {
+      "name": "password",
+      "type": "secret",
+      "required": false
+    },
+    {
+      "name": "credentialSetAt",
+      "type": "datetime",
+      "required": false
+    },
+    {
+      "name": "status",
+      "type": "string",
+      "required": true,
+      "length": 50
+    },
+    {
+      "name": "lastPolledAt",
+      "type": "datetime",
+      "required": false
+    },
+    {
+      "name": "lastPollStatus",
+      "type": "string",
+      "required": true,
+      "length": 50
+    },
+    {
+      "name": "lastPollError",
+      "type": "string",
+      "required": false,
+      "length": 500
+    },
+    {
+      "name": "consecutiveFailures",
+      "type": "int",
+      "required": true
+    }
+  ],
+  "create": true,
+  "update": true,
+  "delete": false,
+  "deletePermission": "Delete",
+  "references": {}
+}
