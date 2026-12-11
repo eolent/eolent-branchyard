@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Branchyard.Host/Branchyard.Host.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Branchyard.Architecture.Tests/Branchyard.Architecture.Tests.csproj" />
+  </Folder>
+</Solution>

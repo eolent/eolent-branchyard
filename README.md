@@ -19,7 +19,9 @@ On-demand environments to test open pull requests of several projects **together
 | `docs/prd/`, `docs/erd/` | The product requirements and the data design of each module (added module by module) |
 | `docs/building-on-eolent.md` | The build journal: per change, what Eolent gave for free and what had to be written |
 | `host/` | Scripts that turn any Ubuntu server into a Branchyard host: Docker, firewall rules, the engine, the proxy, the shared database, backups |
-| `src/` | The application (added in the application milestones) |
+| `src/`, `tests/` | The application: the host and one folder per module (the architecture tests apply Eolent's layer rules) |
+| `web/` | The React web project on the Eolent kit |
+| `deploy/` | The application's own deployment kit from the Eolent template (compose, backup and restore); distinct from `host/`, which prepares the server |
 
 ## Contributing
 
