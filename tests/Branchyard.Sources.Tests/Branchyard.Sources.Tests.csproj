@@ -7,7 +7,9 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" />
+    <PackageReference Include="Eolent.Kernel.Data.PostgreSql" />
     <PackageReference Include="Eolent.Kernel.Testing" />
+    <PackageReference Include="Eolent.Kernel.Testing.Data.PostgreSql" />
     <PackageReference Include="Microsoft.AspNetCore.TestHost" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="xunit" />

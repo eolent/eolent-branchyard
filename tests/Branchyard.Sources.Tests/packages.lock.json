@@ -2,6 +2,30 @@
   "version": 2,
   "dependencies": {
     "net10.0": {
+      "Eolent.Kernel.Data.PostgreSql": {
+        "type": "Direct",
+        "requested": "[0.2.0-alpha.8, )",
+        "resolved": "0.2.0-alpha.8",
+        "contentHash": "QiI2BzRIFBtyFyJ6jdGgyGfSYokCSrq7XxQYtRwiKtnL14fA1pdwjmIqbe8jCvbM+CjtwWwgWtaYJpmdr6NSLA==",
+        "dependencies": {
+          "Cronos": "0.13.0",
+          "Eolent.Kernel.Data": "0.2.0-alpha.8",
+          "LateApexEarlySpeed.Json.Schema": "5.0.0",
+          "MessageFormat": "8.0.0",
+          "Microsoft.EntityFrameworkCore": "10.0.15",
+          "Microsoft.EntityFrameworkCore.Relational": "10.0.15",
+          "Microsoft.Extensions.Configuration": "10.0.15",
+          "Microsoft.Extensions.Configuration.Binder": "10.0.15",
+          "Microsoft.Extensions.DependencyInjection": "11.0.0",
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "11.0.0",
+          "Microsoft.Extensions.Hosting.Abstractions": "10.0.15",
+          "Microsoft.Extensions.Http": "10.0.15",
+          "Microsoft.Extensions.Logging": "10.0.15",
+          "Microsoft.Extensions.Logging.Abstractions": "11.0.0",
+          "Npgsql.EntityFrameworkCore.PostgreSQL": "10.0.4",
+          "PublicHoliday": "4.0.2"
+        }
+      },
       "Eolent.Kernel.Testing": {
         "type": "Direct",
         "requested": "[0.2.0-alpha.8, )",
@@ -18,6 +42,31 @@
           "Microsoft.Extensions.DependencyInjection.Abstractions": "11.0.0",
           "Microsoft.Extensions.Logging.Abstractions": "11.0.0",
           "PublicHoliday": "4.0.2"
+        }
+      },
+      "Eolent.Kernel.Testing.Data.PostgreSql": {
+        "type": "Direct",
+        "requested": "[0.2.0-alpha.8, )",
+        "resolved": "0.2.0-alpha.8",
+        "contentHash": "vEPzzAedR5Hf2n8oJGNmwbNz3JjC8x4cgJyXmrwJ5uekYSzq7fILzoahEysS5QRoZQ31UQ/erqarYnybEM16Kg==",
+        "dependencies": {
+          "Cronos": "0.13.0",
+          "Eolent.Kernel.Data.PostgreSql": "0.2.0-alpha.8",
+          "LateApexEarlySpeed.Json.Schema": "5.0.0",
+          "MessageFormat": "8.0.0",
+          "Microsoft.EntityFrameworkCore": "10.0.15",
+          "Microsoft.EntityFrameworkCore.Relational": "10.0.15",
+          "Microsoft.Extensions.Configuration": "10.0.15",
+          "Microsoft.Extensions.Configuration.Binder": "10.0.15",
+          "Microsoft.Extensions.DependencyInjection": "11.0.0",
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "11.0.0",
+          "Microsoft.Extensions.Hosting.Abstractions": "10.0.15",
+          "Microsoft.Extensions.Http": "10.0.15",
+          "Microsoft.Extensions.Logging": "10.0.15",
+          "Microsoft.Extensions.Logging.Abstractions": "11.0.0",
+          "Npgsql.EntityFrameworkCore.PostgreSQL": "10.0.4",
+          "PublicHoliday": "4.0.2",
+          "Testcontainers.PostgreSql": "4.17.0"
         }
       },
       "Microsoft.AspNetCore.TestHost": {
@@ -64,10 +113,76 @@
         "resolved": "4.0.1",
         "contentHash": "8CoAaZkniVekR1ycJyxn+hOz+6ZQCDPcoIsIs6ujd4WyFcBMlxGNU15Qb8Uxd4iO4UmOuETb0M6vzBbwX/mfLA=="
       },
+      "BouncyCastle.Cryptography": {
+        "type": "Transitive",
+        "resolved": "2.7.0",
+        "contentHash": "U+12df8UEWHgBi04YVf/Lgi2dy3SItlIYvHjjEVa/BngCQIzDCDRBk50DDByCfDvSbe5pRNFr3b7UrVK2kMcLw=="
+      },
       "Cronos": {
         "type": "Transitive",
         "resolved": "0.13.0",
         "contentHash": "Nkve+Yi0+ol3ntSBRHeW0ka9cJQ8vndSUvvkXqF9LVqwpoqWueyxu/HS275r98RDOmF7/mzRnZW5XXUBXob+TA=="
+      },
+      "Docker.DotNet.Enhanced": {
+        "type": "Transitive",
+        "resolved": "4.3.3",
+        "contentHash": "nGicLwvd42FhRk+khY5uS6cx49ErNdwYKnYBg0F4m4BDKLp/R77AVmmN9xAiqI3W/wN5ZCHkdUhgxf5ORkZuFQ==",
+        "dependencies": {
+          "Docker.DotNet.Enhanced.Handler.Abstractions": "4.3.3",
+          "Docker.DotNet.Enhanced.LegacyHttp": "4.3.3",
+          "Docker.DotNet.Enhanced.NPipe": "4.3.3",
+          "Docker.DotNet.Enhanced.NativeHttp": "4.3.3",
+          "Docker.DotNet.Enhanced.Unix": "4.3.3",
+          "Microsoft.Extensions.Logging.Abstractions": "8.0.3"
+        }
+      },
+      "Docker.DotNet.Enhanced.Handler.Abstractions": {
+        "type": "Transitive",
+        "resolved": "4.3.3",
+        "contentHash": "9Cp8hOgtynixcDoAs9lnEaQosluojSYmiW3fsLsLIVfZjlq/fznSIZNUhnmyT4Xo1Iyuok/y49WL/25O47u0Pw==",
+        "dependencies": {
+          "Microsoft.Extensions.Logging.Abstractions": "8.0.3"
+        }
+      },
+      "Docker.DotNet.Enhanced.LegacyHttp": {
+        "type": "Transitive",
+        "resolved": "4.3.3",
+        "contentHash": "7j3M16emv9PAQN7VwFn23xLYNj8GJmwPOcogveHkaWnOCqiC+anRaNKQwqIBNApM1AuwZKivehTKTPmmrjUUnw==",
+        "dependencies": {
+          "Docker.DotNet.Enhanced.Handler.Abstractions": "4.3.3"
+        }
+      },
+      "Docker.DotNet.Enhanced.NativeHttp": {
+        "type": "Transitive",
+        "resolved": "4.3.3",
+        "contentHash": "iNzK+jRFeEMobSA7l/h4ARwCKOOefOWtVN5/RB0ft6/6H6IQXvVUuOgGyZAjYLBT7TsyClRYno2B904f3dtBuQ==",
+        "dependencies": {
+          "Docker.DotNet.Enhanced.Handler.Abstractions": "4.3.3"
+        }
+      },
+      "Docker.DotNet.Enhanced.NPipe": {
+        "type": "Transitive",
+        "resolved": "4.3.3",
+        "contentHash": "ZTLYufuEfY0e6qLOgeH9QgXx2KYuoABRVaY5A8rsggyLgYqbDj9rCRfVAhHPCUv83S7pVxDHy+Tvm/BnxjWVpg==",
+        "dependencies": {
+          "Docker.DotNet.Enhanced.Handler.Abstractions": "4.3.3"
+        }
+      },
+      "Docker.DotNet.Enhanced.Unix": {
+        "type": "Transitive",
+        "resolved": "4.3.3",
+        "contentHash": "ypo8qNbmvHw1t9VfpRTMogCw2vht6VjkXzlGYUUeP2H2bf83USURdla1maW1njn2oq2rfLUFOGMfmt+A37QU2w==",
+        "dependencies": {
+          "Docker.DotNet.Enhanced.Handler.Abstractions": "4.3.3"
+        }
+      },
+      "Docker.DotNet.Enhanced.X509": {
+        "type": "Transitive",
+        "resolved": "4.3.3",
+        "contentHash": "oBDibWezEv4hgj3RIQxI3DVcxkNV1MdrD0d/jhjUu+h3DL+qc0wlkQva15kkwMatXmC/hWp1VP0DMoFXe+BmEw==",
+        "dependencies": {
+          "Docker.DotNet.Enhanced.Handler.Abstractions": "4.3.3"
+        }
       },
       "FluentValidation": {
         "type": "Transitive",
@@ -306,10 +421,42 @@
           "Microsoft.TestPlatform.ObjectModel": "18.12.0"
         }
       },
+      "Npgsql": {
+        "type": "Transitive",
+        "resolved": "10.0.4",
+        "contentHash": "m2VCpcU9MKD8lLxTn+YaNIRWd+Gz3y/9wIaM+2ifDF24xZ2Kvvjx4CDB2BIgobr1Gj6a/gsdmfz1sQ+kmd7liw==",
+        "dependencies": {
+          "Microsoft.Extensions.Logging.Abstractions": "10.0.0"
+        }
+      },
+      "Npgsql.EntityFrameworkCore.PostgreSQL": {
+        "type": "Transitive",
+        "resolved": "10.0.4",
+        "contentHash": "KRFbmHOn260bgSSQTKZsKtvEFW1k1AaZUtb/IPmW31M47qMkzAOglP7FHQgMeqpZeMJ2rjRwczfEUP5lyWUAdA==",
+        "dependencies": {
+          "Microsoft.EntityFrameworkCore": "[10.0.15, 11.0.0)",
+          "Microsoft.EntityFrameworkCore.Relational": "[10.0.15, 11.0.0)",
+          "Npgsql": "10.0.4"
+        }
+      },
       "PublicHoliday": {
         "type": "Transitive",
         "resolved": "4.0.2",
         "contentHash": "tJOZ5s3nuNUhBtwNnLxETyEWWSn7rURer4HxH35k4UEUVxNHcc3xEwgpyqK0kEv8/mqefyPCJou3xzJAZMCylw=="
+      },
+      "SharpZipLib": {
+        "type": "Transitive",
+        "resolved": "1.4.2",
+        "contentHash": "yjj+3zgz8zgXpiiC3ZdF/iyTBbz2fFvMxZFEBPUcwZjIvXOf37Ylm+K58hqMfIBt5JgU/Z2uoUS67JmTLe973A=="
+      },
+      "SSH.NET": {
+        "type": "Transitive",
+        "resolved": "2026.0.0",
+        "contentHash": "Yu9dirPq8l3oaat0+OQ7K0nUf5MmYltpia5UGqsApTG4zTPvBC1cxbNnC3NERij26dUST0A3Ef1QdHSn5ArbWQ==",
+        "dependencies": {
+          "BouncyCastle.Cryptography": "2.7.0",
+          "Microsoft.Extensions.Logging.Abstractions": "8.0.3"
+        }
       },
       "System.Diagnostics.DiagnosticSource": {
         "type": "Transitive",
@@ -323,6 +470,26 @@
         "dependencies": {
           "Microsoft.IdentityModel.JsonWebTokens": "8.19.2",
           "Microsoft.IdentityModel.Tokens": "8.19.2"
+        }
+      },
+      "Testcontainers": {
+        "type": "Transitive",
+        "resolved": "4.17.0",
+        "contentHash": "yXAdoZ3dcrg84Iy05X10qRfz8EO35tpSmI1kK91Qe32MNz0DyPuSbiCi33i5AvSbYMET9HxBw32UuHJHSSK49A==",
+        "dependencies": {
+          "Docker.DotNet.Enhanced": "4.3.3",
+          "Docker.DotNet.Enhanced.X509": "4.3.3",
+          "Microsoft.Extensions.Logging.Abstractions": "8.0.3",
+          "SSH.NET": "2026.0.0",
+          "SharpZipLib": "1.4.2"
+        }
+      },
+      "Testcontainers.PostgreSql": {
+        "type": "Transitive",
+        "resolved": "4.17.0",
+        "contentHash": "fRb6dVf6QCOkNYmPp0x1MHJFkjBtomV4dpU1YinO87Yw8t5qSzKbSmJ9EsP0CUUZTi5zNjYSkhQ5wBxkvDHrgA==",
+        "dependencies": {
+          "Testcontainers": "4.17.0"
         }
       },
       "xunit.abstractions": {
@@ -370,7 +537,7 @@
         "dependencies": {
           "Branchyard.Sources.Api": "[1.0.0, )",
           "Branchyard.Sources.Application": "[1.0.0, )",
-          "Branchyard.Sources.Contracts": "[1.0.0, )",
+          "Branchyard.Sources.Contracts": "[0.1.0-alpha.1, )",
           "Branchyard.Sources.Domain": "[1.0.0, )",
           "Branchyard.Sources.Infrastructure": "[1.0.0, )"
         }
@@ -379,7 +546,7 @@
         "type": "Project",
         "dependencies": {
           "Branchyard.Sources.Application": "[1.0.0, )",
-          "Branchyard.Sources.Contracts": "[1.0.0, )",
+          "Branchyard.Sources.Contracts": "[0.1.0-alpha.1, )",
           "Branchyard.Sources.Infrastructure": "[1.0.0, )",
           "Eolent.Kernel": "[0.2.0-alpha.8, )",
           "Eolent.Kernel.AspNetCore": "[0.2.0-alpha.8, )"
@@ -388,7 +555,7 @@
       "branchyard.sources.application": {
         "type": "Project",
         "dependencies": {
-          "Branchyard.Sources.Contracts": "[1.0.0, )",
+          "Branchyard.Sources.Contracts": "[0.1.0-alpha.1, )",
           "Branchyard.Sources.Domain": "[1.0.0, )",
           "Eolent.Kernel": "[0.2.0-alpha.8, )",
           "Eolent.Kernel.Validation": "[0.2.0-alpha.8, )"
@@ -407,7 +574,7 @@
         "type": "Project",
         "dependencies": {
           "Branchyard.Sources.Application": "[1.0.0, )",
-          "Branchyard.Sources.Contracts": "[1.0.0, )",
+          "Branchyard.Sources.Contracts": "[0.1.0-alpha.1, )",
           "Branchyard.Sources.Domain": "[1.0.0, )",
           "Eolent.Kernel.Data": "[0.2.0-alpha.8, )"
         }

@@ -23,7 +23,8 @@ jobs:
           global-json-file: global.json
       - run: dotnet restore --locked-mode
       - run: dotnet build --no-restore -c Release
-      - run: dotnet test --no-build -c Release
+      - name: Tests that need no database
+        run: dotnet test --no-build -c Release --filter "Category!=Database"
       - name: The manifest operations of the modules match their code
         run: ASPNETCORE_ENVIRONMENT=Development dotnet run --no-build -c Release --project src/Branchyard.Host -- --manifests=check
 
@@ -37,6 +38,37 @@ jobs:
           global-json-file: global.json
       - run: dotnet restore --locked-mode
       - run: dotnet format --no-restore --verify-no-changes
+
+  # What the database itself enforces for the sources module (unique keys, check constraints, composite foreign keys, query translation, a race of writers), on a real PostgreSQL in Docker.
+  data:
+    name: data tests on PostgreSQL
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - run: dotnet restore --locked-mode
+      - run: dotnet test tests/Branchyard.Sources.Tests --no-restore -c Release --filter "Category=Database"
+
+  # The Contracts of the sources module are published as a package: it must pack, and it must depend on nothing.
+  contracts:
+    name: contracts package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - run: dotnet restore --locked-mode
+      - run: dotnet pack src/Branchyard.Sources/Branchyard.Sources.Contracts --no-restore -c Release -o "$RUNNER_TEMP/pkg"
+      - name: The package has no dependency and holds the README
+        run: |
+          cd "$RUNNER_TEMP/pkg"
+          ls
+          unzip -p Branchyard.Sources.Contracts.*.nupkg '*.nuspec' | tee nuspec.xml
+          ! grep -q '<dependency ' nuspec.xml
+          unzip -l Branchyard.Sources.Contracts.*.nupkg | grep -q README.md
 
   # The host on a real PostgreSQL: the migrations apply, the host starts and answers ready, and a call without a token is refused.
   postgres:

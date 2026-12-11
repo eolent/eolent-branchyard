@@ -18,7 +18,31 @@ export const lists = {
       "traceId"
     ]
   },
+  "/api/v1/projects": {
+    "sortable": [
+      "createdAt"
+    ],
+    "filterable": [
+      "sourceId",
+      "isFollowed"
+    ]
+  },
+  "/api/v1/pull-requests": {
+    "sortable": [
+      "updatedAtHost"
+    ],
+    "filterable": [
+      "projectId",
+      "state"
+    ]
+  },
   "/api/v1/roles": {
+    "sortable": [
+      "createdAt"
+    ],
+    "filterable": []
+  },
+  "/api/v1/sources": {
     "sortable": [
       "createdAt"
     ],

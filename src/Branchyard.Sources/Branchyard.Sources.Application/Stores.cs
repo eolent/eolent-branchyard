@@ -23,12 +23,12 @@ public sealed record Page<T>(IReadOnlyList<T> Items, bool HasMore);
 public sealed record ProjectFilter(Guid? SourceId = null, bool? IsFollowed = null);
 
 /// <summary>
-/// The filter of the list of pull requests (PRD R6). A null or blank value filters nothing; the caller decides that an absent state means <c>open</c>.
+/// The filter of the list of pull requests (PRD R6). A null or blank value filters nothing.
 /// </summary>
 /// <param name="ProjectId">Only this project, or null.</param>
-/// <param name="State">Only this state, or null for every state.</param>
+/// <param name="States">Only these states; null means <c>open</c> (the default of the list), an empty list means every state.</param>
 /// <param name="Text">Text in the title, the branch names or the author, compared without regard to case, or null.</param>
-public sealed record PullRequestFilter(Guid? ProjectId = null, string? State = null, string? Text = null);
+public sealed record PullRequestFilter(Guid? ProjectId = null, IReadOnlyList<string>? States = null, string? Text = null);
 
 /// <summary>The persistence of sources. The Infrastructure layer implements it; the Application layer knows nothing of the database.</summary>
 public interface ISourceStore

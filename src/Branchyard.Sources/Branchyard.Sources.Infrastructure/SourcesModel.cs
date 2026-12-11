@@ -25,10 +25,10 @@ public sealed class SourcesModel : IModuleModel
                 t.HasCheckConstraint("ck_sources_sources_auth_scheme", "\"AuthScheme\" in ('basic')");
                 t.HasCheckConstraint("ck_sources_sources_status", "\"Status\" in ('active','needsCredential','deactivated')");
                 t.HasCheckConstraint("ck_sources_sources_poll_status", "\"LastPollStatus\" in ('never','ok','failed')");
-                t.HasCheckConstraint("ck_sources_sources_username", "(\"AuthScheme\" = 'basic') = (\"Username\" is not null)");
+                t.HasCheckConstraint("ck_sources_sources_username", "(\"AuthScheme\" = 'basic' and \"Username\" is not null) or (\"AuthScheme\" <> 'basic' and \"Username\" is null)");
                 t.HasCheckConstraint("ck_sources_sources_poll_error", "\"LastPollError\" is null or \"LastPollStatus\" = 'failed'");
                 t.HasCheckConstraint("ck_sources_sources_failures", "\"ConsecutiveFailures\" >= 0");
-                t.HasCheckConstraint("ck_sources_sources_credential", "(\"Status\" = 'active') <= (\"Password\" is not null)");
+                t.HasCheckConstraint("ck_sources_sources_credential", "\"Status\" <> 'active' or \"Password\" is not null");
             });
             e.HasKey(static x => x.Id);
             e.HasAlternateKey(static x => new { x.TenantId, x.Id });
@@ -87,7 +87,7 @@ public sealed class SourcesModel : IModuleModel
             {
                 t.HasCheckConstraint("ck_sources_pull_requests_state", "\"State\" in ('open','merged','declined','gone')");
                 t.HasCheckConstraint("ck_sources_pull_requests_fork", "\"FromRepoKey\" is not null or \"IsFromFork\"");
-                t.HasCheckConstraint("ck_sources_pull_requests_closed", "(\"State\" = 'open') = (\"ClosedAt\" is null)");
+                t.HasCheckConstraint("ck_sources_pull_requests_closed", "(\"State\" = 'open' and \"ClosedAt\" is null) or (\"State\" <> 'open' and \"ClosedAt\" is not null)");
                 t.HasCheckConstraint("ck_sources_pull_requests_number", "\"Number\" > 0");
             });
             e.HasKey(static x => x.Id);

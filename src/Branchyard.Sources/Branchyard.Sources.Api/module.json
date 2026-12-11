@@ -186,7 +186,7 @@
       "operationId": "sourcesPullRequestsList",
       "method": "GET",
       "path": "/api/v1/pull-requests",
-      "description": "Pull requests, newest host update first. Open ones unless filter[state] names a state; a blank filter[state] lists every state. q matches the title, the branch names and the author.",
+      "description": "Pull requests, newest host update first. Open ones unless filter[state] names states (comma separated, for example open,merged,declined,gone for every state). q matches the title, the branch names and the author.",
       "permission": "Sources.PullRequests.Read",
       "tenancy": "tenantScoped",
       "entity": "PullRequest"

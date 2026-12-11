@@ -30,7 +30,7 @@ public sealed class PullRequestService : IPullRequestLookup
         => await _store.GetAsync(id, cancellationToken).ConfigureAwait(false) ?? throw EolentException.NotFound();
 
     /// <summary>
-    /// A page of the list, newest host update first (PRD R6). The state defaults to <c>open</c> when <paramref name="filter"/> names none; <see cref="AllStates"/> asks for every state. A blank text or a blank
+    /// A page of the list, newest host update first (PRD R6). The state defaults to <c>open</c> when <paramref name="filter"/> names none; an empty list of states asks for every state. A blank text or a blank
     /// state value filters nothing.
     /// </summary>
     public Task<Page<PullRequest>> ListAsync(int limit, ListPosition? after, PullRequestFilter filter, CancellationToken cancellationToken)
@@ -38,9 +38,6 @@ public sealed class PullRequestService : IPullRequestLookup
 
     /// <summary>How many pull requests pass the filter.</summary>
     public Task<int> CountAsync(PullRequestFilter filter, CancellationToken cancellationToken) => _store.CountAsync(Normalize(filter), cancellationToken);
-
-    /// <summary>The state value that asks for every state.</summary>
-    public const string AllStates = "";
 
     /// <inheritdoc />
     public async Task<PullRequestInfo?> GetAsync(Guid id, CancellationToken cancellationToken)
@@ -67,16 +64,16 @@ public sealed class PullRequestService : IPullRequestLookup
             throw new ArgumentOutOfRangeException(nameof(state), "Not a state of a pull request.");
         }
 
-        var page = await _store.ListAsync(limit, null, Normalize(new PullRequestFilter(projectId, state, text)), cancellationToken).ConfigureAwait(false);
+        var page = await _store.ListAsync(limit, null, Normalize(new PullRequestFilter(projectId, state is null ? null : [state], text)), cancellationToken).ConfigureAwait(false);
         return await InfoAsync(page.Items, cancellationToken).ConfigureAwait(false);
     }
 
     private static PullRequestFilter Normalize(PullRequestFilter filter)
     {
         ArgumentNullException.ThrowIfNull(filter);
-        var state = filter.State is null ? PullRequestState.Open : (string.IsNullOrWhiteSpace(filter.State) ? null : filter.State.Trim());
+        IReadOnlyList<string> states = filter.States is null ? [PullRequestState.Open] : [.. filter.States.Where(static s => !string.IsNullOrWhiteSpace(s)).Select(static s => s.Trim()).Distinct(StringComparer.Ordinal)];
         var text = string.IsNullOrWhiteSpace(filter.Text) ? null : filter.Text.Trim();
-        return new PullRequestFilter(filter.ProjectId, state, text);
+        return new PullRequestFilter(filter.ProjectId, states, text);
     }
 
     private async Task<IReadOnlyList<PullRequestInfo>> InfoAsync(IReadOnlyList<PullRequest> pullRequests, CancellationToken cancellationToken)

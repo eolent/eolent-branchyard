@@ -40,7 +40,7 @@ public static class PullRequestEndpoints
         ArgumentNullException.ThrowIfNull(endpoints);
         endpoints.MapGet("/api/v1/pull-requests", (Func<HttpContext, PullRequestService, ListCursorCodec, Task<IResult>>)ListAsync)
             .RequirePermission("Sources.PullRequests.Read")
-            .EolentOperation(Module, "sourcesPullRequestsList", Tenancy.TenantScoped, "PullRequest", "Pull requests, newest host update first. Open ones unless filter[state] names a state; a blank filter[state] lists every state. q matches the title, the branch names and the author.")
+            .EolentOperation(Module, "sourcesPullRequestsList", Tenancy.TenantScoped, "PullRequest", "Pull requests, newest host update first. Open ones unless filter[state] names states (comma separated, for example open,merged,declined,gone for every state). q matches the title, the branch names and the author.")
             .EolentList(Spec)
             .Produces<PullRequestListResponse>(StatusCodes.Status200OK);
         endpoints.MapGet("/api/v1/pull-requests/{pullRequestId}", (Func<string, HttpContext, PullRequestService, Task<IResult>>)GetAsync)
@@ -66,19 +66,14 @@ public static class PullRequestEndpoints
         EndpointSupport.RequireSort(request, "updatedAtHost");
         Guid? projectId = request.Equal.TryGetValue("projectId", out var ids) && ids.Count == 1 && ids[0] is Guid id ? id : null;
 
-        // PRD R6: open by default; a state that is named filters by it; a blank state filters nothing.
-        string? state = request.Equal.TryGetValue("state", out var states) && states.Count == 1 ? states[0] as string : null;
-        if (state is null && context.Request.Query.ContainsKey("filter[state]"))
-        {
-            state = PullRequestService.AllStates;
-        }
-
-        if (state is { Length: > 0 } && !PullRequestState.IsKnown(state))
+        // PRD R6: open by default; named states filter by them. Eolent's list conventions refuse a blank value, so every state is asked for by naming all four.
+        IReadOnlyList<string>? states = request.Equal.TryGetValue("state", out var named) ? [.. named.Select(static v => v.ToString()!)] : null;
+        if (states is not null && states.Any(static s => !PullRequestState.IsKnown(s)))
         {
             throw new EolentValidationException([ValidationItem.InvalidParameter("filter[state]")]);
         }
 
-        var filter = new PullRequestFilter(projectId, state, request.Search);
+        var filter = new PullRequestFilter(projectId, states, request.Search);
         var after = EndpointSupport.DecodePosition(codec, CursorPurpose, request);
         int? total = request.IncludeTotal ? await service.CountAsync(filter, context.RequestAborted).ConfigureAwait(false) : null;
         var page = await service.ListAsync(request.Limit, after, filter, context.RequestAborted).ConfigureAwait(false);

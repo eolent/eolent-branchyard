@@ -1,9 +1,9 @@
 using System;
 using System.IO;
 using System.Linq;
+using Branchyard.Sources.Api;
 using Eolent.Kernel.AspNetCore;
 using Eolent.Kernel.Modules;
-using Branchyard.Sources.Api;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;

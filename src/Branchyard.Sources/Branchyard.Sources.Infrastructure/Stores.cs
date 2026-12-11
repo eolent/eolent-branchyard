@@ -205,9 +205,10 @@ public sealed class EfPullRequestStore : IPullRequestStore
             items = items.Where(e => e.ProjectId == projectId);
         }
 
-        if (filter.State is { } state)
+        if (filter.States is { Count: > 0 } states)
         {
-            items = items.Where(e => e.State == state);
+            var wanted = states.ToList();
+            items = items.Where(e => wanted.Contains(e.State));
         }
 
         if (!string.IsNullOrWhiteSpace(filter.Text))

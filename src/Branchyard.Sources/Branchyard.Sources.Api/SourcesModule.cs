@@ -1,10 +1,10 @@
 using System;
-using Eolent.Kernel.Data;
-using Eolent.Kernel.Modules;
-using Eolent.Kernel.Settings;
 using Branchyard.Sources.Application;
 using Branchyard.Sources.Contracts;
 using Branchyard.Sources.Infrastructure;
+using Eolent.Kernel.Data;
+using Eolent.Kernel.Modules;
+using Eolent.Kernel.Settings;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 

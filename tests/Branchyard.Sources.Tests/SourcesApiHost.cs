@@ -7,6 +7,7 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using Branchyard.Sources.Api;
 using Eolent.Kernel.AspNetCore;
 using Eolent.Kernel.Authorization;
 using Eolent.Kernel.Data;
@@ -14,7 +15,6 @@ using Eolent.Kernel.Modules;
 using Eolent.Kernel.Settings;
 using Eolent.Kernel.Tenants;
 using Eolent.Kernel.Testing;
-using Branchyard.Sources.Api;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
@@ -91,6 +91,7 @@ public sealed class SourcesApiHost : IAsyncDisposable
         _app.UseEolentAuthorization();
         _app.MapEolentSources();
         _app.StartAsync().GetAwaiter().GetResult();
+        _app.Services.GetRequiredService<ISettingStore>().SetAsync("Sources.AllowedHostNames", SettingLevel.Global, null, null, JsonSerializer.SerializeToElement("forge.example.test other.example.test"), CancellationToken.None).GetAwaiter().GetResult();
     }
 
     /// <summary>A client that sends the token of <paramref name="subject"/>, a user of <paramref name="tenant"/>.</summary>
