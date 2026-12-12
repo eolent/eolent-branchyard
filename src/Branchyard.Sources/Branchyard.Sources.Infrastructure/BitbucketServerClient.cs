@@ -58,6 +58,27 @@ public sealed class BitbucketServerClient : ICodeHostClient
     }
 
     /// <inheritdoc />
+    public async Task<HostRepository> GetRepositoryAsync(CodeHostConnection connection, string hostKey, string repoKey, CancellationToken cancellationToken)
+    {
+        using var document = await GetAsync(connection, $"{Api}/projects/{Segment(hostKey)}/repos/{Segment(repoKey)}", null, cancellationToken).ConfigureAwait(false);
+        return Read(() => ToRepository(document.RootElement));
+    }
+
+    /// <inheritdoc />
+    public async Task<string?> GetDefaultBranchAsync(CodeHostConnection connection, string hostKey, string repoKey, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var document = await GetAsync(connection, $"{Api}/projects/{Segment(hostKey)}/repos/{Segment(repoKey)}/branches/default", null, cancellationToken).ConfigureAwait(false);
+            return Read(() => document.RootElement.GetProperty("displayId").GetString());
+        }
+        catch (CodeHostException failure) when (failure.Code == CodeHostFailures.NotFound)
+        {
+            return null; // a repository with no commits has no default branch
+        }
+    }
+
+    /// <inheritdoc />
     public async Task<HostPage<HostPullRequest>> ListOpenPullRequestsAsync(CodeHostConnection connection, string hostKey, string repoKey, int start, CancellationToken cancellationToken)
     {
         var query = Paging(start) + "&state=OPEN&order=NEWEST";

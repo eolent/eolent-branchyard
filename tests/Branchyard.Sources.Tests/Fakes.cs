@@ -6,11 +6,13 @@ using System.Threading;
 using System.Threading.Tasks;
 using Branchyard.Sources.Application;
 using Branchyard.Sources.Domain;
+using Eolent.Kernel.Errors;
 using Eolent.Kernel.Events;
 using Eolent.Kernel.Identifiers;
 using Eolent.Kernel.Outbox;
 using Eolent.Kernel.Persistence;
 using Eolent.Kernel.Settings;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Branchyard.Sources.Tests;
@@ -26,6 +28,8 @@ internal sealed class Fixture
 
     public List<PullRequest> PullRequests { get; } = [];
 
+    public Clock Time { get; } = new();
+
     public FakeOutbox Outbox { get; } = new();
 
     public FakeUnit Unit { get; } = new();
@@ -34,9 +38,28 @@ internal sealed class Fixture
 
     public FakeProtector Protector { get; } = new();
 
-    public SourceService SourceService() => new(new SourceStore(Sources), Unit, new Ids(), new Clock(), new RecordSecret(Protector, NullLogger<RecordSecret>.Instance), Outbox, Configuration);
+    public SourceService SourceService() => new(new SourceStore(Sources), Unit, new Ids(), Time, new RecordSecret(Protector, NullLogger<RecordSecret>.Instance), Outbox, Configuration);
 
-    public ProjectService ProjectService() => new(new ProjectStore(Projects), new SourceStore(Sources), Unit, new Ids(), new Clock(), Outbox, Configuration);
+    public ProjectService ProjectService() => new(new ProjectStore(Projects), new SourceStore(Sources), Unit, new Ids(), Time, Outbox, Configuration);
+
+    /// <summary>The poll over the same lists, with <paramref name="client"/> as the code host. Every step gets its own scope, as in the host.</summary>
+    public PollService PollService(ICodeHostClient client, IUnitOfWork? unit = null)
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton<ISourceStore>(new SourceStore(Sources));
+        services.AddSingleton<IProjectStore>(new ProjectStore(Projects));
+        services.AddSingleton<IPullRequestStore>(new PullRequestStore(PullRequests));
+        services.AddSingleton(client);
+        services.AddSingleton(new RecordSecret(Protector, NullLogger<RecordSecret>.Instance));
+        services.AddSingleton(unit ?? Unit);
+        services.AddSingleton<IIdGenerator>(new Ids());
+        services.AddSingleton<TimeProvider>(Time);
+        services.AddSingleton<IOutbox>(Outbox);
+        services.AddSingleton<ISourcesConfiguration>(Configuration);
+        services.AddScoped<PollSteps>();
+        services.AddScoped<PollService>();
+        return services.BuildServiceProvider().GetRequiredService<PollService>();
+    }
 
     public PullRequestService PullRequestService() => new(new PullRequestStore(PullRequests), new ProjectStore(Projects), new SourceStore(Sources));
 }
@@ -48,7 +71,9 @@ internal sealed class Ids : IIdGenerator
 
 internal sealed class Clock : TimeProvider
 {
-    public override DateTimeOffset GetUtcNow() => Fixture.Start;
+    public DateTimeOffset Now { get; set; } = Fixture.Start;
+
+    public override DateTimeOffset GetUtcNow() => Now;
 }
 
 internal sealed class FakeUnit : IUnitOfWork
@@ -57,11 +82,20 @@ internal sealed class FakeUnit : IUnitOfWork
 
     public bool ThrowUniqueViolation { get; set; }
 
+    /// <summary>The next commit loses a race against another writer, once.</summary>
+    public bool ThrowConcurrencyOnce { get; set; }
+
     public Task CommitAsync(CancellationToken cancellationToken)
     {
         if (ThrowUniqueViolation)
         {
             throw new UniqueViolationException();
+        }
+
+        if (ThrowConcurrencyOnce)
+        {
+            ThrowConcurrencyOnce = false;
+            throw new ConcurrencyConflictException("lost the race", new InvalidOperationException());
         }
 
         Commits++;
@@ -73,7 +107,11 @@ internal sealed class FakeConfiguration : ISourcesConfiguration
 {
     public SourceAddressRules Rules { get; set; } = new(false, ["forge.example.test"]);
 
+    public int MaxRequests { get; set; } = 200;
+
     public Task<SourceAddressRules> GetAddressRulesAsync(CancellationToken cancellationToken) => Task.FromResult(Rules);
+
+    public Task<int> GetMaxRequestsPerPollAsync(CancellationToken cancellationToken) => Task.FromResult(MaxRequests);
 }
 
 /// <summary>Protects a value as its purpose and the value, so a test can see which purpose was used and that the plain value is not what is stored.</summary>
@@ -140,6 +178,9 @@ internal sealed class SourceStore(List<Source> rows) : ISourceStore
 
     public Task<int> CountAsync(CancellationToken cancellationToken) => Task.FromResult(rows.Count);
 
+    public Task<IReadOnlyList<Guid>> ListPollableIdsAsync(CancellationToken cancellationToken)
+        => Task.FromResult<IReadOnlyList<Guid>>([.. rows.Where(r => r.IsPollable).OrderBy(r => r.LastPolledAt ?? DateTimeOffset.MinValue).Select(r => r.Id)]);
+
     public void Add(Source source) => rows.Add(source);
 }
 
@@ -162,6 +203,9 @@ internal sealed class ProjectStore(List<Project> rows) : IProjectStore
 
     public Task<int> CountAsync(ProjectFilter filter, CancellationToken cancellationToken) => Task.FromResult(rows.Count);
 
+    public Task<IReadOnlyList<Guid>> ListFollowedIdsAsync(Guid sourceId, CancellationToken cancellationToken)
+        => Task.FromResult<IReadOnlyList<Guid>>([.. rows.Where(r => r.SourceId == sourceId && r.IsFollowed && r.IsActive).OrderBy(r => r.LastPolledAt ?? DateTimeOffset.MinValue).Select(r => r.Id)]);
+
     public void Add(Project project) => rows.Add(project);
 }
 
@@ -180,6 +224,14 @@ internal sealed class PullRequestStore(List<PullRequest> rows) : IPullRequestSto
     }
 
     public Task<int> CountAsync(PullRequestFilter filter, CancellationToken cancellationToken) => Task.FromResult(rows.Count);
+
+    public Task<IReadOnlyList<PullRequest>> ListOpenTrackedAsync(Guid projectId, CancellationToken cancellationToken)
+        => Task.FromResult<IReadOnlyList<PullRequest>>([.. rows.Where(r => r.ProjectId == projectId && r.State == PullRequestState.Open)]);
+
+    public Task<IReadOnlyList<PullRequest>> FindTrackedByNumbersAsync(Guid projectId, IReadOnlyCollection<int> numbers, CancellationToken cancellationToken)
+        => Task.FromResult<IReadOnlyList<PullRequest>>([.. rows.Where(r => r.ProjectId == projectId && numbers.Contains(r.Number))]);
+
+    public void Add(PullRequest pullRequest) => rows.Add(pullRequest);
 
     internal sealed record FilterRecord(PullRequestFilter Filter);
 }

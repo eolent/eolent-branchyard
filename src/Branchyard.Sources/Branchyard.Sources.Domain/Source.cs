@@ -75,6 +75,26 @@ public sealed class Source : ITenantScoped, IVersioned
     [AuditIgnore]
     public DateTimeOffset UpdatedAt { get; set; }
 
+    /// <summary>Marks the start of a poll of this source, by the schedule or by a refresh (PRD R7): the ten second limit counts from here.</summary>
+    public void StartPoll(DateTimeOffset now) => LastPolledAt = now;
+
+    /// <summary>The last poll succeeded (PRD S5).</summary>
+    public void RecordPollSuccess()
+    {
+        LastPollStatus = PollStatus.Ok;
+        LastPollError = null;
+        ConsecutiveFailures = 0;
+    }
+
+    /// <summary>The last poll failed with <paramref name="error"/>, a stable name with a short text built from it, never the host's text and never the credential (PRD S5).</summary>
+    public void RecordPollFailure(string error)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(error);
+        LastPollStatus = PollStatus.Failed;
+        LastPollError = error;
+        ConsecutiveFailures++;
+    }
+
     /// <summary>Whether a credential is stored.</summary>
     public bool HasCredential => !string.IsNullOrEmpty(Password);
 

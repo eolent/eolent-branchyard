@@ -89,6 +89,12 @@ public interface ICodeHostClient
     /// <summary>The repositories the host offers, of one host key when given (PRD P1), one page from <paramref name="start"/>.</summary>
     Task<HostPage<HostRepository>> ListRepositoriesAsync(CodeHostConnection connection, string? hostKey, int start, CancellationToken cancellationToken);
 
+    /// <summary>One repository (PRD P2): the host's display name and addresses. One request. Its <see cref="HostRepository.DefaultBranch"/> is not read here; see <see cref="GetDefaultBranchAsync"/>.</summary>
+    Task<HostRepository> GetRepositoryAsync(CodeHostConnection connection, string hostKey, string repoKey, CancellationToken cancellationToken);
+
+    /// <summary>The default branch of a repository (PRD P2), one request of its own so that the poll can charge it to its budget. A repository with no default branch (no commits) answers null.</summary>
+    Task<string?> GetDefaultBranchAsync(CodeHostConnection connection, string hostKey, string repoKey, CancellationToken cancellationToken);
+
     /// <summary>One page of the open pull requests of a repository, newest first (PRD R1, H7).</summary>
     Task<HostPage<HostPullRequest>> ListOpenPullRequestsAsync(CodeHostConnection connection, string hostKey, string repoKey, int start, CancellationToken cancellationToken);
 

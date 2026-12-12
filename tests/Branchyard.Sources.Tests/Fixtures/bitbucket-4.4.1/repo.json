@@ -1,0 +1,1 @@
+{"slug":"shop","id":1,"name":"Shop","scmId":"git","state":"AVAILABLE","project":{"key":"APP","id":1,"name":"App"},"links":{"clone":[{"href":"https://jdoe@forge.example.test/scm/app/shop.git","name":"http"}],"self":[{"href":"https://forge.example.test/projects/APP/repos/shop/browse"}]}}

@@ -48,7 +48,7 @@ A person who wants to test a change needs to see the open pull requests of sever
 
 ### Pull requests
 
-- **R1.** The poll job refreshes the open pull requests of every followed, active project of every active source, every two minutes, only on working days between 06:00 and 22:00 (Berlin time). The schedule is declared in the module's manifest.
+- **R1.** The poll job refreshes the open pull requests of every followed, active project of every active source, every two minutes, only on working days between 06:00 and 22:00 (Berlin time). The schedule is declared in the module's manifest: the cron `*/2 6-21 * * 1-5` in `Europe/Berlin` with the platform's `workingDays` calendar, so the last run of a day is at 21:58 and public holidays are not excluded (the built-in calendars cover Czechia and the United States only; a Germany calendar would be an application calendar).
 - **R2.** A pull request seen for the first time is stored. A known one is updated when its title, branches, head commit or state changed. One that is no longer open at the host takes the state the host reports (`merged` or `declined`), or `gone` when the host cannot say; it is kept, never deleted.
 - **R3.** The poll is safe to run twice at the same time and to repeat: a pull request is identified by its project and its number, the database refuses a second row for the same pair, and a second run changes nothing the first did not.
 - **R4.** One failing source or project does not stop the poll of the others. Its failure is recorded as in S5 and on the project, and the next poll tries again.

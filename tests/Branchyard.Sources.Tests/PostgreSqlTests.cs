@@ -303,4 +303,54 @@ public sealed class PostgreSqlTests(PostgreSqlFixture fixture)
         Assert.Null(await sources.FindByNameKeyAsync("second", (await sources.FindByNameKeyAsync("second", null, default))!.Id, default));
         Assert.Equal(2, (await sources.ListAsync(1, null, default)).Items.Count + (await sources.ListAsync(10, null, default)).Items.Count - 1);
     }
+
+    [Fact]
+    public async Task The_poll_queries_translate_and_order_the_least_recently_polled_first_on_postgresql()
+    {
+        using var scope = AmbientTenantContext.Use(TenantA);
+        var database = nameof(The_poll_queries_translate_and_order_the_least_recently_polled_first_on_postgresql);
+        Guid sourceId, never, old, recent, notFollowed, deactivated;
+        await using (var setup = Open(database))
+        {
+            var source = NewSource();
+            var waiting = NewSource(name: "Waiting", url: "https://other.example.test", status: SourceStatus.NeedsCredential, password: null);
+            var off = NewSource(name: "Off", url: "https://off.example.test", status: SourceStatus.Deactivated);
+            sourceId = source.Id;
+            var a = NewProject(source.Id, "never");
+            var b = NewProject(source.Id, "old");
+            var c = NewProject(source.Id, "recent");
+            var d = NewProject(source.Id, "notfollowed");
+            var e = NewProject(source.Id, "deactivated");
+            foreach (var project in new[] { a, b, c })
+            {
+                project.IsFollowed = true;
+            }
+
+            b.LastPolledAt = Now.AddHours(-2);
+            c.LastPolledAt = Now.AddMinutes(-2);
+            e.Status = ProjectStatus.Deactivated;
+            (never, old, recent, notFollowed, deactivated) = (a.Id, b.Id, c.Id, d.Id, e.Id);
+            await SaveAsync(setup, source, waiting, off);
+            await SaveAsync(setup, a, b, c, d, e);
+            var open1 = NewPullRequest(a.Id, 1);
+            var open2 = NewPullRequest(a.Id, 2);
+            var closed = NewPullRequest(a.Id, 3);
+            closed.Close(PullRequestState.Merged, Now);
+            await SaveAsync(setup, open1, open2, closed);
+        }
+
+        await using var context = Open(database);
+        Assert.Equal(sourceId, Assert.Single(await new EfSourceStore(context).ListPollableIdsAsync(default))); // active with a credential, nothing else
+        var followed = await new EfProjectStore(context).ListFollowedIdsAsync(sourceId, default);
+        Assert.Equal([never, old, recent], followed); // never polled first, then the oldest
+        Assert.DoesNotContain(notFollowed, followed);
+        Assert.DoesNotContain(deactivated, followed);
+
+        var pulls = new EfPullRequestStore(context);
+        Assert.Equal(2, (await pulls.ListOpenTrackedAsync(never, default)).Count);
+        var found = (await pulls.FindTrackedByNumbersAsync(never, [1, 3, 9], default)).Select(static r => r.Number).Order().ToList();
+        Assert.Equal(2, found.Count);
+        Assert.Equal((1, 3), (found[0], found[1]));
+        Assert.Empty(await pulls.FindTrackedByNumbersAsync(old, [1, 3], default));
+    }
 }

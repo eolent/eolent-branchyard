@@ -18,6 +18,16 @@ export const lists = {
       "traceId"
     ]
   },
+  "/api/v1/job-runs": {
+    "sortable": [
+      "scheduledAt"
+    ],
+    "filterable": [
+      "job",
+      "status",
+      "scheduledAt"
+    ]
+  },
   "/api/v1/projects": {
     "sortable": [
       "createdAt"

@@ -4,6 +4,7 @@ using Branchyard.Sources.Contracts;
 using Branchyard.Sources.Infrastructure;
 using Eolent.Kernel.Data;
 using Eolent.Kernel.Http;
+using Eolent.Kernel.Jobs;
 using Eolent.Kernel.Modules;
 using Eolent.Kernel.Settings;
 using Microsoft.Extensions.DependencyInjection;
@@ -30,6 +31,8 @@ public sealed class SourcesModule : EolentModule
         services.TryAddScoped<ProjectService>();
         services.TryAddScoped<PullRequestService>();
         services.TryAddScoped<CodeHostService>();
+        services.TryAddScoped<PollSteps>();
+        services.TryAddScoped<PollService>();
 
         // The code host client (PRD H2 to H5): time limits, repeats of reads only, a circuit and no redirects come from the platform. It checks addresses (PRD H8): a private host is reachable only when the operator lists its network under
         // Eolent:OutgoingAddresses:Clients:Sources.CodeHost:AllowedNetworks (Eolent ADR 0025). Each request names its own host; the address rules of a source (PRD S6) decide which names are possible.
@@ -37,9 +40,11 @@ public sealed class SourcesModule : EolentModule
 
         // Other modules use this one only through its Contracts project (ADR 0009).
         services.TryAddScoped<IProjectLookup>(static provider => provider.GetRequiredService<ProjectService>());
+        services.TryAddScoped<IBranchLookup>(static provider => provider.GetRequiredService<CodeHostService>());
         services.TryAddScoped<IPullRequestLookup>(static provider => provider.GetRequiredService<PullRequestService>());
 
         // Secrets of records: the re-encryption jobs walk these columns, and the host keeps its key ring (ADR 0026).
         services.AddEolentSecretColumn(SourceSecrets.Password);
+        services.AddEolentJob<PollJob>(PollJob.Name);
     }
 }

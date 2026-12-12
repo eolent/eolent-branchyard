@@ -329,4 +329,58 @@ public sealed class ApiTests : IAsyncDisposable
         Assert.Contains("Sources.CodeHost.Unreachable", raw, StringComparison.Ordinal);
         Assert.DoesNotContain(Password, raw, StringComparison.Ordinal);
     }
+
+    [Fact]
+    [Trait("requirement", "R7")]
+    public async Task A_refresh_polls_now_and_a_second_one_within_ten_seconds_is_refused_with_429_for_the_project_and_the_source()
+    {
+        var client = Admin();
+        var (source, _) = await CreateSourceAsync(client);
+        var sourceId = source.GetProperty("id").GetString();
+        var (project, _, created) = await SendAsync(client, HttpMethod.Post, "/api/v1/projects", new { sourceId, hostKey = "ACME", repoKey = "api", name = "API", cloneUrl = "https://forge.example.test/scm/acme/api.git" });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var projectId = project.GetProperty("id").GetString();
+
+        var (first, raw, response) = await SendAsync(client, HttpMethod.Post, $"/api/v1/projects/{projectId}/refresh");
+        Assert.True(response.StatusCode == HttpStatusCode.OK, raw);
+        Assert.Equal(1, first.GetProperty("projectsPolled").GetInt32());
+        Assert.DoesNotContain(Password, raw, StringComparison.Ordinal);
+
+        foreach (var url in new[] { $"/api/v1/projects/{projectId}/refresh", $"/api/v1/sources/{sourceId}/refresh" })
+        {
+            var (_, tooSoon, refused) = await SendAsync(client, HttpMethod.Post, url);
+            Assert.Equal(HttpStatusCode.TooManyRequests, refused.StatusCode);
+            Assert.Contains("Sources.Refresh.TooSoon", tooSoon, StringComparison.Ordinal);
+        }
+
+        var (shown, _, _) = await SendAsync(client, HttpMethod.Get, $"/api/v1/projects/{projectId}");
+        Assert.Equal("ok", shown.GetProperty("lastPollStatus").GetString());
+        var (sourceShown, _, _) = await SendAsync(client, HttpMethod.Get, $"/api/v1/sources/{sourceId}");
+        Assert.Equal("never", sourceShown.GetProperty("lastPollStatus").GetString()); // one project was checked, not the source
+        Assert.NotEqual(JsonValueKind.Null, sourceShown.GetProperty("lastPolledAt").ValueKind); // but it counts as a poll for the ten seconds
+    }
+
+    [Fact]
+    [Trait("requirement", "R7")]
+    public async Task A_refresh_needs_its_permission_stays_in_the_tenant_and_refuses_a_project_that_is_not_followed()
+    {
+        var client = Admin();
+        var (source, _) = await CreateSourceAsync(client);
+        var sourceId = source.GetProperty("id").GetString();
+        var (project, _, _) = await SendAsync(client, HttpMethod.Post, "/api/v1/projects", new { sourceId, hostKey = "ACME", repoKey = "api", name = "API", cloneUrl = "https://forge.example.test/scm/acme/api.git", isFollowed = false });
+        var projectId = project.GetProperty("id").GetString();
+
+        var nobody = _host.Client(SourcesApiHost.NoRoleA, SourcesApiHost.TenantA);
+        Assert.Equal(HttpStatusCode.Forbidden, (await SendAsync(nobody, HttpMethod.Post, $"/api/v1/projects/{projectId}/refresh")).Response.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await SendAsync(nobody, HttpMethod.Post, $"/api/v1/sources/{sourceId}/refresh")).Response.StatusCode);
+
+        var other = _host.Client(SourcesApiHost.AdminB, SourcesApiHost.TenantB);
+        Assert.Equal(HttpStatusCode.NotFound, (await SendAsync(other, HttpMethod.Post, $"/api/v1/projects/{projectId}/refresh")).Response.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await SendAsync(other, HttpMethod.Post, $"/api/v1/sources/{sourceId}/refresh")).Response.StatusCode);
+
+        var (_, raw, notFollowed) = await SendAsync(client, HttpMethod.Post, $"/api/v1/projects/{projectId}/refresh");
+        Assert.Equal(HttpStatusCode.Conflict, notFollowed.StatusCode);
+        Assert.Contains("Sources.Project.NotFollowed", raw, StringComparison.Ordinal);
+        Assert.Empty(_host.CodeHost.Connections);
+    }
 }

@@ -6,10 +6,12 @@ using Branchyard.Host;
 using Branchyard.Sources.Api;
 using Eolent.Audit.Api;
 using Eolent.Identity.Api;
+using Eolent.Jobs.Api;
 using Eolent.Kernel.AspNetCore;
 using Eolent.Kernel.Authorization;
 using Eolent.Kernel.Data;
 using Eolent.Kernel.Data.PostgreSql;
+using Eolent.Kernel.Jobs;
 using Eolent.Kernel.Modules;
 using Eolent.Localization.Api;
 using Eolent.Settings.Api;
@@ -52,6 +54,8 @@ builder.Services.AddEolent(modules =>
     modules.AddModule(new IdentityModule());
     modules.AddModule(new AuditModule());
     modules.AddModule(new LocalizationModule());
+    // Background jobs: the runs, the schedules and the scheduler (the poll of the sources module is one).
+    modules.AddModule(new JobsModule());
     // The values of the settings that modules declare, in the database (/api/v1/settings); a secret setting is encrypted with the key ring below.
     modules.AddModule(new SettingsModule());
 
@@ -70,6 +74,8 @@ builder.Services.AddEolentDataProtection(builder.Configuration);
 builder.Services.AddEolentData<HostContext>((_, options) => options.UseEolentPostgreSql(connection));
 builder.Services.AddEolentAudit();
 // The outbox keeps what it delivered for Outbox:RetainDelivered (7 days by default; zero keeps it for ever) and then deletes it, so the table does not grow without limit; Outbox:PruneInterval and Outbox:PruneBatchSize tune it.
+// The scheduler runs the jobs that the modules declare (Sources.Poll), one instance at a time per occurrence.
+builder.Services.AddEolentJobs();
 builder.Services.AddEolentOutbox(options => builder.Configuration.GetSection("Outbox").Bind(options));
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(options =>
 {
@@ -95,6 +101,7 @@ app.MapEolentIdentity();
 app.MapEolentLocalization();
 app.MapEolentAudit();
 app.MapEolentSettings();
+app.MapEolentJobs();
 
 app.MapEolentSources();
 // Your modules' operations go here, one line each: app.MapEolentBilling();

@@ -158,6 +158,7 @@ The module's own types; no product type crosses it (H2).
 | `TestConnection(connection)` | the host's version, or a failure name | S3, writing `serverVersion` |
 | `ListRepositories(connection, hostKey?)` | repositories the host offers (key, name, default branch, addresses) | P1 (discovery) |
 | `ListOpenPullRequests(connection, project, page)` | one page of open pull requests, with whether another page follows | the poll (R1) |
+| `GetRepository(connection, project)` | the repository's display name and default branch | the poll (P2) |
 | `GetPullRequest(connection, project, number)` | one pull request with its state | the poll, for one that vanished from the list (R2) |
 | `GetBranchHead(connection, project, branch)` | the head commit of a branch, or `notFound` | K3 |
 

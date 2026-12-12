@@ -1,6 +1,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using Branchyard.Sources.Contracts;
 using Branchyard.Sources.Domain;
 using Eolent.Kernel.Errors;
 using Eolent.Kernel.Persistence;
@@ -17,23 +18,25 @@ public sealed record ConnectionTestResult(bool Success, string? ServerVersion, s
 /// <summary>
 /// Calls to a code host on behalf of a person: the connection test (PRD S3) and the discovery of repositories (PRD P1). The credential is decrypted for the call and not kept (PRD H3).
 /// </summary>
-public sealed class CodeHostService
+public sealed class CodeHostService : IBranchLookup
 {
     private readonly ISourceStore _sources;
+    private readonly IProjectStore _projects;
     private readonly ICodeHostClient _client;
     private readonly RecordSecret _secrets;
     private readonly IUnitOfWork _unit;
     private readonly TimeProvider _time;
 
     /// <summary>Creates the service.</summary>
-    public CodeHostService(ISourceStore sources, ICodeHostClient client, RecordSecret secrets, IUnitOfWork unit, TimeProvider time)
+    public CodeHostService(ISourceStore sources, IProjectStore projects, ICodeHostClient client, RecordSecret secrets, IUnitOfWork unit, TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(sources);
+        ArgumentNullException.ThrowIfNull(projects);
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(secrets);
         ArgumentNullException.ThrowIfNull(unit);
         ArgumentNullException.ThrowIfNull(time);
-        (_sources, _client, _secrets, _unit, _time) = (sources, client, secrets, unit, time);
+        (_sources, _projects, _client, _secrets, _unit, _time) = (sources, projects, client, secrets, unit, time);
     }
 
     /// <summary>
@@ -70,6 +73,30 @@ public sealed class CodeHostService
             }
 
             return new ConnectionTestResult(false, null, failure.Code);
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<BranchHeadResult> GetHeadAsync(Guid projectId, string branch, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(branch) || await _projects.GetAsync(projectId, cancellationToken).ConfigureAwait(false) is not { } project
+            || await _sources.GetAsync(project.SourceId, cancellationToken).ConfigureAwait(false) is not { IsPollable: true } source)
+        {
+            return new BranchHeadResult(BranchLookupOutcome.ProjectNotFound);
+        }
+
+        try
+        {
+            var head = await _client.GetBranchHeadAsync(Connect(source), project.HostKey, project.RepoKey, branch.Trim(), cancellationToken).ConfigureAwait(false);
+            return new BranchHeadResult(BranchLookupOutcome.Found, head);
+        }
+        catch (CodeHostException failure) when (failure.Code == CodeHostFailures.NotFound)
+        {
+            return new BranchHeadResult(BranchLookupOutcome.BranchNotFound);
+        }
+        catch (CodeHostException failure)
+        {
+            return new BranchHeadResult(BranchLookupOutcome.HostFailed, null, failure.Code);
         }
     }
 
