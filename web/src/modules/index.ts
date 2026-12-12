@@ -7,6 +7,7 @@ import { settingsMessages, settingsModule } from "@eolent/settings";
 import { createMessageCatalog } from "@eolent/shell/data";
 import { tenantsMessages, tenantsModule } from "@eolent/tenants";
 import { webhooksMessages, webhooksModule } from "@eolent/webhooks";
+import { sourcesMessages, sourcesModule } from "./sources/index.ts";
 import { registerPlatformModule } from "./platform.ts";
 // eolent:imports (`eolent entity add --ui` inserts the import of a module above this line)
 
@@ -15,6 +16,9 @@ export const registry = createModuleRegistry<ComponentType>();
 
 /** The texts of the modules, by culture; the shell takes the rest from the backend's localization resources. */
 export const catalog = createMessageCatalog();
+
+registry.register(sourcesModule());
+catalog.register("sources", sourcesMessages);
 
 // eolent:register (`eolent entity add --ui` inserts `registry.register(...)` and `catalog.register(...)` above this line)
 

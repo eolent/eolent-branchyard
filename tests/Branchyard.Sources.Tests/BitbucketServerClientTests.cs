@@ -224,6 +224,16 @@ public sealed class BitbucketServerClientTests
         Assert.Equal(CodeHostFailures.NotFound, await FailureOf(() => client.GetBranchHeadAsync(Connection, "APP", "shop", "feature/exp", default)));
     }
 
+    [Fact]
+    [Trait("requirement", "P2")]
+    public async Task A_browse_address_that_is_not_http_or_https_is_dropped()
+    {
+        var body = """{"isLastPage":true,"values":[{"slug":"a","name":"A","project":{"key":"APP"},"links":{"self":[{"href":"javascript:alert(1)"}]}},{"slug":"b","name":"B","project":{"key":"APP"},"links":{"self":[{"href":"/relative"}]}}]}""";
+        var (client, _) = Client(_ => Json(body));
+        var page = await client.ListRepositoriesAsync(Connection, null, 0, default);
+        Assert.All(page.Items, static r => Assert.Null(r.WebUrl));
+    }
+
     [Theory]
     [InlineData("4.4.1")]
     [InlineData("8.19.0")]
