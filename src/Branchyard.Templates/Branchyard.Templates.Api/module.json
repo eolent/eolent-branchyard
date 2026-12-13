@@ -1,0 +1,122 @@
+{
+  "manifestVersion": "0.2",
+  "name": "templates",
+  "version": "0.2.0-alpha.8",
+  "displayName": "Templates",
+  "description": "Keeps the descriptions of the systems Branchyard can run: templates, their host-name pools and, in later builds, their checked and frozen versions. Offers them to other modules through its Contracts.",
+  "permissions": [
+    {
+      "name": "Templates.Templates",
+      "displayName": "Templates"
+    },
+    {
+      "name": "Templates.Templates.Read",
+      "displayName": "Read templates",
+      "parent": "Templates.Templates"
+    },
+    {
+      "name": "Templates.Templates.Create",
+      "displayName": "Create templates",
+      "parent": "Templates.Templates"
+    },
+    {
+      "name": "Templates.Templates.Update",
+      "displayName": "Change templates and their host-name pools",
+      "parent": "Templates.Templates"
+    },
+    {
+      "name": "Templates.Templates.Deactivate",
+      "displayName": "Deactivate and reactivate templates",
+      "parent": "Templates.Templates"
+    }
+  ],
+  "entities": [
+    {
+      "name": "Template",
+      "tenancy": "tenantScoped",
+      "auditing": true
+    }
+  ],
+  "operations": [
+    {
+      "operationId": "templatesTemplatesList",
+      "method": "GET",
+      "path": "/api/v1/templates",
+      "description": "The templates of the current tenant, newest first, or the ones whose name contains the search text.",
+      "permission": "Templates.Templates.Read",
+      "tenancy": "tenantScoped",
+      "entity": "Template"
+    },
+    {
+      "operationId": "templatesTemplatesCreate",
+      "method": "POST",
+      "path": "/api/v1/templates",
+      "description": "Create a template with its host-name pool.",
+      "permission": "Templates.Templates.Create",
+      "tenancy": "tenantScoped",
+      "entity": "Template"
+    },
+    {
+      "operationId": "templatesTemplatesGet",
+      "method": "GET",
+      "path": "/api/v1/templates/{templateId}",
+      "description": "One template with its host-name pool.",
+      "permission": "Templates.Templates.Read",
+      "tenancy": "tenantScoped",
+      "entity": "Template"
+    },
+    {
+      "operationId": "templatesTemplatesUpdate",
+      "method": "PATCH",
+      "path": "/api/v1/templates/{templateId}",
+      "description": "Change a template (JSON Merge Patch); a pool is replaced as a whole.",
+      "permission": "Templates.Templates.Update",
+      "tenancy": "tenantScoped",
+      "entity": "Template"
+    },
+    {
+      "operationId": "templatesTemplatesDeactivate",
+      "method": "POST",
+      "path": "/api/v1/templates/{templateId}/deactivate",
+      "description": "Deactivate a template: it accepts no new version and is offered to no new environment.",
+      "permission": "Templates.Templates.Deactivate",
+      "tenancy": "tenantScoped",
+      "entity": "Template"
+    },
+    {
+      "operationId": "templatesTemplatesReactivate",
+      "method": "POST",
+      "path": "/api/v1/templates/{templateId}/reactivate",
+      "description": "Reactivate a template.",
+      "permission": "Templates.Templates.Deactivate",
+      "tenancy": "tenantScoped",
+      "entity": "Template"
+    }
+  ],
+  "events": [
+    {
+      "name": "templates.template.created",
+      "direction": "publishes",
+      "entity": "Template",
+      "description": "A template was created."
+    },
+    {
+      "name": "templates.template.updated",
+      "direction": "publishes",
+      "entity": "Template",
+      "description": "A template was changed."
+    },
+    {
+      "name": "templates.template.deactivated",
+      "direction": "publishes",
+      "entity": "Template",
+      "description": "A template was deactivated."
+    },
+    {
+      "name": "templates.template.reactivated",
+      "direction": "publishes",
+      "entity": "Template",
+      "description": "A template was reactivated."
+    }
+  ]
+}

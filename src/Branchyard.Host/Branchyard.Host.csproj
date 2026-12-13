@@ -29,6 +29,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Branchyard.Sources\Branchyard.Sources\Branchyard.Sources.csproj" />
+    <ProjectReference Include="..\Branchyard.Templates\Branchyard.Templates\Branchyard.Templates.csproj" />
   </ItemGroup>
 
 </Project>

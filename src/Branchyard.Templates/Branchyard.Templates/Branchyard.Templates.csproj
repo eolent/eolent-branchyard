@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Branchyard.Templates</RootNamespace>
+    <Description>The Eolent Templates module: install this package and add TemplatesModule.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Branchyard.Templates.Api\Branchyard.Templates.Api.csproj" />
+    <ProjectReference Include="..\Branchyard.Templates.Application\Branchyard.Templates.Application.csproj" />
+    <ProjectReference Include="..\Branchyard.Templates.Contracts\Branchyard.Templates.Contracts.csproj" />
+    <ProjectReference Include="..\Branchyard.Templates.Domain\Branchyard.Templates.Domain.csproj" />
+    <ProjectReference Include="..\Branchyard.Templates.Infrastructure\Branchyard.Templates.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>

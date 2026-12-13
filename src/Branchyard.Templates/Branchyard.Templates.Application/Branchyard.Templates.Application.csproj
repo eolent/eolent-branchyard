@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Branchyard.Templates.Application</RootNamespace>
+    <Description>Use cases of the Templates module.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Eolent.Kernel" />
+    <PackageReference Include="Eolent.Kernel.Validation" />
+    <PackageReference Include="Eolent.Architecture" PrivateAssets="all" ExcludeAssets="compile;runtime" />
+    <ProjectReference Include="..\Branchyard.Templates.Contracts\Branchyard.Templates.Contracts.csproj" />
+    <ProjectReference Include="..\Branchyard.Templates.Domain\Branchyard.Templates.Domain.csproj" />
+  </ItemGroup>
+
+</Project>

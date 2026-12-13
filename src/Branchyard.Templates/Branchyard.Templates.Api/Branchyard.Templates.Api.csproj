@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Branchyard.Templates.Api</RootNamespace>
+    <Description>The Templates module: its manifest, its registration and its operations.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Eolent.Kernel.AspNetCore" />
+    <PackageReference Include="Eolent.Kernel" />
+    <PackageReference Include="Eolent.Architecture" PrivateAssets="all" ExcludeAssets="compile;runtime" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="module.json" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Branchyard.Templates.Application\Branchyard.Templates.Application.csproj" />
+    <ProjectReference Include="..\Branchyard.Templates.Contracts\Branchyard.Templates.Contracts.csproj" />
+    <ProjectReference Include="..\Branchyard.Templates.Infrastructure\Branchyard.Templates.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>
