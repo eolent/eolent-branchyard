@@ -222,10 +222,11 @@ public sealed class TemplateService : ITemplateLookup
         {
             await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
         }
-        catch (UniqueViolationException)
+        catch (UniqueViolationException failure)
         {
-            // Two requests raced past the check: the unique indexes of the ERD decided (PRD T1, C9).
-            throw new EolentValidationException([new ValidationItem("Templates.Template.Duplicate", "/name")]);
+            // Two requests raced past the check: the unique indexes of the ERD decided (PRD T1, C9). The pointer names the setting whose index fired.
+            var pool = failure.ConstraintName?.Contains("host_names", StringComparison.Ordinal) == true;
+            throw new EolentValidationException([new ValidationItem(pool ? "Templates.Template.HostNameTaken" : "Templates.Template.Duplicate", pool ? "/hostNames" : "/name")]);
         }
     }
 

@@ -57,6 +57,11 @@ public sealed class TemplateServiceTests
         }
     }
 
+    private sealed class RacingUnit(string? constraint) : IUnitOfWork
+    {
+        public Task CommitAsync(CancellationToken cancellationToken) => throw new UniqueViolationException("race") { ConstraintName = constraint };
+    }
+
     private sealed class Ids : IIdGenerator
     {
         public Guid NewId() => Guid.CreateVersion7();
@@ -260,5 +265,19 @@ public sealed class TemplateServiceTests
     {
         var (service, _, _, _) = Create();
         await Assert.ThrowsAsync<EolentException>(() => service.GetRequiredAsync(Guid.NewGuid(), CancellationToken.None));
+    }
+
+    [Theory]
+    [Trait("requirement", "C9")]
+    [InlineData("IX_templates_host_names_TenantId_Name", "/hostNames", "Templates.Template.HostNameTaken")]
+    [InlineData("IX_templates_templates_TenantId_NameKey", "/name", "Templates.Template.Duplicate")]
+    [InlineData(null, "/name", "Templates.Template.Duplicate")]
+    public async Task A_lost_race_points_at_the_setting_whose_index_fired(string? constraint, string path, string code)
+    {
+        var service = new TemplateService(new MemoryStore(), new RacingUnit(constraint), new Ids(), TimeProvider.System, new Outbox());
+        var refused = await RefusedAsync(service.CreateAsync(Valid("Web shop", "shopa"), CancellationToken.None));
+        var item = Assert.Single(refused.Items);
+        Assert.Equal(path, item.BodyPath);
+        Assert.Equal(code, item.Code);
     }
 }
