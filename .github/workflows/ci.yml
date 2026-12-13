@@ -50,6 +50,7 @@ jobs:
           global-json-file: global.json
       - run: dotnet restore --locked-mode
       - run: dotnet test tests/Branchyard.Sources.Tests --no-restore -c Release --filter "Category=Database"
+      - run: dotnet test tests/Branchyard.Templates.Tests --no-restore -c Release --filter "Category=Database"
 
   # The Contracts of the sources module are published as a package: it must pack, and it must depend on nothing.
   contracts:

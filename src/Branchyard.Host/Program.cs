@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text.Json;
 using Branchyard.Host;
 using Branchyard.Sources.Api;
+using Branchyard.Templates.Api;
 using Eolent.Audit.Api;
 using Eolent.Identity.Api;
 using Eolent.Jobs.Api;
@@ -60,6 +61,7 @@ builder.Services.AddEolent(modules =>
     modules.AddModule(new SettingsModule());
 
     modules.AddModule(new SourcesModule());
+    modules.AddModule(new TemplatesModule());
     // Your modules go here, one line each: modules.AddModule(new BillingModule());
 });
 // Eolent:Tenancy in appsettings.json: Mode Single and the id of the built-in tenant, which all the data belongs to (keep it: changing it hides the data written so far).
@@ -104,6 +106,7 @@ app.MapEolentSettings();
 app.MapEolentJobs();
 
 app.MapEolentSources();
+app.MapEolentTemplates();
 // Your modules' operations go here, one line each: app.MapEolentBilling();
 void Describe(OpenApiOptions options) => options.Title = "Branchyard";
 app.MapEolentOpenApi(Describe);

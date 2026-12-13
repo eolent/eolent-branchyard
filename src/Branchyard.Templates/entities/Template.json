@@ -1,0 +1,28 @@
+{
+  "definitionVersion": 2,
+  "module": "Templates",
+  "entity": "Template",
+  "plural": "Templates",
+  "apiPath": "templates",
+  "idParam": "templateId",
+  "operationPrefix": "templatesTemplates",
+  "fields": [
+    {
+      "name": "name",
+      "type": "string",
+      "required": true,
+      "length": 100
+    },
+    {
+      "name": "description",
+      "type": "string",
+      "required": false,
+      "length": 100
+    }
+  ],
+  "create": true,
+  "update": true,
+  "delete": false,
+  "deletePermission": "Delete",
+  "references": {}
+}

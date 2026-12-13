@@ -10,8 +10,17 @@
     <Project Path="src/Branchyard.Sources/Branchyard.Sources.Infrastructure/Branchyard.Sources.Infrastructure.csproj" />
     <Project Path="src/Branchyard.Sources/Branchyard.Sources/Branchyard.Sources.csproj" />
   </Folder>
+  <Folder Name="/src/Branchyard.Templates/">
+    <Project Path="src/Branchyard.Templates/Branchyard.Templates.Api/Branchyard.Templates.Api.csproj" />
+    <Project Path="src/Branchyard.Templates/Branchyard.Templates.Application/Branchyard.Templates.Application.csproj" />
+    <Project Path="src/Branchyard.Templates/Branchyard.Templates.Contracts/Branchyard.Templates.Contracts.csproj" />
+    <Project Path="src/Branchyard.Templates/Branchyard.Templates.Domain/Branchyard.Templates.Domain.csproj" />
+    <Project Path="src/Branchyard.Templates/Branchyard.Templates.Infrastructure/Branchyard.Templates.Infrastructure.csproj" />
+    <Project Path="src/Branchyard.Templates/Branchyard.Templates/Branchyard.Templates.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Branchyard.Architecture.Tests/Branchyard.Architecture.Tests.csproj" />
     <Project Path="tests/Branchyard.Sources.Tests/Branchyard.Sources.Tests.csproj" />
+    <Project Path="tests/Branchyard.Templates.Tests/Branchyard.Templates.Tests.csproj" />
   </Folder>
 </Solution>

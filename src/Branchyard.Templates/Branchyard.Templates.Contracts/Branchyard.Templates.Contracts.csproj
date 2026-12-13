@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Branchyard.Templates.Contracts</RootNamespace>
+    <Description>What other modules may use of the Templates module: lookups by id, many ids and search (ADR 0009).</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Eolent.Architecture" PrivateAssets="all" ExcludeAssets="compile;runtime" />
+  </ItemGroup>
+
+</Project>

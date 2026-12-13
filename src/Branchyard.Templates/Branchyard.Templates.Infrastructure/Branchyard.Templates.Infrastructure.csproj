@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Branchyard.Templates.Infrastructure</RootNamespace>
+    <Description>The Templates module's store over EF Core: its tables.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Eolent.Kernel.Data" />
+    <PackageReference Include="Eolent.Architecture" PrivateAssets="all" ExcludeAssets="compile;runtime" />
+    <ProjectReference Include="..\Branchyard.Templates.Application\Branchyard.Templates.Application.csproj" />
+    <ProjectReference Include="..\Branchyard.Templates.Contracts\Branchyard.Templates.Contracts.csproj" />
+    <ProjectReference Include="..\Branchyard.Templates.Domain\Branchyard.Templates.Domain.csproj" />
+  </ItemGroup>
+
+</Project>

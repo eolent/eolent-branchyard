@@ -1,0 +1,13 @@
+# Branchyard.Templates
+
+> The Templates module of Branchyard: the descriptions of the systems it can run, with each template's host-name pool; versions and checks follow.
+
+## Contract
+
+- [Manifest](Branchyard.Templates.Api/module.json): permissions, entities, events and operations
+- [Lookups for other modules](Branchyard.Templates.Contracts/TemplateLookup.cs): get, get many, search
+
+## Docs
+
+- [Module guide](AGENTS.md): layout, how to add an entity, an operation, an event, and the rules that are easy to break
+- [PRD](../../docs/prd/templates.md) and [ERD](../../docs/erd/templates.md)
