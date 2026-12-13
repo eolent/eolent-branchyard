@@ -163,4 +163,24 @@ public sealed class TemplateApiTests
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(1, (await TemplatesApiHost.ReadAsync(response)).GetProperty("items").GetArrayLength());
     }
+
+    // FluentValidation's NotEmpty() refuses a string of white space, so a name of spaces never reaches the Trim() of the service.
+    [Fact]
+    [Trait("requirement", "T1")]
+    public async Task A_name_of_white_space_is_refused_on_create_and_on_change()
+    {
+        await using var host = new TemplatesApiHost();
+        using var client = host.Client(TemplatesApiHost.AdminA, TemplatesApiHost.TenantA);
+        using (var create = await client.PostAsync(new Uri("/api/v1/templates", UriKind.Relative), TemplatesApiHost.Json(new Dictionary<string, object?> { ["name"] = "   " })))
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, create.StatusCode);
+            Assert.Contains("/name", await create.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        }
+
+        var created = await PostAsync(client, "Web shop");
+        using var edit = Patch(created.GetProperty("id").GetString()!, created.GetProperty("version").GetString()!, new() { ["name"] = " \t " });
+        using var change = await client.SendAsync(edit);
+        Assert.Equal(HttpStatusCode.BadRequest, change.StatusCode);
+        Assert.Contains("/name", await change.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+    }
 }
