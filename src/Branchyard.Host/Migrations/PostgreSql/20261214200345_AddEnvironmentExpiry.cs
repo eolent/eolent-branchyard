@@ -22,6 +22,11 @@ namespace Branchyard.Host.Migrations.PostgreSql
             // column default (which would stop them all at the next run). A migration cannot read the settings, so an installation that changed the default can extend them afterwards.
             var expires = Branchyard.Environments.Domain.Workdays.Add(DateTimeOffset.UtcNow, 3).ToString("O", System.Globalization.CultureInfo.InvariantCulture);
             migrationBuilder.Sql($"UPDATE environments_environments SET \"ExpiresAt\" = '{expires}'");
+
+            // Stopped environments were kept indefinitely before the grace period existed: its countdown starts at the upgrade for them, or the first worker run would destroy every one that was stopped
+            // more than three workdays ago, with its database.
+            var upgraded = DateTimeOffset.UtcNow.ToString("O", System.Globalization.CultureInfo.InvariantCulture);
+            migrationBuilder.Sql($"UPDATE environments_environments SET \"StoppedAt\" = '{upgraded}' WHERE \"WantedState\" = 'stopped'");
         }
 
         /// <inheritdoc />
