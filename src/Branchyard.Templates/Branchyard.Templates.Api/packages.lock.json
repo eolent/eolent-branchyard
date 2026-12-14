@@ -191,9 +191,13 @@
           "Microsoft.IdentityModel.Tokens": "8.19.2"
         }
       },
+      "branchyard.sources.contracts": {
+        "type": "Project"
+      },
       "branchyard.templates.application": {
         "type": "Project",
         "dependencies": {
+          "Branchyard.Sources.Contracts": "[0.1.0-alpha.2, )",
           "Branchyard.Templates.Contracts": "[1.0.0, )",
           "Branchyard.Templates.Domain": "[1.0.0, )",
           "Eolent.Kernel": "[0.2.0-alpha.8, )",

@@ -16,7 +16,8 @@ namespace Branchyard.Sources.Domain;
 /// <param name="WebUrl">The address a person opens.</param>
 /// <param name="OpenedAt">When the host says it was opened.</param>
 /// <param name="UpdatedAtHost">The host's last update.</param>
-public sealed record ObservedPullRequest(int Number, string Title, string? AuthorName, string SourceBranch, string TargetBranch, string HeadCommit, string? FromRepoKey, string? WebUrl, DateTimeOffset? OpenedAt, DateTimeOffset? UpdatedAtHost);
+/// <param name="IsDraft">Whether it is a draft, or null when the host does not report drafts (PRD R9).</param>
+public sealed record ObservedPullRequest(int Number, string Title, string? AuthorName, string SourceBranch, string TargetBranch, string HeadCommit, string? FromRepoKey, string? WebUrl, DateTimeOffset? OpenedAt, DateTimeOffset? UpdatedAtHost, bool? IsDraft = null);
 
 /// <summary>What <see cref="PullRequest.Observe"/> or <see cref="PullRequest.Close"/> found, so the caller can publish the right event (PRD section 7).</summary>
 public enum PullRequestChange
@@ -24,7 +25,7 @@ public enum PullRequestChange
     /// <summary>Nothing changed.</summary>
     None,
 
-    /// <summary>The title, branches, head commit or state changed (event <c>updated</c>).</summary>
+    /// <summary>The title, branches, head commit, state or draft flag changed (event <c>updated</c>).</summary>
     Updated,
 
     /// <summary>It stopped being open (event <c>closed</c>).</summary>
@@ -66,6 +67,9 @@ public sealed class PullRequest : ITenantScoped, IVersioned
 
     /// <summary>True when the source branch lives in another repository, and also when the host does not say (PRD R5).</summary>
     public bool IsFromFork { get; set; }
+
+    /// <summary>Whether it is a draft; null when the host does not report drafts (PRD R9).</summary>
+    public bool? IsDraft { get; set; }
 
     /// <summary>The state, see <see cref="PullRequestState"/>.</summary>
     public string State { get; set; } = PullRequestState.Open;
@@ -121,20 +125,20 @@ public sealed class PullRequest : ITenantScoped, IVersioned
     }
 
     /// <summary>
-    /// The host lists this pull request as open (PRD R2 and section 5). It is updated when its title, branches, head commit or state changed; one that was merged, declined or gone and is listed as open
+    /// The host lists this pull request as open (PRD R2 and section 5). It is updated when its title, branches, head commit, state or draft flag changed; one that was merged, declined or gone and is listed as open
     /// again (reopened, or only unreachable) returns to open and its closing time is cleared. Always refreshes <see cref="LastSeenAt"/> and answers <see cref="PullRequestChange.Updated"/> only when
     /// something an event would report changed, so a second identical poll changes nothing (PRD R3).
     /// </summary>
     public PullRequestChange Observe(string projectFullKey, ObservedPullRequest seen, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(seen);
-        var before = (Title, SourceBranch, TargetBranch, HeadCommit, State);
+        var before = (Title, SourceBranch, TargetBranch, HeadCommit, State, IsDraft);
         var reopened = State != PullRequestState.Open;
         ApplyObserved(projectFullKey, seen);
         State = PullRequestState.Open;
         ClosedAt = null;
         LastSeenAt = now;
-        var changed = reopened || before != (Title, SourceBranch, TargetBranch, HeadCommit, State);
+        var changed = reopened || before != (Title, SourceBranch, TargetBranch, HeadCommit, State, IsDraft);
         if (changed)
         {
             UpdatedAt = now;
@@ -167,6 +171,7 @@ public sealed class PullRequest : ITenantScoped, IVersioned
         SourceBranch = seen.SourceBranch;
         TargetBranch = seen.TargetBranch;
         HeadCommit = seen.HeadCommit;
+        IsDraft = seen.IsDraft;
         FromRepoKey = string.IsNullOrWhiteSpace(seen.FromRepoKey) ? null : seen.FromRepoKey.Trim().ToLowerInvariant();
         IsFromFork = IsFork(projectFullKey, FromRepoKey);
         WebUrl = seen.WebUrl;

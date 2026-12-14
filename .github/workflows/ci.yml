@@ -114,6 +114,11 @@ jobs:
           echo "The host did not become ready within 60 seconds"; cat "$RUNNER_TEMP/host.log"; exit 1
       - name: A call without a token is refused
         run: test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/api/v1/me/access)" = 401
+      # The runner has what the image may lack (time zone files, native libraries): the built image itself must start and migrate.
+      - name: The built image migrates with its own runtime
+        run: |
+          docker build -t branchyard-host:ci .
+          docker run --rm --network host -e APP_CONNECTION="$APP_CONNECTION" branchyard-host:ci --migrate
       - name: The host's log
         if: failure()
         run: cat "$RUNNER_TEMP/host.log"

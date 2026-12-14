@@ -253,4 +253,75 @@ public sealed class TemplateVersionApiTests
 
         Assert.Equal(HttpStatusCode.NotFound, status);
     }
+
+    [Fact]
+    [Trait("requirement", "V3")]
+    public async Task A_draft_is_published_with_a_number_a_digest_and_its_projects_and_then_retired()
+    {
+        await using var host = new TemplatesApiHost();
+        using var client = host.Client(TemplatesApiHost.AdminA, TemplatesApiHost.TenantA);
+        var template = await TemplateAsync(client, "shopa");
+        var (_, created, etag) = await SendAsync(client, HttpMethod.Post, $"/api/v1/templates/{template}/versions", Create(Text));
+        var path = $"/api/v1/template-versions/{created.GetProperty("id").GetString()}";
+
+        var (status, body, tag) = await SendAsync(client, HttpMethod.Post, path + "/publish", ifMatch: etag);
+
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.Equal("published", body.GetProperty("state").GetString());
+        Assert.Equal(1, body.GetProperty("number").GetInt32());
+        Assert.Equal(64, body.GetProperty("digest").GetString()!.Length);
+        Assert.All(body.GetProperty("components").EnumerateArray(), static c => Assert.NotEqual(JsonValueKind.Null, c.GetProperty("projectId").ValueKind));
+        Assert.NotEqual(etag, tag);
+
+        // Frozen: the text cannot change, the version cannot be discarded, publishing again is refused.
+        Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(client, HttpMethod.Put, path, Create(Broken), tag)).Status);
+        Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(client, HttpMethod.Delete, path, ifMatch: tag)).Status);
+        Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(client, HttpMethod.Post, path + "/publish", ifMatch: tag)).Status);
+
+        var (retired, retiredBody, _) = await SendAsync(client, HttpMethod.Post, path + "/retire", ifMatch: tag);
+        Assert.Equal(HttpStatusCode.OK, retired);
+        Assert.Equal("retired", retiredBody.GetProperty("state").GetString());
+
+        // A new draft can then start from it, and publishing that one gives number 2.
+        var (_, next, nextTag) = await SendAsync(client, HttpMethod.Post, $"/api/v1/templates/{template}/versions", new Dictionary<string, object?> { ["copyFromVersionId"] = created.GetProperty("id").GetString() });
+        var (_, second, _) = await SendAsync(client, HttpMethod.Post, $"/api/v1/template-versions/{next.GetProperty("id").GetString()}/publish", ifMatch: nextTag);
+        Assert.Equal(2, second.GetProperty("number").GetInt32());
+        Assert.Equal(body.GetProperty("digest").GetString(), second.GetProperty("digest").GetString());
+    }
+
+    [Fact]
+    [Trait("requirement", "C3")]
+    public async Task A_repository_that_does_not_resolve_refuses_the_publish_with_the_path_of_the_setting()
+    {
+        await using var host = new TemplatesApiHost();
+        using var client = host.Client(TemplatesApiHost.AdminA, TemplatesApiHost.TenantA);
+        var template = await TemplateAsync(client, "shopa");
+        var (_, created, etag) = await SendAsync(client, HttpMethod.Post, $"/api/v1/templates/{template}/versions", Create(Text.Replace("acme/shop-api", "acme/unknown", StringComparison.Ordinal)));
+
+        var (status, body, _) = await SendAsync(client, HttpMethod.Post, $"/api/v1/template-versions/{created.GetProperty("id").GetString()}/publish", ifMatch: etag);
+
+        Assert.Equal(HttpStatusCode.BadRequest, status);
+        Assert.Contains("Templates.Publish.ProjectNotFound", body.ToString(), StringComparison.Ordinal);
+        Assert.Contains("/components/api/project", body.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("requirement", "V3")]
+    public async Task Publishing_and_retiring_need_their_own_permissions_the_version_token_and_the_right_tenant()
+    {
+        await using var host = new TemplatesApiHost();
+        using var admin = host.Client(TemplatesApiHost.AdminA, TemplatesApiHost.TenantA);
+        var template = await TemplateAsync(admin, "shopa");
+        var (_, created, etag) = await SendAsync(admin, HttpMethod.Post, $"/api/v1/templates/{template}/versions", Create(Text));
+        var path = $"/api/v1/template-versions/{created.GetProperty("id").GetString()}";
+        using var nobody = host.Client(TemplatesApiHost.NoRoleA, TemplatesApiHost.TenantA);
+        using var other = host.Client(TemplatesApiHost.AdminB, TemplatesApiHost.TenantB);
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await SendAsync(nobody, HttpMethod.Post, path + "/publish", ifMatch: etag)).Status);
+        Assert.Equal(HttpStatusCode.Forbidden, (await SendAsync(nobody, HttpMethod.Post, path + "/retire", ifMatch: etag)).Status);
+        Assert.Equal(HttpStatusCode.NotFound, (await SendAsync(other, HttpMethod.Post, path + "/publish", ifMatch: etag)).Status);
+        Assert.Equal(HttpStatusCode.PreconditionRequired, (await SendAsync(admin, HttpMethod.Post, path + "/publish")).Status);
+        Assert.Equal(HttpStatusCode.PreconditionFailed, (await SendAsync(admin, HttpMethod.Post, path + "/publish", ifMatch: "\"stale\"")).Status);
+        Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(admin, HttpMethod.Post, path + "/retire", ifMatch: etag)).Status);
+    }
 }

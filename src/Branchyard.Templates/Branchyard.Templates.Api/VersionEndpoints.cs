@@ -67,7 +67,7 @@ public sealed record VersionSummaryResponse(Guid Id, string State, int? Number, 
 /// <summary>The list of the versions of a template.</summary>
 public sealed record VersionListResponse(IReadOnlyList<VersionSummaryResponse> Items);
 
-/// <summary>The operations of versions (PRD V1, V2, V5), each declared once with <c>EolentOperation</c>.</summary>
+/// <summary>The operations of versions (PRD V1 to V5), each declared once with <c>EolentOperation</c>.</summary>
 public static class VersionEndpoints
 {
     private const string Module = TemplatesEndpoints.Module;
@@ -104,6 +104,18 @@ public static class VersionEndpoints
             .EolentOperation(Module, "templatesVersionsDiscard", Tenancy.TenantScoped, "TemplateVersion", "Discard a draft with its components; a published or retired version is never deleted.")
             .RequiresIfMatch()
             .Produces(StatusCodes.Status204NoContent);
+        endpoints.MapPost("/api/v1/template-versions/{versionId}/publish", (Func<string, HttpContext, TemplateVersionService, Task<IResult>>)PublishAsync)
+            .RequirePermission("Templates.Versions.Publish")
+            .EolentOperation(Module, "templatesVersionsPublish", Tenancy.TenantScoped, "TemplateVersion", "Publish a draft without errors: every repository must resolve to one active project; the version is frozen with its number and digest.")
+            .RequiresIfMatch()
+            .EmitsETag()
+            .Produces<VersionResponse>(StatusCodes.Status200OK);
+        endpoints.MapPost("/api/v1/template-versions/{versionId}/retire", (Func<string, HttpContext, TemplateVersionService, Task<IResult>>)RetireAsync)
+            .RequirePermission("Templates.Versions.Retire")
+            .EolentOperation(Module, "templatesVersionsRetire", Tenancy.TenantScoped, "TemplateVersion", "Retire a published version: no new environment may start from it; it is kept.")
+            .RequiresIfMatch()
+            .EmitsETag()
+            .Produces<VersionResponse>(StatusCodes.Status200OK);
         return endpoints;
     }
 
@@ -174,5 +186,23 @@ public static class VersionEndpoints
         context.Request.CheckIfMatch(version);
         await service.DiscardAsync(version, context.RequestAborted).ConfigureAwait(false);
         return Results.NoContent();
+    }
+
+    private static async Task<IResult> PublishAsync(string versionId, HttpContext context, TemplateVersionService service)
+    {
+        var version = await service.GetRequiredAsync(EndpointSupport.ParseId(versionId), context.RequestAborted).ConfigureAwait(false);
+        context.Request.CheckIfMatch(version);
+        var view = await service.PublishAsync(version, context.RequestAborted).ConfigureAwait(false);
+        context.Response.SetETag(view.Version);
+        return Results.Ok(Show(view));
+    }
+
+    private static async Task<IResult> RetireAsync(string versionId, HttpContext context, TemplateVersionService service)
+    {
+        var version = await service.GetRequiredAsync(EndpointSupport.ParseId(versionId), context.RequestAborted).ConfigureAwait(false);
+        context.Request.CheckIfMatch(version);
+        var view = await service.RetireAsync(version, context.RequestAborted).ConfigureAwait(false);
+        context.Response.SetETag(view.Version);
+        return Results.Ok(Show(view));
     }
 }

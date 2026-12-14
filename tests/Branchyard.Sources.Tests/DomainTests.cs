@@ -126,6 +126,20 @@ public sealed class DomainTests
         Assert.Equal("Renamed", pr.Title);
     }
 
+    [Fact]
+    [Trait("requirement", "R9")]
+    [Trait("requirement", "R2")]
+    public void A_change_of_the_draft_flag_alone_is_an_update_and_unknown_is_kept_apart_from_no()
+    {
+        var pr = PullRequest.FirstSeen(Guid.NewGuid(), Guid.NewGuid(), "acme/api", Seen() with { IsDraft = true }, Now);
+        Assert.True(pr.IsDraft);
+        Assert.Equal(PullRequestChange.Updated, pr.Observe("acme/api", Seen() with { IsDraft = false }, Now.AddMinutes(2)));
+        Assert.False(pr.IsDraft);
+        Assert.Equal(PullRequestChange.None, pr.Observe("acme/api", Seen() with { IsDraft = false }, Now.AddMinutes(4)));
+        Assert.Equal(PullRequestChange.Updated, pr.Observe("acme/api", Seen(), Now.AddMinutes(6)));
+        Assert.Null(pr.IsDraft);
+    }
+
     [Theory]
     [Trait("requirement", "R2")]
     [InlineData(PullRequestState.Merged, PullRequestState.Merged)]
