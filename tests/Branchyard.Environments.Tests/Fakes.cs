@@ -119,8 +119,8 @@ internal sealed class Sources : IProjectLookup, IPullRequestLookup, IBranchLooku
 
     private static readonly PullRequestInfo[] PullRequests =
     [
-        new(OpenPullRequest, Project(2), "shop-web", "https://git.example.test/scm/acme/shop-web.git", "bitbucketServer", 42, "New cart", "feature/cart", "cccccccccccccccccccccccccccccccccccccccc", "open", false),
-        new(ForkPullRequest, Project(2), "shop-web", "https://git.example.test/scm/acme/shop-web.git", "bitbucketServer", 43, "From a fork", "fork/main", "dddddddddddddddddddddddddddddddddddddddd", "open", true),
+        new(OpenPullRequest, Project(2), "shop-web", "https://git.example.test/scm/acme/shop-web.git", "bitbucketServer", 42, "New cart", "feature/cart", "cccccccccccccccccccccccccccccccccccccccc", "open", false, "main", null),
+        new(ForkPullRequest, Project(2), "shop-web", "https://git.example.test/scm/acme/shop-web.git", "bitbucketServer", 43, "From a fork", "fork/main", "dddddddddddddddddddddddddddddddddddddddd", "open", true, "main", null),
     ];
 
     Task<ProjectInfo?> IProjectLookup.GetAsync(Guid id, CancellationToken cancellationToken)

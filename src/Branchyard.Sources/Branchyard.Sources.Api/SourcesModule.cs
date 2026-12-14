@@ -31,6 +31,7 @@ public sealed class SourcesModule : EolentModule
         services.TryAddScoped<ProjectService>();
         services.TryAddScoped<PullRequestService>();
         services.TryAddScoped<CodeHostService>();
+        services.TryAddScoped<CloneCredentialService>();
         services.TryAddScoped<PollSteps>();
         services.TryAddScoped<PollService>();
 
@@ -42,6 +43,7 @@ public sealed class SourcesModule : EolentModule
         services.TryAddScoped<IProjectLookup>(static provider => provider.GetRequiredService<ProjectService>());
         services.TryAddScoped<IBranchLookup>(static provider => provider.GetRequiredService<CodeHostService>());
         services.TryAddScoped<IPullRequestLookup>(static provider => provider.GetRequiredService<PullRequestService>());
+        services.TryAddScoped<ICloneCredentialLookup>(static provider => provider.GetRequiredService<CloneCredentialService>());
 
         // Secrets of records: the re-encryption jobs walk these columns, and the host keeps its key ring (ADR 0026).
         services.AddEolentSecretColumn(SourceSecrets.Password);

@@ -32,7 +32,7 @@ public static class SourcesEvents
     /// <summary>A pull request was seen for the first time.</summary>
     public const string PullRequestCreated = "sources.pull-request.created";
 
-    /// <summary>A pull request's head commit, branches or state changed.</summary>
+    /// <summary>A pull request's head commit, branches, state or draft flag changed.</summary>
     public const string PullRequestUpdated = "sources.pull-request.updated";
 
     /// <summary>A pull request stopped being open.</summary>
@@ -53,4 +53,5 @@ public sealed record ProjectEventData(Guid ProjectId, Guid SourceId);
 /// <param name="ProjectId">Its project.</param>
 /// <param name="Number">Its number at the host.</param>
 /// <param name="HeadCommit">The new head commit, or null.</param>
-public sealed record PullRequestEventData(Guid PullRequestId, Guid ProjectId, int Number, string? HeadCommit);
+/// <param name="IsDraft">The draft flag after the change, null when the host does not report drafts (PRD R9), so a consumer learns that a draft became ready.</param>
+public sealed record PullRequestEventData(Guid PullRequestId, Guid ProjectId, int Number, string? HeadCommit, bool? IsDraft = null);
