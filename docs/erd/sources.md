@@ -13,7 +13,7 @@ erDiagram
     Project ||--o{ PullRequest : has
 ```
 
-Nothing in this module has a foreign key to another module, and no other module has one to this module (ADR 0009). The credential of a source is a column of the `Source` row, **encrypted** by the platform's secret mechanism, write-only: no query selects it into a result and no API returns it (S1).
+Nothing in this module has a foreign key to another module, and no other module has one to this module (ADR 0009). The credential of a source is a column of the `Source` row, **encrypted** by the platform's secret mechanism, write-only: no API returns it, and the only lookup that selects it is the clone credential lookup of PRD K6 (S1, K4).
 
 ## 2. Conventions of every table
 
@@ -88,6 +88,7 @@ Indexes: unique `(tenantId, sourceId, hostKey, repoKey)` (P1); `(tenantId, hostK
 | `headCommit` | text(64) | no | Hash of the source branch's head |
 | `fromRepoKey` | text(401) | yes | `hostKey/repoKey` of the repository the source branch lives in, when the host says it (200 + 1 + 200 characters, the sizes of the two keys) |
 | `isFromFork` | bool | no | True when `fromRepoKey` differs from the project's, **and true when `fromRepoKey` is null** (R5: an unknown source repository is treated as a fork) |
+| `isDraft` | bool | yes | R9: true or false where the host reports drafts; **null** where it does not (an old server), never false by default |
 | `state` | text | no | `open`, `merged`, `declined` or `gone` |
 | `webUrl` | text(500) | yes | |
 | `openedAt` | timestamp | yes | When the host says it was opened |
@@ -118,8 +119,9 @@ A project's or a source's failure is written to its `lastPoll*` columns in a sep
 | Search projects | `(tenantId, sourceId, hostKey, repoKey)` and the display name |
 | Resolve a project by key (K5) | with the source's name: `Source.nameKey` to `sourceId`, then the unique index `(tenantId, sourceId, hostKey, repoKey)`, which finds one row or none; without it, a search on `(tenantId, hostKey, repoKey)`: no row, one row, or the stable error `ambiguous` |
 | Branch lookup (K3) | no table: the adapter asks the host at that moment |
+| Clone credential (K6) | primary key of `Project`, then its `Source`; the credential is decrypted at that moment and not cached. The audit entry is written through the platform's audit, with the project's id and the stated purpose only |
 
-Every result carries `status` or `state`, never anything of the credential.
+Every result carries `status` or `state`, never anything of the credential, except the answer of K6.
 
 ## 6. Notes for the implementations
 

@@ -3,9 +3,9 @@
 - **Module:** `sources`
 - **Status:** Draft
 - **ERD:** [Sources](../erd/sources.md)
-- **Date:** 2026-12-09
+- **Date:** 2026-12-09, amended 2026-12-14 (target branch and draft flag in the contract, the clone credential lookup K6)
 - **Depends on:** nothing in Branchyard (see [the module map](../modules.md))
-- **Used by:** `environments`, which resolves a pull request or a branch to the repository address, branch and commit it deploys.
+- **Used by:** `environments`, which resolves a pull request or a branch to the repository address, branch and commit it deploys; and add-ons through the published Contracts package, for example the reviews add-on ([eolent-branchyard-reviews](https://github.com/eolent/eolent-branchyard-reviews)), which reads pull requests and clones a project to review it.
 
 ## 1. Purpose
 
@@ -24,7 +24,7 @@ A person who wants to test a change needs to see the open pull requests of sever
 
 - **Source.** One account on a code host: its kind (`bitbucketServer` first, `github` later), a display name, the host's base address, the authentication scheme, a user name and a password stored as a secret. **Several sources are supported** (decided 2026-12-09).
 - **Project.** One repository on a source, identified by the host's own key and name (for Bitbucket Server a project key and a repository slug). It is **followed** or not; only followed projects are polled.
-- **Pull request.** An open (or once-open) pull request of a project, with its number, title, author's display name, source branch, target branch, head commit, state and a link to the host. A pull request from a **fork** (its source branch lives in a different repository than its target) is listed and flagged, because Branchyard does not deploy code of repositories it does not follow.
+- **Pull request.** An open (or once-open) pull request of a project, with its number, title, author's display name, source branch, target branch, head commit, state, whether it is a **draft** (where the host says, R9) and a link to the host. A pull request from a **fork** (its source branch lives in a different repository than its target) is listed and flagged, because Branchyard does not deploy code of repositories it does not follow.
 - **Poll.** One run of the job that asks every active source for the open pull requests of its followed projects.
 - **Code host client.** The code in this module that speaks a code host's own interface (its REST API). One implementation per product, behind one interface, so the rest of the module never sees a product's wire format. It runs inside the application, started by the poll job; no other program is involved.
 
@@ -49,13 +49,14 @@ A person who wants to test a change needs to see the open pull requests of sever
 ### Pull requests
 
 - **R1.** The poll job refreshes the open pull requests of every followed, active project of every active source, every two minutes, only on working days between 06:00 and 22:00 (Berlin time). The schedule is declared in the module's manifest: the cron `*/2 6-21 * * 1-5` in `Europe/Berlin` with the platform's `workingDays` calendar, so the last run of a day is at 21:58 and public holidays are not excluded (the built-in calendars cover Czechia and the United States only; a Germany calendar would be an application calendar).
-- **R2.** A pull request seen for the first time is stored. A known one is updated when its title, branches, head commit or state changed. One that is no longer open at the host takes the state the host reports (`merged` or `declined`), or `gone` when the host cannot say; it is kept, never deleted.
+- **R2.** A pull request seen for the first time is stored. A known one is updated when its title, branches, head commit, state or draft flag (R9) changed. One that is no longer open at the host takes the state the host reports (`merged` or `declined`), or `gone` when the host cannot say; it is kept, never deleted.
 - **R3.** The poll is safe to run twice at the same time and to repeat: a pull request is identified by its project and its number, the database refuses a second row for the same pair, and a second run changes nothing the first did not.
 - **R4.** One failing source or project does not stop the poll of the others. Its failure is recorded as in S5 and on the project, and the next poll tries again.
 - **R5.** A pull request whose source branch lives in another repository than its target is marked as **from a fork**. When the host does not say where the source branch lives, the pull request is **also marked as from a fork** (the safe answer: code of an unknown repository is never deployed). The list shows the mark; the contract tells consumers.
 - **R6.** The list of pull requests can be filtered by project, by state (open by default), by text in the title, the branch names or the author, and is ordered by the host's last update, newest first. The state filter takes one or more states, and naming none (an empty list) means every state. As in every Eolent list, **a blank filter value or a blank text search is refused with a 400** rather than ignored (decided 2026-12-11, following the platform's list conventions).
 - **R7.** A person with the right can **refresh** one project or one source at once. The refresh of a project counts as a refresh of its **source**, because the limits of the host are the source's: a refresh of a project or a source is refused with a clear message when the source was last polled, by the schedule or by a refresh, less than ten seconds ago.
 - **R8.** Only metadata is stored: no source code, no diffs, no comments. The author's name is personal data of the code host's users: it is marked as sensitive and no event carries it.
+- **R9.** **Drafts.** Where the host reports whether a pull request is a draft (Bitbucket Data Center 8.18 and later), the pull request records it. Where the host does not (Bitbucket Server 4.4.1 up to 8.17, which have no drafts), the flag is **unknown** (null), never `false`, so a consumer can tell "not a draft" from "the host cannot say". A host that starts reporting drafts after an upgrade fills the flag at the next poll.
 
 ### Reaching the code host
 
@@ -74,10 +75,16 @@ The code hosts Branchyard has to support are **old, self-hosted Bitbucket Server
 ### Contract offered to other modules
 
 - **K1.** The Contracts offer, for projects and for pull requests: **get by id**, **get many by ids** and **search** (and K5). Every result carries its **state**: for a project, whether it is active or deactivated; for a pull request, whether it is open, merged, declined or gone (a pull request has no separate "active" flag: it is current exactly while it is `open`).
-- **K2.** A pull request lookup returns what a consumer snapshots: the project's clone address and display name, the source branch, the head commit, the number, the title, the state, whether it is from a fork, and the source's kind. Nothing else is promised.
+- **K2.** A pull request lookup returns what a consumer snapshots: the project's clone address and display name, the source branch, the **target branch**, the head commit, the number, the title, the state, whether it is from a fork, whether it is a **draft** (true, false or unknown, R9), and the source's kind. Nothing else is promised.
 - **K3.** A **branch lookup** (project and branch name) asks the code host at that moment, not the stored copy, and answers the branch's head commit, or a stable error code when the branch does not exist or the host cannot be reached.
-- **K4.** A credential never leaves the module: no lookup returns it, and no other module reads the stored secret.
+- **K4.** A credential never leaves the module, with **one exception, K6**: no other lookup returns it, no operation of the API returns it, and no other module reads the stored secret.
 - **K5.** A **resolve by key** lookup answers a project from its host key and repository key, and optionally the source's display name. When more than one project matches and no source name was given, it answers a stable error `ambiguous` (never an arbitrary one of them); with the source's name it answers exactly one or none. A template names its repositories this way, so it can be written by a person and resolved to ids when it is published.
+- **K6.** A **clone credential lookup** answers, for one project, what is needed to **clone** it at that moment: the clone address, the user name and the password of its source (decided 2026-12-14, for a consumer that reads a project's code without the container engine, such as the reviews add-on). It is the only way a credential leaves the module, and it is narrow:
+  - it answers only for an **active** project of an **active** source that has a credential; otherwise a stable error (`notFound`, `inactive`, `needsCredential`);
+  - it answers only when the clone address uses `https` (or `http` where S1 allows it) and names **the same host** as the source's base address, so the stored credential is never handed out for a different host than the one it was entered for (S6); otherwise `hostMismatch`;
+  - the answer is a value the caller holds for one use and drops; the module does not cache it, and it is never part of an API operation, a screen, a log line, an audit entry's values or an event;
+  - every answer is **audited** (the project's id, the consumer's stated purpose and the time, never the value), so an administrator can see who cloned what;
+  - the account's rights at the host are the installation's choice: Branchyard cannot check that the source's account can only read, and the documentation of an installation that uses K6 says it should.
 
 ### Concurrency and repeats
 
@@ -107,14 +114,15 @@ There is no row-level restriction: whoever may read pull requests reads all stor
 
 ## 7. Events
 
-`sources.source.created`, `.updated`, `.deactivated`, `.reactivated`; the same four for `sources.project`; `sources.pull-request.created`, `.updated` (the head commit, the branches or the state changed; a change that only moves the host's last update time, such as a comment, reorders the list and is not an event), `.closed` (it stopped being open). An event carries the id, the project's id, the number and, for the head commit change, the new commit. It never carries a title or an author's name.
+`sources.source.created`, `.updated`, `.deactivated`, `.reactivated`; the same four for `sources.project`; `sources.pull-request.created`, `.updated` (the head commit, the branches or the state changed; a change that only moves the host's last update time, such as a comment, reorders the list and is not an event), `.closed` (it stopped being open). An event carries the id, the project's id, the number and, for the head commit change, the new commit; `.updated` also carries the draft flag (R9), so a consumer learns that a draft became ready. A change of the draft flag alone is an `.updated` event. It never carries a title or an author's name.
 
 ## 8. Out of scope for v1
 
 - Code hosts other than Bitbucket Server. The code host client is an interface with one implementation per product (H2), so GitHub is an addition, not a change.
 - Webhooks from the code host: the supported hosts have none (H1), so polling is the only source.
 - Writing back to the code host: comments, build statuses, labels.
-- Comments, reviews, diffs, files and commits of a pull request, and any git operation. Cloning is the container engine's job.
+- **Reading the build status of a commit** (the checks a pull request's head passed or failed). A consumer that would wait for checks, such as the reviews add-on, does without it until it is added (decided 2026-12-14).
+- Comments, reviews, diffs, files and commits of a pull request, and any git operation in this module. Cloning is done by the consumer: the container engine, or a consumer that uses the clone credential of K6.
 - Deleting a source, a project or a pull request.
 
 ## 9. Open questions
@@ -129,8 +137,8 @@ There is no row-level restriction: whoever may read pull requests reads all stor
 | Requirement | Check |
 |---|---|
 | S2, P1 (at most once), R3 | Unique indexes (see the [ERD](../erd/sources.md)) and a contract test where two writers race |
-| S1, K4 | Architecture test that the module's Contracts expose no credential type; a test that no operation, log, audit entry or event carries the credential |
-| S3, S4, S5, P2, P3, P4, R2, R4, R5, R6, R7, R8 | Domain and acceptance tests of the module, with the code host client replaced by recorded answers |
+| S1, K4, K6 | Architecture test that the module's Contracts expose no credential type other than the answer of K6; a test that no operation, log, audit entry or event carries the credential; tests of K6: each refusal, the same-host rule, and the audit entry without the value |
+| S3, S4, S5, P2, P3, P4, R2, R4, R5, R6, R7, R8, R9 | Domain and acceptance tests of the module, with the code host client replaced by recorded answers |
 | R1 | The module manifest's `jobs` entry, checked by `npm run validate` and the manifest checks, and a test of the poll against two sources, one of which fails |
 | K1, K2, K5 | The module's Contracts tests |
 | K3 | A test with the client replaced by a fake that answers found, missing and unreachable |
