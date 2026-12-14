@@ -39,6 +39,8 @@ services:
     image: $SOCKET_PROXY_IMAGE
     restart: unless-stopped
     environment:
+      # Traefik's Docker provider lists and inspects containers, and an inspection includes the container's environment:
+      # an environment's secrets are visible to Traefik (never to the environments). Keep secrets out of labels and logs.
       CONTAINERS: 1
       NETWORKS: 1
       SERVICES: 0
