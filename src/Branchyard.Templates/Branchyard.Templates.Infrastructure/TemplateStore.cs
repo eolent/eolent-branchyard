@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Branchyard.Templates.Application;
+using Branchyard.Templates.Application.Checking;
 using Branchyard.Templates.Domain;
 using Eolent.Kernel.Data;
 using Microsoft.EntityFrameworkCore;
@@ -32,6 +33,8 @@ public sealed class TemplateModel : IModuleModel
             e.HasIndex(static x => new { x.TenantId, x.CreatedAt });
         });
 
+        ConfigureVersions(modelBuilder);
+
         modelBuilder.Entity<HostName>(e =>
         {
             e.ToTable("templates_host_names", t => t.HasCheckConstraint("ck_templates_host_names_position", "\"Position\" >= 0"));
@@ -43,6 +46,128 @@ public sealed class TemplateModel : IModuleModel
             e.HasIndex(static x => new { x.TenantId, x.Name }).IsUnique(); // PRD C9: one name never belongs to two templates, nor twice to one.
             e.HasIndex(static x => new { x.TenantId, x.TemplateId, x.Position });
         });
+    }
+
+    private static void ConfigureVersions(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<TemplateVersion>(e =>
+        {
+            e.ToTable("templates_versions", t =>
+            {
+                t.HasCheckConstraint("ck_templates_versions_state", "\"State\" in ('draft','published','retired')");
+                t.HasCheckConstraint("ck_templates_versions_frozen", "(\"State\" = 'draft' and \"Number\" is null and \"DefinitionDigest\" is null and \"PublishedAt\" is null) or (\"State\" <> 'draft' and \"Number\" is not null and \"DefinitionDigest\" is not null and \"PublishedAt\" is not null)");
+                t.HasCheckConstraint("ck_templates_versions_retired", "(\"State\" = 'retired') = (\"RetiredAt\" is not null)");
+                t.HasCheckConstraint("ck_templates_versions_database", "\"State\" = 'draft' or \"DatabaseEngine\" is not null");
+                t.HasCheckConstraint("ck_templates_versions_errors", "\"State\" = 'draft' or \"ErrorCount\" = 0");
+            });
+            e.HasKey(static x => x.Id);
+            e.HasAlternateKey(static x => new { x.TenantId, x.Id });
+            e.Property(static x => x.Id).ValueGeneratedNever();
+            e.Property(static x => x.State).HasMaxLength(20).IsRequired();
+            e.Property(static x => x.DefinitionText).IsRequired(); // unbounded: the 65,000 characters of PRD C10 are counted by the checker, not by the column.
+            e.Property(static x => x.DefinitionDigest).HasMaxLength(64);
+            e.Property(static x => x.DatabaseEngine).HasMaxLength(20);
+            e.Property(static x => x.DatabaseNamePattern).HasMaxLength(TemplateLanguage.DatabaseNameLength);
+            e.Ignore(static x => x.IsDraft);
+            e.HasOne<Template>().WithMany().HasForeignKey(static x => new { x.TenantId, x.TemplateId }).HasPrincipalKey(static t => new { t.TenantId, t.Id }).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(static x => new { x.TenantId, x.TemplateId, x.Number }).IsUnique().HasFilter("\"Number\" is not null").HasDatabaseName("ux_templates_versions_number");
+            e.HasIndex(static x => new { x.TenantId, x.TemplateId }).IsUnique().HasFilter("\"State\" = 'draft'").HasDatabaseName("ux_templates_versions_draft"); // PRD V2
+        });
+
+        modelBuilder.Entity<Component>(e =>
+        {
+            e.ToTable("templates_components", t =>
+            {
+                t.HasCheckConstraint("ck_templates_components_kind", "\"Kind\" in ('build','image')");
+                t.HasCheckConstraint("ck_templates_components_source", "(\"Kind\" = 'build') = (\"ProjectKey\" is not null) and (\"Kind\" = 'image') = (\"Image\" is not null)");
+                t.HasCheckConstraint("ck_templates_components_exposed", "not \"IsExposed\" or (\"Port\" is not null and not \"IsOneTime\")");
+                t.HasCheckConstraint("ck_templates_components_position", "\"Position\" >= 0");
+            });
+            e.HasKey(static x => x.Id);
+            e.HasAlternateKey(static x => new { x.TenantId, x.Id });
+            e.Property(static x => x.Id).ValueGeneratedNever();
+            e.Property(static x => x.Name).HasMaxLength(TemplateLanguage.ComponentNameLength).IsRequired();
+            e.Property(static x => x.Kind).HasMaxLength(10).IsRequired();
+            e.Property(static x => x.ProjectKey).HasMaxLength(TemplateLanguage.ProjectKeyLength);
+            e.Property(static x => x.Image).HasMaxLength(TemplateLanguage.PathLength);
+            e.Property(static x => x.Dockerfile).HasMaxLength(TemplateLanguage.PathLength);
+            e.Property(static x => x.BuildContext).HasMaxLength(TemplateLanguage.PathLength);
+            e.Property(static x => x.Command).HasMaxLength(TemplateLanguage.CommandLength);
+            e.Property(static x => x.CpuLimit).HasPrecision(4, 2);
+            e.HasOne<TemplateVersion>().WithMany(static v => v.Components).HasForeignKey(static x => new { x.TenantId, x.VersionId }).HasPrincipalKey(static v => new { v.TenantId, v.Id }).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(static x => new { x.TenantId, x.VersionId, x.Name }).IsUnique(); // PRD C1
+            e.HasIndex(static x => new { x.TenantId, x.ProjectId }); // which templates use a project
+        });
+
+        modelBuilder.Entity<ComponentSetting>(e =>
+        {
+            e.ToTable("templates_component_settings");
+            e.HasKey(static x => x.Id);
+            e.Property(static x => x.Id).ValueGeneratedNever();
+            e.Property(static x => x.Name).HasMaxLength(TemplateLanguage.EnvironmentNameLength).IsRequired();
+            e.Property(static x => x.ValueTemplate).HasMaxLength(TemplateLanguage.EnvironmentValueLength).IsRequired();
+            e.HasOne<Component>().WithMany(static c => c.Settings).HasForeignKey(static x => new { x.TenantId, x.ComponentId }).HasPrincipalKey(static c => new { c.TenantId, c.Id }).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(static x => new { x.TenantId, x.ComponentId, x.Name }).IsUnique();
+        });
+
+        modelBuilder.Entity<ComponentWait>(e =>
+        {
+            e.ToTable("templates_component_waits", t => t.HasCheckConstraint("ck_templates_component_waits_self", "\"ComponentId\" <> \"WaitsForId\""));
+            e.HasKey(static x => x.Id);
+            e.Property(static x => x.Id).ValueGeneratedNever();
+            e.HasOne<Component>().WithMany(static c => c.Waits).HasForeignKey(static x => new { x.TenantId, x.ComponentId }).HasPrincipalKey(static c => new { c.TenantId, c.Id }).OnDelete(DeleteBehavior.Cascade);
+            // Both keys cascade: removing a component removes the waits of it and for it. (SQL Server refuses two cascading paths to one table; the migrations of this application are PostgreSQL only, see the build journal.)
+            e.HasOne<Component>().WithMany().HasForeignKey(static x => new { x.TenantId, x.WaitsForId }).HasPrincipalKey(static c => new { c.TenantId, c.Id }).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(static x => new { x.TenantId, x.ComponentId, x.WaitsForId }).IsUnique();
+        });
+    }
+}
+
+/// <summary>Versions and their parsed components through the application's context.</summary>
+public sealed class EfTemplateVersionStore : ITemplateVersionStore
+{
+    private readonly EolentDbContext _context;
+
+    /// <summary>Creates the store; it lives as long as the request.</summary>
+    public EfTemplateVersionStore(EolentDbContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        _context = context;
+    }
+
+    private IQueryable<TemplateVersion> WithComponents() => _context.Set<TemplateVersion>()
+        .Include(static v => v.Components).ThenInclude(static c => c.Settings)
+        .Include(static v => v.Components).ThenInclude(static c => c.Waits)
+        .AsSplitQuery();
+
+    /// <inheritdoc />
+    public Task<TemplateVersion?> GetAsync(Guid id, CancellationToken cancellationToken)
+        => WithComponents().SingleOrDefaultAsync(v => v.Id == id, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<TemplateVersion?> FindDraftAsync(Guid templateId, CancellationToken cancellationToken)
+        => WithComponents().SingleOrDefaultAsync(v => v.TemplateId == templateId && v.State == VersionState.Draft, cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<TemplateVersion>> ListAsync(Guid templateId, int limit, CancellationToken cancellationToken)
+        => await _context.Set<TemplateVersion>().AsNoTracking()
+            .Where(v => v.TemplateId == templateId)
+            .OrderBy(static v => v.State == VersionState.Draft ? 0 : 1).ThenByDescending(static v => v.Number).ThenByDescending(static v => v.CreatedAt)
+            .Take(limit)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+    /// <inheritdoc />
+    public void Add(TemplateVersion version)
+    {
+        ArgumentNullException.ThrowIfNull(version);
+        _context.Set<TemplateVersion>().Add(version);
+    }
+
+    /// <inheritdoc />
+    public void Remove(TemplateVersion draft)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+        _context.Set<TemplateVersion>().Remove(draft);
     }
 }
 

@@ -110,6 +110,7 @@ One environment setting of a component, with placeholders still in it.
 | `componentId` | uuid | no | Foreign key to Component |
 | `name` | text(200) | no | Name of the environment variable |
 | `valueTemplate` | text(2000) | no | May contain placeholders (C6) |
+| `position` | int | no | The order the settings were written in (an environment is a list to the person who reads it) |
 
 Indexes: unique `(tenantId, componentId, name)`.
 
@@ -121,6 +122,8 @@ The `after` relation.
 |---|---|---|---|
 | `componentId` | uuid | no | The component that waits. Foreign key to Component |
 | `waitsForId` | uuid | no | The component it waits for. Foreign key to Component; that it is in the **same version** is a rule of the checker (a foreign key cannot say it), like the absence of cycles |
+
+Both foreign keys **cascade** (removing a component removes the waits of it and for it, which is what a discarded or replaced draft needs). SQL Server refuses two cascading paths to one table; this application's migrations are PostgreSQL only, and a SQL Server build would make `waitsForId` a plain column and delete the waits in the use case.
 
 Indexes: unique `(tenantId, componentId, waitsForId)`. A check constraint `componentId <> waitsForId`; cycles and waiting for a component of another version are refused by the checker (C2), which a database cannot express.
 

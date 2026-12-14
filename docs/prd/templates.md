@@ -74,6 +74,8 @@ components:
 
 - **C10.** The text is read as **restricted YAML**: only maps, lists and text; no anchors or aliases, no custom tags, no merge keys, no repeated keys, no document longer than **65,000 characters** (Unicode characters, not bytes; counted by the checker, not by the column) or nested deeper than a fixed depth. **Every plain value is read as text** (`on`, `1.0`, `no` and `0123` are the text they are, never a boolean or a number); a setting that needs a number or a size says so in the language (`port`, `memory`) and is read by the checker. A text that breaks these rules is an error with its path, like any other (V1).
 
+- **V6.** *(The operations, decided 2026-12-14.)* A draft is started with `POST /templates/{id}/versions` from a text or from a copy of another version (V5), saved again with `PUT /template-versions/{id}` under the draft's version (X1) and discarded with `DELETE`; a deactivated template refuses a new draft (T2, `Templates.Template.Deactivated`); a second draft is `Templates.Version.DraftExists` (409); changing or discarding a published or retired version is `Templates.Version.NotDraft` (409). Reading a draft checks it again against the template's current pool, so the errors shown are the ones it has now. A text longer than 200,000 characters is refused at once (the checker's own limit of 65,000 is an error of the draft, which can still be saved).
+
 - **C11.** *(Decisions of the first build, 2026-12-14.)* The text's `name` and `hostNames` are checked but not kept: the template owns its name and its pool (K4). `database` is required, as `none` or an engine with a name. Unless an installation says otherwise, a component with no stated limits gets 512 MB and 0.5 CPU, and the ceilings are 4096 MB and 2 CPUs (C7, open question 3). `after: x` means `after: [x]`. `dockerfile` and `context` stay inside the repository. A database name has letters, digits and `_` only around `{{env}}`, so the renderer never receives an identifier that needs quoting. C9's pool requirement is checked against the size of the template's current pool.
 
 ### Contract offered to other modules
@@ -100,7 +102,7 @@ components:
 |---|---|
 | `Templates.Templates.Read` | read templates, versions and their text |
 | `Templates.Templates.Create` / `Update` / `Deactivate` | templates and their host-name pool |
-| `Templates.Versions.Edit` | save and discard a draft (V1, V2) |
+| `Templates.Versions.Edit` | start, save and discard a draft (V1, V2, V5) |
 | `Templates.Versions.Publish` / `Retire` | V3, V4 |
 
 The viewer and tester roles get `Read`; the administrator gets everything.

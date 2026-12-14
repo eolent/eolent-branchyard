@@ -28,6 +28,15 @@
       "name": "Templates.Templates.Deactivate",
       "displayName": "Deactivate and reactivate templates",
       "parent": "Templates.Templates"
+    },
+    {
+      "name": "Templates.Versions",
+      "displayName": "Template versions"
+    },
+    {
+      "name": "Templates.Versions.Edit",
+      "displayName": "Save and discard the draft of a template",
+      "parent": "Templates.Versions"
     }
   ],
   "entities": [
@@ -35,9 +44,41 @@
       "name": "Template",
       "tenancy": "tenantScoped",
       "auditing": true
+    },
+    {
+      "name": "TemplateVersion",
+      "tenancy": "tenantScoped",
+      "auditing": true
     }
   ],
   "operations": [
+    {
+      "operationId": "templatesVersionsDiscard",
+      "method": "DELETE",
+      "path": "/api/v1/template-versions/{versionId}",
+      "description": "Discard a draft with its components; a published or retired version is never deleted.",
+      "permission": "Templates.Versions.Edit",
+      "tenancy": "tenantScoped",
+      "entity": "TemplateVersion"
+    },
+    {
+      "operationId": "templatesVersionsGet",
+      "method": "GET",
+      "path": "/api/v1/template-versions/{versionId}",
+      "description": "One version with its exact text, its errors and its parsed components.",
+      "permission": "Templates.Templates.Read",
+      "tenancy": "tenantScoped",
+      "entity": "TemplateVersion"
+    },
+    {
+      "operationId": "templatesVersionsReplace",
+      "method": "PUT",
+      "path": "/api/v1/template-versions/{versionId}",
+      "description": "Replace the text of a draft; it is checked and saved even with errors.",
+      "permission": "Templates.Versions.Edit",
+      "tenancy": "tenantScoped",
+      "entity": "TemplateVersion"
+    },
     {
       "operationId": "templatesTemplatesList",
       "method": "GET",
@@ -91,6 +132,24 @@
       "permission": "Templates.Templates.Deactivate",
       "tenancy": "tenantScoped",
       "entity": "Template"
+    },
+    {
+      "operationId": "templatesVersionsList",
+      "method": "GET",
+      "path": "/api/v1/templates/{templateId}/versions",
+      "description": "The versions of a template: the draft first, then the numbered ones, newest first.",
+      "permission": "Templates.Templates.Read",
+      "tenancy": "tenantScoped",
+      "entity": "TemplateVersion"
+    },
+    {
+      "operationId": "templatesVersionsCreate",
+      "method": "POST",
+      "path": "/api/v1/templates/{templateId}/versions",
+      "description": "Start the draft of a template from a text or from a copy of another version; refused with DraftExists when the template has a draft.",
+      "permission": "Templates.Versions.Edit",
+      "tenancy": "tenantScoped",
+      "entity": "TemplateVersion"
     }
   ],
   "events": [
