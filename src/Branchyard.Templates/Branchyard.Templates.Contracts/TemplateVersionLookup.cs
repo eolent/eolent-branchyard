@@ -73,7 +73,8 @@ public sealed record TemplateVersionInfo(Guid Id, Guid TemplateId, int Number, s
 /// <summary>The lookup of published versions (PRD K2, K3) that other modules use instead of reading this module's tables (ADR 0009). A draft is never returned.</summary>
 public interface ITemplateVersionLookup
 {
-    /// <summary>One published or retired version, or null (a draft, an unknown id or another tenant's).</summary>
+    /// <summary>One published or retired version, or null (a draft, an unknown id or another tenant's). A retired version stays readable (an environment made from it keeps
+    /// its definition) but must never start a new environment: a caller that deploys checks <see cref="TemplateVersionInfo.State"/> is <see cref="TemplateVersionStates.Published"/>.</summary>
     Task<TemplateVersionInfo?> GetAsync(Guid versionId, CancellationToken cancellationToken);
 
     /// <summary>The published (not retired) versions of a template, highest number first; empty when there are none or the template is unknown.</summary>

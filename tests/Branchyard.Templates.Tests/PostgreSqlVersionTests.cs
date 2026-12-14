@@ -350,4 +350,53 @@ public sealed class PostgreSqlVersionTests(PostgreSqlFixture fixture)
         Assert.Equal(2, await store.LastNumberAsync(template.Id, default));
         Assert.Equal(0, await store.LastNumberAsync(Guid.CreateVersion7(), default));
     }
+
+    [Fact]
+    [Trait("requirement", "K2")]
+    public async Task The_version_lookup_reads_frozen_versions_of_the_current_tenant_only()
+    {
+        var database = nameof(The_version_lookup_reads_frozen_versions_of_the_current_tenant_only);
+        Guid templateId, publishedId, retiredId, draftId;
+        using (AmbientTenantContext.Use(TenantA))
+        {
+            await using var context = Open(database);
+            var template = NewTemplate();
+            var draft = NewDraft(template.Id, "api");
+            TemplateVersion Frozen(int n, string state, params string[] components)
+            {
+                var version = NewDraft(template.Id, components);
+                (version.State, version.Number, version.DefinitionDigest, version.DatabaseEngine, version.PublishedAt) = (state, n, new string('a', 64), "none", Now);
+                version.RetiredAt = state == VersionState.Retired ? Now : null;
+                return version;
+            }
+
+            var retired = Frozen(1, VersionState.Retired, "api");
+            var published = Frozen(2, VersionState.Published, "db", "api");
+            var (db, api) = (published.Components[0], published.Components[1]);
+            api.Waits.Add(new ComponentWait { Id = Guid.CreateVersion7(), ComponentId = api.Id, WaitsForId = db.Id, CreatedAt = Now, UpdatedAt = Now });
+            await SaveAsync(context, template, draft, retired, published);
+            (templateId, publishedId, retiredId, draftId) = (template.Id, published.Id, retired.Id, draft.Id);
+
+            await using var read = Open(database);
+            var lookup = new Application.TemplateVersionLookup(new Infrastructure.EfTemplateVersionStore(read));
+            var info = await lookup.GetAsync(publishedId, default);
+            Assert.NotNull(info);
+            Assert.Equal(["db", "api"], info.Definition.Components.Select(static c => c.Name));
+            Assert.Equal(["db"], info.Definition.Components[1].After);
+            Assert.Equal("A", Assert.Single(info.Definition.Components[1].Environment).Name);
+            Assert.Equal("retired", (await lookup.GetAsync(retiredId, default))!.State);
+            Assert.Null(await lookup.GetAsync(draftId, default));
+            Assert.Equal([publishedId], (await lookup.ListPublishedAsync(templateId, default)).Select(static v => v.Id));
+            Assert.Empty(read.ChangeTracker.Entries());
+        }
+
+        using (AmbientTenantContext.Use(TenantB))
+        {
+            await using var read = Open(database);
+            var lookup = new Application.TemplateVersionLookup(new Infrastructure.EfTemplateVersionStore(read));
+            Assert.Null(await lookup.GetAsync(publishedId, default));
+            Assert.Null(await lookup.GetAsync(retiredId, default));
+            Assert.Empty(await lookup.ListPublishedAsync(templateId, default));
+        }
+    }
 }
