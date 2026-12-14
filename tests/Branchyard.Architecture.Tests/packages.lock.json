@@ -1048,7 +1048,8 @@
           "Branchyard.Templates.Contracts": "[1.0.0, )",
           "Branchyard.Templates.Domain": "[1.0.0, )",
           "Eolent.Kernel": "[0.2.0-alpha.8, )",
-          "Eolent.Kernel.Validation": "[0.2.0-alpha.8, )"
+          "Eolent.Kernel.Validation": "[0.2.0-alpha.8, )",
+          "YamlDotNet": "[18.1.1, )"
         }
       },
       "branchyard.templates.contracts": {
@@ -1446,6 +1447,12 @@
           "Microsoft.Extensions.Options": "10.0.0",
           "OpenTelemetry.Api.ProviderBuilderExtensions": "[1.21.0, 2.0.0)"
         }
+      },
+      "YamlDotNet": {
+        "type": "CentralTransitive",
+        "requested": "[18.1.1, )",
+        "resolved": "18.1.1",
+        "contentHash": "K/mJp2XLo+4WXQqCIQmY1wBg5rUOq/sNcVUqF5jukMswYKVVzOPMVMDTBfTCOvyLIk9CXSVemJBaIMu2aDHQIg=="
       }
     }
   }

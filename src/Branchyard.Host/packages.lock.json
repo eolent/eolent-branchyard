@@ -1078,7 +1078,8 @@
           "Branchyard.Templates.Contracts": "[1.0.0, )",
           "Branchyard.Templates.Domain": "[1.0.0, )",
           "Eolent.Kernel": "[0.2.0-alpha.8, )",
-          "Eolent.Kernel.Validation": "[0.2.0-alpha.8, )"
+          "Eolent.Kernel.Validation": "[0.2.0-alpha.8, )",
+          "YamlDotNet": "[18.1.1, )"
         }
       },
       "branchyard.templates.contracts": {
@@ -1159,6 +1160,12 @@
         "requested": "[10.0.15, )",
         "resolved": "10.0.15",
         "contentHash": "6oO8bbuYBjHWA9lZgDYRzVwtDwN5M1uW8MUcjiEHcHIEKM9B+xolkxVY9NCqzEn8yqGonMaat44cYKvv9TgYXw=="
+      },
+      "YamlDotNet": {
+        "type": "CentralTransitive",
+        "requested": "[18.1.1, )",
+        "resolved": "18.1.1",
+        "contentHash": "K/mJp2XLo+4WXQqCIQmY1wBg5rUOq/sNcVUqF5jukMswYKVVzOPMVMDTBfTCOvyLIk9CXSVemJBaIMu2aDHQIg=="
       }
     }
   }

@@ -74,6 +74,8 @@ components:
 
 - **C10.** The text is read as **restricted YAML**: only maps, lists and text; no anchors or aliases, no custom tags, no merge keys, no repeated keys, no document longer than **65,000 characters** (Unicode characters, not bytes; counted by the checker, not by the column) or nested deeper than a fixed depth. **Every plain value is read as text** (`on`, `1.0`, `no` and `0123` are the text they are, never a boolean or a number); a setting that needs a number or a size says so in the language (`port`, `memory`) and is read by the checker. A text that breaks these rules is an error with its path, like any other (V1).
 
+- **C11.** *(Decisions of the first build, 2026-12-14.)* The text's `name` and `hostNames` are checked but not kept: the template owns its name and its pool (K4). `database` is required, as `none` or an engine with a name. Unless an installation says otherwise, a component with no stated limits gets 512 MB and 0.5 CPU, and the ceilings are 4096 MB and 2 CPUs (C7, open question 3). `after: x` means `after: [x]`. `dockerfile` and `context` stay inside the repository. A database name has letters, digits and `_` only around `{{env}}`, so the renderer never receives an identifier that needs quoting. C9's pool requirement is checked against the size of the template's current pool.
+
 ### Contract offered to other modules
 
 - **K1.** The Contracts offer, for templates and for versions: **get by id**, **get many by ids** and **search**. Every result carries the state.
