@@ -49,6 +49,49 @@ public sealed class EnvironmentServiceTests
     }
 
     [Fact]
+    [Trait("requirement", "D6")]
+    public async Task D6_an_environment_of_a_template_with_a_database_gets_its_name_login_and_password()
+    {
+        var world = new World();
+        world.Templates.Definition = ComposeRendererTests.WithDatabase();
+
+        var (environment, _) = await world.Service.CreateAsync(Request(), CancellationToken.None);
+
+        Assert.Equal("shop_shopa", environment.DatabaseName);
+        Assert.Equal("by_shopa", environment.DatabaseLogin);
+        var secrets = world.Secrets.Reveal(environment.Id, environment.ProtectedSecret!)!;
+        var password = secrets[Application.Rendering.ComposeRenderer.DatabasePasswordSecret];
+        Assert.Matches("^[A-Za-z0-9]{35}$", password);
+        Assert.True(password.Any(char.IsUpper) && password.Any(char.IsLower) && password.Any(char.IsDigit), "the server's complexity rule");
+        Assert.DoesNotContain(password, environment.DefinitionSnapshot, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("requirement", "D6")]
+    public async Task D6_an_environment_of_a_template_without_a_database_has_none()
+    {
+        var world = new World();
+
+        var (environment, _) = await world.Service.CreateAsync(Request(), CancellationToken.None);
+
+        Assert.Null(environment.DatabaseName);
+        Assert.Null(environment.DatabaseLogin);
+        Assert.DoesNotContain(Application.Rendering.ComposeRenderer.DatabasePasswordSecret, world.Secrets.Reveal(environment.Id, environment.ProtectedSecret!)!.Keys);
+    }
+
+    [Theory]
+    [InlineData("shop_{{env}}", "shop_shopa")]
+    [InlineData("{{ env }}_db", "shopa_db")]
+    [InlineData("a_{{env}}_{{env}}", "a_shopa_shopa")]
+    public void D6_the_database_name_is_the_pattern_with_the_host_name(string pattern, string expected)
+        => Assert.Equal(expected, EnvironmentService.DatabaseNameOf(pattern, "shopa"));
+
+    [Fact]
+    [Trait("requirement", "D6")]
+    public void D6_a_database_name_that_comes_out_too_long_is_refused()
+        => Assert.Equal("Environments.Environments.DatabaseNameInvalid", Assert.Throws<EolentException>(() => EnvironmentService.DatabaseNameOf(new string('a', 99) + "{{env}}", "shopa")).Code);
+
+    [Fact]
     public async Task E2_the_requested_host_name_is_used_when_it_is_free_and_refused_outside_the_pool()
     {
         var world = new World();

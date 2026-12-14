@@ -4,6 +4,7 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Branchyard.Environments.Application.Rendering;
@@ -42,7 +43,7 @@ public sealed record DeployOptionComponent(string Name, string Kind, Guid? Proje
 /// The use cases of environments (PRD E1, E2, E3, E6, E7, L1 to L3, D1, D2, X1) in the first build: create and deploy, deploy again, destroy, read. The work at the engine is done by <see cref="EnvironmentWorker"/>
 /// (the job <c>Environments.Work</c>, every minute), never inside a request: a deployment that is asked for waits at most a minute for it.
 /// </summary>
-public sealed class EnvironmentService : IEnvironmentLookup
+public sealed partial class EnvironmentService : IEnvironmentLookup
 {
     /// <summary>The permission to change anyone's environment (PRD E3).</summary>
     public const string ChangeAny = "Environments.Environments.ChangeAny";
@@ -204,9 +205,18 @@ public sealed class EnvironmentService : IEnvironmentLookup
             UpdatedAt = now,
         };
         var secretNames = ComposeRenderer.SecretNames(version.Definition);
-        if (secretNames.Count > 0)
+        var generated = secretNames.ToDictionary(static n => n, static _ => GeneratedSecrets.New(), StringComparer.Ordinal);
+        if (version.Definition.DatabaseEngine == "sqlserver")
         {
-            environment.ProtectedSecret = _secrets.Protect(environment.Id, secretNames.ToDictionary(static n => n, static _ => GeneratedSecrets.New(), StringComparer.Ordinal));
+            // PRD D6: the environment's own database and login, named from the template's pattern and the host name; the login's password is one of its secrets (D5).
+            environment.DatabaseName = DatabaseNameOf(version.Definition.DatabaseNamePattern, hostName);
+            environment.DatabaseLogin = DatabaseLoginOf(hostName);
+            generated[ComposeRenderer.DatabasePasswordSecret] = GeneratedSecrets.NewDatabasePassword();
+        }
+
+        if (generated.Count > 0)
+        {
+            environment.ProtectedSecret = _secrets.Protect(environment.Id, generated);
         }
 
         var deployment = NewDeployment(environment, 1, DeploymentReasons.Create, caller, slots, now);
@@ -215,6 +225,19 @@ public sealed class EnvironmentService : IEnvironmentLookup
         await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
         return (environment, deployment);
     }
+
+    /// <summary>The database name of an environment: the template's pattern with the host name in place of <c>{{env}}</c> (templates PRD C8).</summary>
+    public static string DatabaseNameOf(string? pattern, string hostName)
+    {
+        var name = EnvPlaceholder().Replace(pattern ?? string.Empty, hostName);
+        return name.Length is >= 1 and <= 100 ? name : throw EolentException.Of("Environments.Environments.DatabaseNameInvalid", 422);
+    }
+
+    /// <summary>The environment's own login at the database server, derived from its host name (ERD "databaseLogin").</summary>
+    public static string DatabaseLoginOf(string hostName) => "by_" + hostName;
+
+    [GeneratedRegex(@"\{\{\s*env\s*\}\}", RegexOptions.CultureInvariant)]
+    private static partial Regex EnvPlaceholder();
 
     /// <summary>Queues another deployment of a living environment with the refs of the last one, resolved anew, or with other ones (PRD L5, D1).</summary>
     public async Task<Deployment> RedeployAsync(Environment environment, RedeployEnvironment request, CancellationToken cancellationToken)

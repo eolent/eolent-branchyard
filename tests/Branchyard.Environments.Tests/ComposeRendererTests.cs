@@ -26,6 +26,16 @@ public sealed class ComposeRendererTests
         Built("web", 2, "acme/shop-web", 8080, true, false, [new("API_URL", "{{api.url}}"), new("ENVIRONMENT", "{{env}}")], ["api"]),
     ]);
 
+    /// <summary>The example with a database: the migrator and the API get the connection string, the web does not.</summary>
+    internal static VersionDefinition WithDatabase() => new("sqlserver", "shop_{{env}}",
+    [
+        Built("migrator", 0, "acme/shop-migrator", null, false, true, [new("ConnectionStrings__Main", "{{database.connectionString}}")], []),
+        Built("api", 1, "acme/shop-api", 8080, true, false, [new("ConnectionStrings__Main", "{{database.connectionString}}")], ["migrator"], memory: 1024),
+        Built("web", 2, "acme/shop-web", 8080, true, false, [new("API_URL", "{{api.url}}")], ["api"]),
+    ]);
+
+    internal static readonly DatabaseInput Database = new("sqlserver,1433", "branchyard-db", "shop_shopa", "by_shopa");
+
     internal static RenderInput Input(VersionDefinition definition, IReadOnlyDictionary<string, string>? secrets = null) => new(
         "by-shopa",
         "shopa",
@@ -96,9 +106,9 @@ public sealed class ComposeRendererTests
     }
 
     [Fact]
-    public void D4_a_database_is_refused_by_this_build()
+    public void D4_an_engine_this_build_does_not_know_is_refused()
     {
-        var failure = Assert.Throws<RenderException>(() => ComposeRenderer.Render(Input(WebShop() with { DatabaseEngine = "sqlserver", DatabaseNamePattern = "shop_{{env}}" })));
+        var failure = Assert.Throws<RenderException>(() => ComposeRenderer.Render(Input(WebShop() with { DatabaseEngine = "oracle", DatabaseNamePattern = "shop_{{env}}" })));
         Assert.Equal("Environments.Render.DatabaseNotSupported", failure.Code);
     }
 
@@ -149,4 +159,74 @@ public sealed class ComposeRendererTests
     [Fact]
     public void D5_the_secret_names_are_read_from_the_placeholders()
         => Assert.Equal(["dbPassword"], ComposeRenderer.SecretNames(WebShop()));
+
+    [Fact]
+    [Trait("requirement", "D6")]
+    public void D6_the_connection_string_names_the_environments_own_database_login_and_password()
+    {
+        var text = ComposeRenderer.Render(Input(WithDatabase(), new Dictionary<string, string> { ["database.password"] = "Aa1pw" }) with { Database = Database });
+
+        Assert.Contains("ConnectionStrings__Main: \"Server=sqlserver,1433;Database=shop_shopa;User ID=by_shopa;Password=Aa1pw;TrustServerCertificate=True;Connect Timeout=60\"", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("requirement", "D6")]
+    public void D6_only_a_component_that_uses_the_connection_string_joins_the_database_network()
+    {
+        var text = ComposeRenderer.Render(Input(WithDatabase(), new Dictionary<string, string> { ["database.password"] = "Aa1pw" }) with { Database = Database });
+
+        Assert.Contains("  database:\n    name: \"branchyard-db\"\n    external: true\n", text, StringComparison.Ordinal);
+        var web = text[text.IndexOf("  web:", StringComparison.Ordinal)..];
+        Assert.DoesNotContain("database", web[..web.IndexOf("\nnetworks:", StringComparison.Ordinal)], StringComparison.Ordinal);
+        var migrator = text[text.IndexOf("  migrator:", StringComparison.Ordinal)..text.IndexOf("  api:", StringComparison.Ordinal)];
+        Assert.Contains("networks:\n      - default\n      - database\n", migrator, StringComparison.Ordinal);
+        var api = text[text.IndexOf("  api:", StringComparison.Ordinal)..text.IndexOf("  web:", StringComparison.Ordinal)];
+        Assert.Contains("      - default\n      - proxy\n      - database\n", api, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("requirement", "D6")]
+    public void D6_the_rendering_still_passes_the_allowlist_with_a_database()
+    {
+        var text = ComposeRenderer.Render(Input(WithDatabase(), new Dictionary<string, string> { ["database.password"] = "Aa1pw" }) with { Database = Database });
+        foreach (var refused in new[] { "privileged", "docker.sock", "volumes:", "ports:", "network_mode", "cap_add" })
+        {
+            Assert.DoesNotContain(refused, text, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    [Trait("requirement", "D6")]
+    public void D6_a_template_with_a_database_and_no_server_settings_is_refused()
+        => Assert.Equal("Environments.Render.DatabaseNotConfigured", Assert.Throws<RenderException>(() => ComposeRenderer.Render(Input(WithDatabase(), new Dictionary<string, string> { ["database.password"] = "x" }))).Code);
+
+    [Fact]
+    [Trait("requirement", "D6")]
+    public void D6_a_missing_password_a_none_engine_and_an_unknown_engine_are_refused()
+    {
+        Assert.Equal("Environments.Render.UnknownSecret", Assert.Throws<RenderException>(() => ComposeRenderer.Render(Input(WithDatabase()) with { Database = Database })).Code);
+
+        var none = new VersionDefinition("none", null, [Built("api", 0, "acme/shop-api", null, false, false, [new("C", "{{database.connectionString}}")], [])]);
+        Assert.Equal("Environments.Render.DatabaseNotSupported", Assert.Throws<RenderException>(() => ComposeRenderer.Render(Input(none))).Code);
+
+        var unknown = WithDatabase() with { DatabaseEngine = "oracle" };
+        Assert.Equal("Environments.Render.DatabaseNotSupported", Assert.Throws<RenderException>(() => ComposeRenderer.Render(Input(unknown))).Code);
+    }
+
+    [Theory]
+    [InlineData("sql server")]
+    [InlineData("a;Password=x")]
+    [InlineData("")]
+    public void D6_a_server_name_that_is_not_plain_is_refused(string server)
+        => Assert.Equal("Environments.Render.BadDatabase", Assert.Throws<RenderException>(() => ComposeRenderer.Render(Input(WithDatabase(), new Dictionary<string, string> { ["database.password"] = "Aa1pw" }) with { Database = Database with { Server = server } })).Code);
+
+    [Theory]
+    [InlineData("shop-x")]
+    [InlineData("x;DROP")]
+    public void D6_a_database_name_or_login_that_is_not_plain_is_refused(string name)
+    {
+        var secrets = new Dictionary<string, string> { ["database.password"] = "Aa1pw" };
+        Assert.Equal("Environments.Render.BadDatabase", Assert.Throws<RenderException>(() => ComposeRenderer.Render(Input(WithDatabase(), secrets) with { Database = Database with { Name = name } })).Code);
+        Assert.Equal("Environments.Render.BadDatabase", Assert.Throws<RenderException>(() => ComposeRenderer.Render(Input(WithDatabase(), secrets) with { Database = Database with { Login = name } })).Code);
+    }
 }

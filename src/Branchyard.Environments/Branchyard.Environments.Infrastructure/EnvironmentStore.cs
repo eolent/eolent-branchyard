@@ -40,6 +40,8 @@ public sealed class EnvironmentModel : IModuleModel
             e.Property(static x => x.DefinitionSnapshot).IsRequired();
             e.Property(static x => x.DefinitionDigest).HasMaxLength(64).IsRequired();
             e.Property(static x => x.EngineStackName).HasMaxLength(100).IsRequired();
+            e.Property(static x => x.DatabaseName).HasMaxLength(100);
+            e.Property(static x => x.DatabaseLogin).HasMaxLength(100);
             e.Ignore(static x => x.IsLiving);
 
             // PRD E2: one name and one host name among the environments whose removal has not finished.

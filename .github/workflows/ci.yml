@@ -52,6 +52,31 @@ jobs:
       - run: dotnet test tests/Branchyard.Sources.Tests --no-restore -c Release --filter "Category=Database"
       - run: dotnet test tests/Branchyard.Templates.Tests --no-restore -c Release --filter "Category=Database"
 
+  # The statements that create and drop an environment's database and login (PRD D6), on a real SQL Server in Docker: the T-SQL is the thing under test.
+  sqlserver:
+    name: database admin tests on SQL Server
+    runs-on: ubuntu-latest
+    services:
+      mssql:
+        image: mcr.microsoft.com/mssql/server:2022-CU27-ubuntu-22.04
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_SA_PASSWORD: Sa1-ci-only-password
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P Sa1-ci-only-password -Q 'SELECT 1'"
+          --health-interval 10s --health-timeout 5s --health-retries 12 --health-start-period 20s
+    env:
+      BRANCHYARD_TEST_SQLSERVER: Server=localhost,1433;User ID=sa;Password=Sa1-ci-only-password;TrustServerCertificate=True;Connect Timeout=30
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - run: dotnet restore --locked-mode
+      - run: dotnet test tests/Branchyard.Environments.Tests --no-restore -c Release --filter "FullyQualifiedName~SqlServerEnvironmentDatabaseTests"
+
   # The Contracts of the sources and templates modules are published as packages: each must pack, and depend on nothing.
   contracts:
     name: contracts package

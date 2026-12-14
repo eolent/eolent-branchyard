@@ -141,6 +141,53 @@
       "valueType": "string",
       "default": "/etc/komodo/repos",
       "scope": "tenant"
+    },
+    {
+      "name": "Environments.Database.Address",
+      "displayName": "Database server",
+      "description": "The database server as Branchyard reaches it with its administrator login, for example sqlserver,1433. Empty: templates with a database cannot be deployed.",
+      "valueType": "string",
+      "scope": "tenant",
+      "default": ""
+    },
+    {
+      "name": "Environments.Database.AdminUser",
+      "displayName": "Database administrator",
+      "description": "The administrator login Branchyard creates databases and logins with.",
+      "valueType": "string",
+      "scope": "tenant",
+      "default": "sa"
+    },
+    {
+      "name": "Environments.Database.AdminPassword",
+      "displayName": "Database administrator password",
+      "description": "The password of that login. It never reaches a rendered file.",
+      "valueType": "secret",
+      "scope": "tenant"
+    },
+    {
+      "name": "Environments.Database.ServerForEnvironments",
+      "displayName": "Database server in connection strings",
+      "description": "The server address written into the connection strings of environments when it differs from the one Branchyard uses; empty uses that one.",
+      "valueType": "string",
+      "scope": "tenant",
+      "default": ""
+    },
+    {
+      "name": "Environments.Database.Network",
+      "displayName": "Database network",
+      "description": "The Docker network that reaches the database server; components that use the database join it.",
+      "valueType": "string",
+      "scope": "tenant",
+      "default": ""
+    },
+    {
+      "name": "Environments.Database.Collation",
+      "displayName": "Database collation",
+      "description": "The collation of a new database; empty takes the server's default.",
+      "valueType": "string",
+      "scope": "tenant",
+      "default": ""
     }
   ],
   "entities": [

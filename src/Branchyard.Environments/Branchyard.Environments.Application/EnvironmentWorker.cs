@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using Branchyard.Environments.Application.Database;
 using Branchyard.Environments.Application.Engine;
 using Branchyard.Environments.Application.Rendering;
 using Branchyard.Environments.Domain;
@@ -34,10 +35,12 @@ public sealed class EnvironmentWorker
     private readonly IEnvironmentEngine _engine;
     private readonly IEnvironmentsConfiguration _configuration;
     private readonly IEnvironmentSecrets _secrets;
+    private readonly IEnvironmentDatabase _database;
 
     /// <summary>Creates the worker.</summary>
-    public EnvironmentWorker(IEnvironmentStore store, IUnitOfWork unit, TimeProvider time, IEnvironmentEngine engine, IEnvironmentsConfiguration configuration, IEnvironmentSecrets secrets)
+    public EnvironmentWorker(IEnvironmentStore store, IUnitOfWork unit, TimeProvider time, IEnvironmentEngine engine, IEnvironmentsConfiguration configuration, IEnvironmentSecrets secrets, IEnvironmentDatabase database)
     {
+        _database = database ?? throw new ArgumentNullException(nameof(database));
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _unit = unit ?? throw new ArgumentNullException(nameof(unit));
         _time = time ?? throw new ArgumentNullException(nameof(time));
@@ -107,6 +110,22 @@ public sealed class EnvironmentWorker
             return false;
         }
 
+        if (environment.DatabaseName is { } databaseName && environment.DatabaseLogin is { } databaseLogin)
+        {
+            // PRD D6: the database and the login go with the environment; the removal is not finished until they are gone, and the next run tries again.
+            try
+            {
+                await _database.DropAsync(databaseName, databaseLogin, cancellationToken).ConfigureAwait(false);
+            }
+            catch (DatabaseAdminException failure)
+            {
+                environment.ObservationNote = GeneratedSecrets.Redact("Destroy: " + failure.Message, secrets, EnvironmentLimits.ObservationNote);
+                environment.UpdatedAt = _time.GetUtcNow();
+                await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+                return false;
+            }
+        }
+
         var now = _time.GetUtcNow();
         environment.DestroyedAt = now;
         environment.ObservedState = ObservedStates.Destroyed;
@@ -136,10 +155,11 @@ public sealed class EnvironmentWorker
             var definition = EnvironmentService.DefinitionOf(environment);
             var slots = EnvironmentService.SlotsOf(deployment);
             var proxy = await _configuration.GetProxyAsync(cancellationToken).ConfigureAwait(false);
+            var database = await EnsureDatabaseAsync(environment, secrets, cancellationToken).ConfigureAwait(false);
             var cloneRoot = (await _configuration.GetCloneRootAsync(cancellationToken).ConfigureAwait(false)).TrimEnd('/');
             var clones = slots.Select(s => new EngineClone(EnvironmentService.CloneName(environment, s.Component), s.CloneUrl, s.Branch, s.Commit, cloneRoot + "/" + EnvironmentService.CloneName(environment, s.Component))).ToList();
             var directories = slots.Zip(clones).ToDictionary(static p => p.First.Component, static p => p.Second.Directory, StringComparer.Ordinal);
-            var input = new RenderInput(environment.EngineStackName, environment.HostName, definition, directories, cloneRoot, secrets, proxy);
+            var input = new RenderInput(environment.EngineStackName, environment.HostName, definition, directories, cloneRoot, secrets, proxy, database);
 
             // The engine gets the real values; the record keeps the same rendering with placeholders (PRD D5).
             compose = ComposeRenderer.Render(input);
@@ -148,6 +168,10 @@ public sealed class EnvironmentWorker
             request = new EngineDeployment(environment.EngineStackName, compose, clones, definition.Components.Where(static c => c.IsOneTime).Select(static c => c.Name).ToList());
         }
         catch (RenderException failure)
+        {
+            return await FailAsync(environment, deployment, failure.Code, failure.Message, secrets, cancellationToken).ConfigureAwait(false);
+        }
+        catch (DatabaseAdminException failure)
         {
             return await FailAsync(environment, deployment, failure.Code, failure.Message, secrets, cancellationToken).ConfigureAwait(false);
         }
@@ -175,6 +199,26 @@ public sealed class EnvironmentWorker
         environment.UpdatedAt = _time.GetUtcNow();
         await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
         return true;
+    }
+
+    // PRD D6: before the first deployment (and again on every one: both calls are safe to repeat) the environment's database and login exist. A failure fails the deployment.
+    private async Task<DatabaseInput?> EnsureDatabaseAsync(Environment environment, IReadOnlyDictionary<string, string> secrets, CancellationToken cancellationToken)
+    {
+        if (environment.DatabaseName is not { } name || environment.DatabaseLogin is not { } login)
+        {
+            return null;
+        }
+
+        var settings = await _configuration.GetDatabaseAsync(cancellationToken).ConfigureAwait(false)
+            ?? throw new DatabaseAdminException("Environments.Database.NotConfigured", "The template needs a database: set the settings Environments.Database.Address and Environments.Database.Network.");
+        if (!secrets.TryGetValue(ComposeRenderer.DatabasePasswordSecret, out var password))
+        {
+            throw new DatabaseAdminException("Environments.Database.NoPassword", "The environment has no password for its database login.");
+        }
+
+        var collation = await _configuration.GetDatabaseCollationAsync(cancellationToken).ConfigureAwait(false);
+        await _database.EnsureAsync(new DatabaseSpec(name, login, password, collation), cancellationToken).ConfigureAwait(false);
+        return new DatabaseInput(settings.Server, settings.Network, name, login);
     }
 
     private async Task<bool> FailAsync(Environment environment, Deployment deployment, string code, string text, IReadOnlyDictionary<string, string> secrets, CancellationToken cancellationToken)
