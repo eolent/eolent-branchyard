@@ -70,8 +70,8 @@ jobs:
           ls
           for name in Branchyard.Sources.Contracts Branchyard.Templates.Contracts; do
             unzip -p "$name".*.nupkg '*.nuspec' | tee nuspec.xml
-            ! grep -q '<dependency ' nuspec.xml
-            unzip -l "$name".*.nupkg | grep -q README.md
+            if grep -q '<dependency ' nuspec.xml; then echo "$name has a dependency"; exit 1; fi
+            unzip -l "$name".*.nupkg | grep -q README.md || { echo "$name has no README"; exit 1; }
           done
 
   # The host on a real PostgreSQL: the migrations apply, the host starts and answers ready, and a call without a token is refused.
