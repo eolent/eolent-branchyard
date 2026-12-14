@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Text.Json;
 using Eolent.Architecture;
 
 namespace Branchyard.Architecture.Tests;
@@ -29,6 +30,38 @@ public sealed class ArchitectureTests
     public void The_graph_is_not_empty_so_no_rule_passes_vacuously()
     {
         Assert.NotEmpty(Graph.Sources);
+    }
+
+    // This application is a single deployment: global setting values can be set neither through the API (/api/v1/host-settings is not offered) nor, in this
+    // kernel version, from configuration, so a global setting could never be changed from its default. Every setting of the application's own modules is tenant-scoped.
+    [Fact]
+    public void Every_setting_of_the_modules_can_be_set_in_a_single_deployment()
+    {
+        var manifests = Directory.GetFiles(Path.Combine(Root, "src"), "module.json", SearchOption.AllDirectories)
+            .Where(static f => !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+                && !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+            .ToList();
+        Assert.NotEmpty(manifests);
+        var problems = new List<string>();
+        foreach (var file in manifests)
+        {
+            using var document = JsonDocument.Parse(File.ReadAllText(file));
+            if (!document.RootElement.TryGetProperty("settings", out var settings))
+            {
+                continue;
+            }
+
+            foreach (var setting in settings.EnumerateArray())
+            {
+                var scope = setting.TryGetProperty("scope", out var s) ? s.GetString() : null;
+                if (scope is not "tenant")
+                {
+                    problems.Add($"{Path.GetRelativePath(Root, file)}: setting {setting.GetProperty("name").GetString()} has scope {scope ?? "(none)"}; use tenant");
+                }
+            }
+        }
+
+        NoProblems(problems);
     }
 
     [Fact]

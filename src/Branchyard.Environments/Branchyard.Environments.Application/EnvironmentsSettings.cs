@@ -6,7 +6,7 @@ using Eolent.Kernel.Settings;
 
 namespace Branchyard.Environments.Application;
 
-/// <summary>The settings the module declares in its manifest (ERD section 3). All are global: set them with <c>PUT /api/v1/settings/{name}</c> as an administrator.</summary>
+/// <summary>The settings the module declares in its manifest (ERD section 3). All are tenant-scoped, read in the current tenant's context (a single deployment has one tenant, and its global values cannot be set): set them with <c>PUT /api/v1/settings/{name}</c> as an administrator.</summary>
 public static class EnvironmentsSettings
 {
     /// <summary>The most environments that may exist (not destroyed) at once. 1 by default (PRD D7, the first build's limit).</summary>
@@ -74,7 +74,7 @@ public sealed class SettingsEnvironmentsConfiguration : IEnvironmentsConfigurati
     /// <inheritdoc />
     public async Task<int> GetMaxEnvironmentsAsync(CancellationToken cancellationToken)
     {
-        var value = await _settings.GetAsync<int>(EnvironmentsSettings.MaxEnvironments, SettingContext.Global, cancellationToken).ConfigureAwait(false);
+        var value = await _settings.GetAsync<int>(EnvironmentsSettings.MaxEnvironments, null, cancellationToken).ConfigureAwait(false);
         return value > 0 ? value : 1;
     }
 
@@ -90,5 +90,5 @@ public sealed class SettingsEnvironmentsConfiguration : IEnvironmentsConfigurati
     public Task<string> GetCloneRootAsync(CancellationToken cancellationToken) => Text(EnvironmentsSettings.KomodoCloneRoot, cancellationToken);
 
     private async Task<string> Text(string name, CancellationToken cancellationToken)
-        => (await _settings.GetAsync<string>(name, SettingContext.Global, cancellationToken).ConfigureAwait(false)).Trim();
+        => (await _settings.GetAsync<string>(name, null, cancellationToken).ConfigureAwait(false)).Trim();
 }
