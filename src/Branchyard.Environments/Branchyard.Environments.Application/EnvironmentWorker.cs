@@ -102,7 +102,7 @@ public sealed class EnvironmentWorker
     }
 
     // PRD E4, E6: what is wanted stopped must not run. The engine's state is read every run; containers that run (after a server restart, or a stop that was asked for) are stopped, and the stop is
-    // confirmed (observed state stopped) only when the engine has stopped them: a place of the running limit is held until then (ERD section 5). A stack that is not there is stopped as well.
+    // confirmed (observed state stopped) only when the engine has stopped them: a place of the running limit is held until then (ERD section 5). A stack that is not there stops as a no-op, and a state the engine does not know is stopped too, never taken for stopped.
     private async Task<int> StopAsync(Environment environment, CancellationToken cancellationToken)
     {
         var stopped = 0;
@@ -110,7 +110,8 @@ public sealed class EnvironmentWorker
         {
             var oneTime = EnvironmentService.DefinitionOf(environment).Components.Where(static c => c.IsOneTime).Select(static c => c.Name).ToList();
             var state = await _engine.GetStateAsync(environment.EngineStackName, oneTime, cancellationToken).ConfigureAwait(false);
-            if (state is not (ObservedStates.Stopped or ObservedStates.Unknown or ObservedStates.Destroyed))
+            // "Unknown" is not "stopped": the engine answers it for a stack that is not there and for a state it does not know, and only the engine's stop tells them apart (a stack that is not there is not an error).
+            if (state is not (ObservedStates.Stopped or ObservedStates.Destroyed))
             {
                 await _engine.StopAsync(environment.EngineStackName, cancellationToken).ConfigureAwait(false);
                 stopped = 1;

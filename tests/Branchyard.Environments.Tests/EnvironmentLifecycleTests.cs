@@ -218,6 +218,27 @@ public sealed class EnvironmentLifecycleTests
     }
 
     [Fact]
+    [Trait("requirement", "D7")]
+    public async Task D7_a_state_the_engine_does_not_know_is_stopped_and_not_taken_for_stopped()
+    {
+        var (world, environment) = await RunningAsync();
+        await world.Service.StopAsync(environment, CancellationToken.None);
+        world.Engine.State = ObservedStates.Unknown;
+        world.Engine.StopFailure = new Application.Engine.EngineException("Environments.Engine.StopFailed", "timeout");
+
+        await world.Worker.RunAsync(CancellationToken.None);
+
+        Assert.True(environment.HoldsPlace);
+        Assert.NotEqual(ObservedStates.Stopped, environment.ObservedState);
+
+        world.Engine.StopFailure = null;
+        await world.Worker.RunAsync(CancellationToken.None);
+
+        Assert.Single(world.Engine.Stopped);
+        Assert.False(environment.HoldsPlace);
+    }
+
+    [Fact]
     [Trait("requirement", "E4")]
     public async Task E4_what_is_wanted_stopped_is_stopped_again_when_the_engine_runs_it()
     {

@@ -5,7 +5,7 @@ using Eolent.Kernel.Tenants;
 
 namespace Branchyard.Environments.Domain;
 
-/// <summary>What the record wants of an environment (PRD section 5). </summary>
+/// <summary>What the record wants of an environment (PRD section 5): running, stopped or destroyed. A stopped environment keeps its data; a destroyed one is removed, and its record stays for history.</summary>
 public static class WantedStates
 {
     /// <summary>It should run.</summary>
