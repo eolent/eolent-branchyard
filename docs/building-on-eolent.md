@@ -78,7 +78,7 @@ Entries are written from what the change makes public: the merged code, the desi
   - The generated secrets are one protected JSON column per environment. The stored copy of each rendering has placeholders instead of the values, and the failure text is redacted (the value, base64 and hex) before it is cut and kept.
   - The work at the engine is never done inside a request: a deployment that is asked for waits at most a minute for the worker.
 - **Gaps:**
-  - Published template versions come from the templates module's contract (`ITemplateVersionLookup`), which that module does not offer yet (versions and publishing are being built there). Until it does, a stand-in registers "nothing is published".
+  - Published template versions come from the templates module's contract (`ITemplateVersionLookup`), which that module did not offer yet; a stand-in registered "nothing is published". Entry 12 replaced it with the real lookup and removed the stand-in.
   - Not confirmed against a live Komodo: the HTTP status codes of its errors, and whether `UpdateStack` accepts a name for `id` (the adapter always sends the id it found).
   - Komodo clones under its periphery's repository directory; the clone root setting must match the path the periphery and the Compose build see (`/etc/komodo/repos` by default).
 
@@ -94,3 +94,11 @@ Entries are written from what the change makes public: the merged code, the desi
 - **What we had to write:** `Publish` and `Retire` on the version (the domain refuses anything but draft to published to retired), the publish use case (check again against the current pool, resolve each build repository through `IProjectLookup`, freeze with the next number and the SHA-256 of the text, announce), the retire use case, the two endpoints and permissions, and the test doubles: a list-backed project lookup, and `sources` added to the tests' module set because the manifest now depends on it.
 - **Decisions the PRD did not make** (PRD V7): errors of publish are validation errors with the path of the setting; the number is highest plus one with the unique index as backstop, not a serialisable transaction, because a template has one draft; a deactivated template cannot publish.
 - **Gaps:** a template with more than 200 versions loses its oldest from the list without a sign (found by the review of the previous slice, not fixed); the lookup of a published version for `environments` (K2) is still the placeholder there.
+
+## Entry 12: the templates module, fifth part (the version lookup for other modules)
+
+- **What Eolent gave for free:** the tenant filter of the data layer, so the lookup never names a tenant and another tenant's version reads as an unknown one; the module registration through `TryAdd`, so the environments module's tests still swap in their own lookup; the manifest check, which already knew `environments` depends on `templates`.
+- **What we had to write:** `TemplateVersionLookup` in the application layer (the contract `ITemplateVersionLookup`, PRD K2, K3): one published or retired version by id, and the published versions of a template, highest number first. The definition is assembled from the rows frozen at publish (components in start order, settings in the order written, `after` as names), as the ERD says, not parsed again from the text. Two store reads without tracking, and tests named after K2: a published version is found, a draft is not offered, a retired one is not offered to new environments but can still be read, an unknown id is null, the components match the frozen text, and on PostgreSQL another tenant sees nothing.
+- **Decisions the PRD did not make:** the rows keep no written order of `after`, so the lookup gives those names in start order; the list returns at most the same 200 as the module's own list.
+- **Gaps closed:** the "nothing is published" stand-in in `environments` is gone. The environments manifest depends on `templates`, so a host with `environments` always has the real lookup.
+

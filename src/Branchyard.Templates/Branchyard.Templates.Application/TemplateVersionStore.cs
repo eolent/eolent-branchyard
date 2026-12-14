@@ -21,6 +21,12 @@ public interface ITemplateVersionStore
     /// <summary>The versions of a template without their components: the draft first, then the numbered ones, newest first; at most <paramref name="limit"/>.</summary>
     Task<IReadOnlyList<TemplateVersion>> ListAsync(Guid templateId, int limit, CancellationToken cancellationToken);
 
+    /// <summary>One published or retired version of the current tenant with its components, settings and waits, read without tracking (PRD K2); null for a draft or an unknown id.</summary>
+    Task<TemplateVersion?> FindFrozenAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <summary>The published (not retired) versions of a template with their components, settings and waits, read without tracking, highest number first; at most <paramref name="limit"/> (PRD K2).</summary>
+    Task<IReadOnlyList<TemplateVersion>> ListPublishedAsync(Guid templateId, int limit, CancellationToken cancellationToken);
+
     /// <summary>Starts tracking a new version; the unit of work saves it.</summary>
     void Add(TemplateVersion version);
 

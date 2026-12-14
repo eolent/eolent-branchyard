@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Branchyard.Templates.Application;
 using Branchyard.Templates.Application.Checking;
+using Branchyard.Templates.Contracts;
 using Branchyard.Templates.Domain;
 using Eolent.Kernel.Errors;
 using Eolent.Kernel.Identifiers;
@@ -60,6 +61,11 @@ public sealed class TemplateVersionServiceTests
             => Task.FromResult<IReadOnlyList<TemplateVersion>>([.. Rows.Where(r => r.TemplateId == templateId).OrderBy(static r => r.IsDraft ? 0 : 1).ThenByDescending(static r => r.Number).Take(limit)]);
 
         public Task<int> LastNumberAsync(Guid templateId, CancellationToken cancellationToken) => Task.FromResult(Rows.Where(r => r.TemplateId == templateId).Max(static r => r.Number) ?? 0);
+
+        public Task<TemplateVersion?> FindFrozenAsync(Guid id, CancellationToken cancellationToken) => Task.FromResult(Rows.SingleOrDefault(r => r.Id == id && !r.IsDraft));
+
+        public Task<IReadOnlyList<TemplateVersion>> ListPublishedAsync(Guid templateId, int limit, CancellationToken cancellationToken)
+            => Task.FromResult<IReadOnlyList<TemplateVersion>>([.. Rows.Where(r => r.TemplateId == templateId && r.State == VersionState.Published).OrderByDescending(static r => r.Number).Take(limit)]);
 
         public void Add(TemplateVersion version) => Rows.Add(version);
 
@@ -527,5 +533,113 @@ public sealed class TemplateVersionServiceTests
         var created = await service.CreateDraftAsync(template.Id, new CreateVersion(Valid, null), CancellationToken.None);
 
         Assert.Equal("Templates.Version.NotPublished", (await RefusedAsync(service.RetireAsync(created.Version, CancellationToken.None))).Code);
+    }
+
+    private static async Task<(TemplateVersionService Service, TemplateVersionLookup Lookup, Template Template, FakeProjects Projects)> PublishedAsync(params string[] texts)
+    {
+        var projects = FakeProjects.WithAcme();
+        var (service, _, versions, _, template) = Create(projects: projects);
+        foreach (var text in texts)
+        {
+            var created = await service.CreateDraftAsync(template.Id, new CreateVersion(text, null), CancellationToken.None);
+            await service.PublishAsync(created.Version, CancellationToken.None);
+        }
+
+        return (service, new TemplateVersionLookup(versions), template, projects);
+    }
+
+    [Fact]
+    [Trait("requirement", "K2")]
+    public async Task A_published_version_is_found_with_its_number_digest_and_definition()
+    {
+        var (service, lookup, template, _) = await PublishedAsync(Valid);
+        var version = (await service.ListAsync(template.Id, CancellationToken.None)).Single();
+
+        var info = await lookup.GetAsync(version.Id, CancellationToken.None);
+
+        Assert.NotNull(info);
+        Assert.Equal(version.Id, info.Id);
+        Assert.Equal(template.Id, info.TemplateId);
+        Assert.Equal(1, info.Number);
+        Assert.Equal(TemplateVersionStates.Published, info.State);
+        Assert.Equal(version.DefinitionDigest, info.Digest);
+        Assert.Equal("sqlserver", info.Definition.DatabaseEngine);
+        Assert.Equal("shop_{{env}}", info.Definition.DatabaseNamePattern);
+        Assert.Equal([version.Id], (await lookup.ListPublishedAsync(template.Id, CancellationToken.None)).Select(static v => v.Id));
+    }
+
+    [Fact]
+    [Trait("requirement", "K2")]
+    public async Task The_components_match_the_frozen_text()
+    {
+        var (_, lookup, template, projects) = await PublishedAsync(Valid);
+        var expected = TemplateChecker.Check(Valid, template.HostNames.Count).Definition!;
+
+        var info = Assert.Single(await lookup.ListPublishedAsync(template.Id, CancellationToken.None));
+
+        Assert.Equal(expected.Components.Count, info.Definition.Components.Count);
+        foreach (var (want, got) in expected.Components.Zip(info.Definition.Components))
+        {
+            Assert.Equal(want.Name, got.Name);
+            Assert.Equal(want.Position, got.Position);
+            Assert.Equal(want.Kind, got.Kind);
+            Assert.Equal(want.ProjectKey, got.ProjectKey);
+            Assert.Equal(want.Image, got.Image);
+            Assert.Equal(want.Dockerfile, got.Dockerfile);
+            Assert.Equal(want.BuildContext, got.BuildContext);
+            Assert.Equal(want.Command, got.Command);
+            Assert.Equal(want.Port, got.Port);
+            Assert.Equal(want.IsExposed, got.IsExposed);
+            Assert.Equal(want.IsOneTime, got.IsOneTime);
+            Assert.Equal(want.MemoryLimitMb, got.MemoryLimitMb);
+            Assert.Equal(want.CpuLimit, got.CpuLimit);
+            Assert.Equal(want.Environment.Select(static e => (e.Name, e.ValueTemplate)), got.Environment.Select(static e => (e.Name, e.ValueTemplate)));
+            Assert.Equal(want.After.Distinct(StringComparer.Ordinal), got.After);
+            var (hostKey, repoKey) = (want.ProjectKey!.Split('/')[0], want.ProjectKey.Split('/')[1]);
+            Assert.Equal((await projects.ResolveByKeyAsync(hostKey, repoKey, null, CancellationToken.None)).Project!.Id, got.ProjectId);
+        }
+    }
+
+    [Fact]
+    [Trait("requirement", "K2")]
+    public async Task A_draft_is_not_offered()
+    {
+        var (service, lookup, template, _) = await PublishedAsync();
+        var draft = await service.CreateDraftAsync(template.Id, new CreateVersion(Valid, null), CancellationToken.None);
+
+        Assert.Null(await lookup.GetAsync(draft.Version.Id, CancellationToken.None));
+        Assert.Empty(await lookup.ListPublishedAsync(template.Id, CancellationToken.None));
+    }
+
+    [Fact]
+    [Trait("requirement", "K2")]
+    public async Task A_retired_version_is_not_offered_to_new_environments_but_can_still_be_read()
+    {
+        var (service, lookup, template, _) = await PublishedAsync(Valid, Valid);
+        var versions = await service.ListAsync(template.Id, CancellationToken.None);
+        var first = versions.Single(static v => v.Number == 1);
+        await service.RetireAsync(first, CancellationToken.None);
+
+        Assert.Equal([2], (await lookup.ListPublishedAsync(template.Id, CancellationToken.None)).Select(static v => v.Number));
+        Assert.Equal(TemplateVersionStates.Retired, (await lookup.GetAsync(first.Id, CancellationToken.None))!.State);
+    }
+
+    [Fact]
+    [Trait("requirement", "K2")]
+    public async Task An_unknown_id_is_null_and_an_unknown_template_has_no_published_versions()
+    {
+        var (_, lookup, _, _) = await PublishedAsync(Valid);
+
+        Assert.Null(await lookup.GetAsync(Guid.CreateVersion7(), CancellationToken.None));
+        Assert.Empty(await lookup.ListPublishedAsync(Guid.CreateVersion7(), CancellationToken.None));
+    }
+
+    [Fact]
+    [Trait("requirement", "K2")]
+    public async Task The_published_versions_are_listed_highest_number_first()
+    {
+        var (_, lookup, template, _) = await PublishedAsync(Valid, Valid, Valid);
+
+        Assert.Equal([3, 2, 1], (await lookup.ListPublishedAsync(template.Id, CancellationToken.None)).Select(static v => v.Number));
     }
 }
