@@ -2,6 +2,14 @@
   <Folder Name="/src/">
     <Project Path="src/Branchyard.Host/Branchyard.Host.csproj" />
   </Folder>
+  <Folder Name="/src/Branchyard.Environments/">
+    <Project Path="src/Branchyard.Environments/Branchyard.Environments.Api/Branchyard.Environments.Api.csproj" />
+    <Project Path="src/Branchyard.Environments/Branchyard.Environments.Application/Branchyard.Environments.Application.csproj" />
+    <Project Path="src/Branchyard.Environments/Branchyard.Environments.Contracts/Branchyard.Environments.Contracts.csproj" />
+    <Project Path="src/Branchyard.Environments/Branchyard.Environments.Domain/Branchyard.Environments.Domain.csproj" />
+    <Project Path="src/Branchyard.Environments/Branchyard.Environments.Infrastructure/Branchyard.Environments.Infrastructure.csproj" />
+    <Project Path="src/Branchyard.Environments/Branchyard.Environments/Branchyard.Environments.csproj" />
+  </Folder>
   <Folder Name="/src/Branchyard.Sources/">
     <Project Path="src/Branchyard.Sources/Branchyard.Sources.Api/Branchyard.Sources.Api.csproj" />
     <Project Path="src/Branchyard.Sources/Branchyard.Sources.Application/Branchyard.Sources.Application.csproj" />
@@ -20,6 +28,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Branchyard.Architecture.Tests/Branchyard.Architecture.Tests.csproj" />
+    <Project Path="tests/Branchyard.Environments.Tests/Branchyard.Environments.Tests.csproj" />
     <Project Path="tests/Branchyard.Sources.Tests/Branchyard.Sources.Tests.csproj" />
     <Project Path="tests/Branchyard.Templates.Tests/Branchyard.Templates.Tests.csproj" />
   </Folder>

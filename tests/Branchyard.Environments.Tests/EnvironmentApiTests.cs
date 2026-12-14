@@ -1,0 +1,119 @@
+using System;
+using System.Collections.Generic;
+using System.Net;
+using System.Net.Http;
+using System.Threading.Tasks;
+
+namespace Branchyard.Environments.Tests;
+
+/// <summary>The operations of environments over HTTP: a tenant sees and changes only its own, a person without the permission is refused, and Deploy and Destroy work end to end with a recording engine.</summary>
+public sealed class EnvironmentApiTests
+{
+    private static readonly Uri Environments = new("/api/v1/environments", UriKind.Relative);
+
+    private static Dictionary<string, object?> Body(string name = "Cart review") => new()
+    {
+        ["name"] = name,
+        ["templateVersionId"] = Templates.VersionId,
+        ["components"] = new[] { new Dictionary<string, object?> { ["component"] = "web", ["pullRequestId"] = Sources.OpenPullRequest } },
+    };
+
+    private static async Task<(Guid Id, string ETag)> CreateAsync(EnvironmentsApiHost host, Guid subject, Guid tenant)
+    {
+        using var client = host.Client(subject, tenant);
+        using var request = new HttpRequestMessage(HttpMethod.Post, Environments) { Content = EnvironmentsApiHost.Json(Body()) };
+        request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+        using var response = await client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var json = await EnvironmentsApiHost.ReadAsync(response);
+        Assert.Equal("shopa", json.GetProperty("hostName").GetString());
+        Assert.Equal("queued", json.GetProperty("lastDeployment").GetProperty("state").GetString());
+        Assert.False(json.TryGetProperty("protectedSecret", out _));
+        return (json.GetProperty("id").GetGuid(), response.Headers.ETag!.Tag);
+    }
+
+    [Fact]
+    public async Task E1_D1_E6_an_administrator_deploys_and_destroys_an_environment()
+    {
+        await using var host = new EnvironmentsApiHost();
+        using var client = host.Client(EnvironmentsApiHost.AdminA, EnvironmentsApiHost.TenantA);
+        using (var options = await client.GetAsync(new Uri("/api/v1/environment-options", UriKind.Relative)))
+        {
+            Assert.Equal(HttpStatusCode.OK, options.StatusCode);
+            var item = (await EnvironmentsApiHost.ReadAsync(options)).GetProperty("items")[0];
+            Assert.Equal(Templates.VersionId, item.GetProperty("versionId").GetGuid());
+            Assert.Equal(2, item.GetProperty("freeHostNames").GetArrayLength());
+        }
+
+        var (id, _) = await CreateAsync(host, EnvironmentsApiHost.AdminA, EnvironmentsApiHost.TenantA);
+        Assert.Equal(new Application.WorkResult(0, 1, 0, 1), await host.WorkAsync(EnvironmentsApiHost.TenantA));
+
+        var row = new Uri($"/api/v1/environments/{id}", UriKind.Relative);
+        string etag;
+        using (var read = await client.GetAsync(row))
+        {
+            var json = await EnvironmentsApiHost.ReadAsync(read);
+            Assert.Equal("running", json.GetProperty("observedState").GetString());
+            Assert.Equal("succeeded", json.GetProperty("lastDeployment").GetProperty("state").GetString());
+            Assert.Equal("https://web-shopa.preview.example.test", json.GetProperty("links")[1].GetProperty("url").GetString());
+            etag = read.Headers.ETag!.Tag;
+        }
+
+        using (var deployments = await client.GetAsync(new Uri($"/api/v1/environments/{id}/deployments", UriKind.Relative)))
+        {
+            var slots = (await EnvironmentsApiHost.ReadAsync(deployments)).GetProperty("items")[0].GetProperty("slots");
+            Assert.Equal(42, slots[2].GetProperty("pullRequestNumber").GetInt32());
+        }
+
+        using (var destroy = new HttpRequestMessage(HttpMethod.Post, new Uri($"/api/v1/environments/{id}/destroy", UriKind.Relative)))
+        {
+            destroy.Headers.TryAddWithoutValidation("If-Match", etag);
+            using var destroyed = await client.SendAsync(destroy);
+            Assert.Equal(HttpStatusCode.OK, destroyed.StatusCode);
+            Assert.Equal("destroyed", (await EnvironmentsApiHost.ReadAsync(destroyed)).GetProperty("wantedState").GetString());
+        }
+
+        Assert.Equal(1, (await host.WorkAsync(EnvironmentsApiHost.TenantA)).Destroyed);
+        Assert.Single(host.Engine.Destroyed);
+    }
+
+    [Fact]
+    public async Task Tenant_B_can_neither_read_list_nor_destroy_an_environment_of_tenant_A()
+    {
+        await using var host = new EnvironmentsApiHost();
+        var (id, _) = await CreateAsync(host, EnvironmentsApiHost.AdminA, EnvironmentsApiHost.TenantA);
+        var row = new Uri($"/api/v1/environments/{id}", UriKind.Relative);
+        using var b = host.Client(EnvironmentsApiHost.AdminB, EnvironmentsApiHost.TenantB);
+        using (var read = await b.GetAsync(row))
+        {
+            Assert.Equal(HttpStatusCode.NotFound, read.StatusCode);
+        }
+
+        using (var list = await b.GetAsync(Environments))
+        {
+            Assert.Equal(HttpStatusCode.OK, list.StatusCode);
+            Assert.Equal(0, (await EnvironmentsApiHost.ReadAsync(list)).GetProperty("items").GetArrayLength());
+        }
+
+        using var destroy = new HttpRequestMessage(HttpMethod.Post, new Uri($"/api/v1/environments/{id}/destroy", UriKind.Relative));
+        destroy.Headers.TryAddWithoutValidation("If-Match", "*");
+        using var destroyed = await b.SendAsync(destroy);
+        Assert.Equal(HttpStatusCode.NotFound, destroyed.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_person_without_the_permission_is_refused()
+    {
+        await using var host = new EnvironmentsApiHost();
+        using var client = host.Client(EnvironmentsApiHost.NoRoleA, EnvironmentsApiHost.TenantA);
+        using (var list = await client.GetAsync(Environments))
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, list.StatusCode);
+        }
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, Environments) { Content = EnvironmentsApiHost.Json(Body()) };
+        request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+        using var create = await client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.Forbidden, create.StatusCode);
+    }
+}

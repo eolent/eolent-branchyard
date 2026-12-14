@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Branchyard.Environments.Api</RootNamespace>
+    <Description>The Environments module: its manifest, its registration and its operations.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Eolent.Kernel.AspNetCore" />
+    <PackageReference Include="Eolent.Kernel" />
+    <PackageReference Include="Eolent.Kernel.Http" />
+    <PackageReference Include="Eolent.Architecture" PrivateAssets="all" ExcludeAssets="compile;runtime" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="module.json" />
+    <EmbeddedResource Include="i18n\*.json" LogicalName="i18n/%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Branchyard.Environments.Application\Branchyard.Environments.Application.csproj" />
+    <ProjectReference Include="..\Branchyard.Environments.Contracts\Branchyard.Environments.Contracts.csproj" />
+    <ProjectReference Include="..\Branchyard.Environments.Infrastructure\Branchyard.Environments.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>

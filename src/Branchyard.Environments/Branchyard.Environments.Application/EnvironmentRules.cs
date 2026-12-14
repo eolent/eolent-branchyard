@@ -1,0 +1,109 @@
+using System;
+using System.Collections.Generic;
+using FluentValidation;
+
+namespace Branchyard.Environments.Application;
+
+/// <summary>The ref a person chose for one built component (PRD L2): a pull request, a branch by name, or neither for the repository's default branch.</summary>
+/// <param name="Component">The component's name in the template version.</param>
+/// <param name="PullRequestId">A <c>sources</c> pull request, or null.</param>
+/// <param name="Branch">A branch by name, or null. Not together with <paramref name="PullRequestId"/>.</param>
+public sealed record ComponentChoice(string Component, Guid? PullRequestId, string? Branch);
+
+/// <summary>What a client sends to create an environment and deploy it (PRD E1, L1, L2).</summary>
+/// <param name="Name">The name, unique among the environments that are not destroyed (PRD E2).</param>
+/// <param name="TemplateVersionId">A published version of an active template.</param>
+/// <param name="HostName">The host name asked for, or null for the first free one of the pool.</param>
+/// <param name="Components">The refs of the built components; a component that is not listed runs its repository's default branch.</param>
+public sealed record CreateEnvironment(string Name, Guid TemplateVersionId, string? HostName, IReadOnlyList<ComponentChoice>? Components);
+
+/// <summary>What a client sends to deploy an environment again, with the same refs resolved anew or with other ones (PRD L5, D1).</summary>
+/// <param name="Components">The refs of the built components to change; a component that is not listed keeps the ref of the last deployment, resolved to its head now.</param>
+public sealed record RedeployEnvironment(IReadOnlyList<ComponentChoice>? Components);
+
+/// <summary>The kinds of ref of a slot (ERD Slot.refKind).</summary>
+public static class RefKinds
+{
+    /// <summary>The repository's default branch.</summary>
+    public const string DefaultBranch = "defaultBranch";
+
+    /// <summary>A branch by name.</summary>
+    public const string Branch = "branch";
+
+    /// <summary>A pull request's source branch.</summary>
+    public const string PullRequest = "pullRequest";
+}
+
+/// <summary>What one deployment used for one built component (ERD DeploymentSlot): the snapshot of the ref and the commit (PRD D2, ADR 0009 rule 4).</summary>
+/// <param name="Component">The component's name.</param>
+/// <param name="RefKind">See <see cref="RefKinds"/>.</param>
+/// <param name="ProjectId">The <c>sources</c> project.</param>
+/// <param name="ProjectKey"><c>hostKey/repoKey</c>.</param>
+/// <param name="CloneUrl">The clone address.</param>
+/// <param name="Branch">The branch.</param>
+/// <param name="Commit">The commit it resolved to.</param>
+/// <param name="PullRequestId">The pull request, for <see cref="RefKinds.PullRequest"/>.</param>
+/// <param name="PullRequestNumber">Its number.</param>
+/// <param name="PullRequestTitle">Its title.</param>
+public sealed record DeploymentSlot(
+    string Component,
+    string RefKind,
+    Guid ProjectId,
+    string ProjectKey,
+    string CloneUrl,
+    string Branch,
+    string Commit,
+    Guid? PullRequestId = null,
+    int? PullRequestNumber = null,
+    string? PullRequestTitle = null);
+
+/// <summary>The limits of the columns (ERD Environment).</summary>
+public static class EnvironmentLimits
+{
+    /// <summary>The longest name.</summary>
+    public const int Name = 100;
+
+    /// <summary>The longest host name.</summary>
+    public const int HostName = 20;
+
+    /// <summary>The longest stored failure summary.</summary>
+    public const int FailureSummary = 4000;
+
+    /// <summary>The longest observation note.</summary>
+    public const int ObservationNote = 500;
+
+    /// <summary>The longest branch name.</summary>
+    public const int Branch = 255;
+}
+
+/// <summary>The rules of a new environment that need nothing but the request.</summary>
+public sealed class CreateEnvironmentValidator : AbstractValidator<CreateEnvironment>
+{
+    /// <summary>Creates the validator.</summary>
+    public CreateEnvironmentValidator()
+    {
+        RuleFor(static e => e.Name).NotEmpty().MaximumLength(EnvironmentLimits.Name).Must(static n => n is null || n.Trim().Length > 0);
+        RuleFor(static e => e.TemplateVersionId).NotEmpty();
+        RuleFor(static e => e.HostName).MaximumLength(EnvironmentLimits.HostName);
+        RuleForEach(static e => e.Components).SetValidator(new ComponentChoiceValidator());
+    }
+}
+
+/// <summary>The rules of a redeploy that need nothing but the request.</summary>
+public sealed class RedeployEnvironmentValidator : AbstractValidator<RedeployEnvironment>
+{
+    /// <summary>Creates the validator.</summary>
+    public RedeployEnvironmentValidator() => RuleForEach(static e => e.Components).SetValidator(new ComponentChoiceValidator());
+}
+
+/// <summary>One choice: a component, and at most one of a pull request and a branch.</summary>
+public sealed class ComponentChoiceValidator : AbstractValidator<ComponentChoice>
+{
+    /// <summary>Creates the validator.</summary>
+    public ComponentChoiceValidator()
+    {
+        RuleFor(static c => c.Component).NotEmpty().MaximumLength(30);
+        RuleFor(static c => c.Branch).MaximumLength(EnvironmentLimits.Branch);
+        RuleFor(static c => c).Must(static c => c.PullRequestId is null || string.IsNullOrWhiteSpace(c.Branch)).OverridePropertyName("branch");
+    }
+}

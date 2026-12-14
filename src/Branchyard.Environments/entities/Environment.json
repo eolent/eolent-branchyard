@@ -1,0 +1,22 @@
+{
+  "definitionVersion": 2,
+  "module": "Environments",
+  "entity": "Environment",
+  "plural": "Environments",
+  "apiPath": "environments",
+  "idParam": "environmentId",
+  "operationPrefix": "environmentsEnvironments",
+  "fields": [
+    {
+      "name": "name",
+      "type": "string",
+      "required": true,
+      "length": 100
+    }
+  ],
+  "create": true,
+  "update": true,
+  "delete": false,
+  "deletePermission": "Delete",
+  "references": {}
+}

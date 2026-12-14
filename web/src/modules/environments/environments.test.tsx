@@ -1,0 +1,135 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+import { Providers, fakeClient, stubDialogs } from "../../test-support.tsx";
+import { EnvironmentsPage } from "./environments.tsx";
+import { environmentsMessages } from "./index.ts";
+
+afterEach(cleanup);
+stubDialogs();
+
+const deployment = {
+  id: "d1",
+  sequence: 1,
+  reason: "create",
+  state: "failed",
+  requestedAt: "2026-12-14T10:00:00Z",
+  startedAt: "2026-12-14T10:00:30Z",
+  finishedAt: "2026-12-14T10:02:00Z",
+  failureCode: "Environments.Engine.DeployFailed",
+  failureSummary: "The build or the start failed: exit code 1",
+  slots: [
+    { component: "api", refKind: "defaultBranch", projectKey: "ACME/shop-api", branch: "main", commit: "a".repeat(40), pullRequestId: null, pullRequestNumber: null, pullRequestTitle: null },
+    { component: "web", refKind: "pullRequest", projectKey: "ACME/shop-web", branch: "feature/cart", commit: "c".repeat(40), pullRequestId: "pr1", pullRequestNumber: 42, pullRequestTitle: "New cart" },
+  ],
+};
+const environment = {
+  id: "e1",
+  name: "Cart review",
+  hostName: "shopa",
+  templateId: "t1",
+  templateName: "web-shop",
+  templateVersionId: "v1",
+  templateVersionNumber: 3,
+  ownerSubject: "u1",
+  wantedState: "running",
+  observedState: "failed",
+  observedAt: null,
+  observationNote: null,
+  destroyedAt: null,
+  lastDeployment: deployment,
+  links: [{ component: "web", url: "https://web-shopa.preview.example.test" }],
+  version: "v7",
+  createdAt: "2026-12-14T10:00:00Z",
+  updatedAt: "2026-12-14T10:02:00Z",
+};
+const option = {
+  templateId: "t1",
+  templateName: "web-shop",
+  versionId: "v1",
+  versionNumber: 3,
+  freeHostNames: ["shopa", "shopb"],
+  components: [
+    { name: "api", kind: "build", projectId: "p-api", projectKey: "ACME/shop-api", defaultBranch: "main", isExposed: true },
+    { name: "web", kind: "build", projectId: "p-web", projectKey: "ACME/shop-web", defaultBranch: "main", isExposed: true },
+    { name: "cache", kind: "image", projectId: null, projectKey: null, defaultBranch: null, isExposed: false },
+  ],
+};
+const pullRequest = { id: "pr1", projectId: "p-web", number: 42, title: "New cart", sourceBranch: "feature/cart", isFromFork: false };
+const forked = { id: "pr2", projectId: "p-web", number: 43, title: "From a fork", sourceBranch: "x", isFromFork: true };
+const answers = {
+  "GET /api/v1/environments": () => ({ items: [environment], nextCursor: null }),
+  "GET /api/v1/environments/{environmentId}": () => environment,
+  "GET /api/v1/environment-options": () => ({ items: [option] }),
+  "GET /api/v1/pull-requests": (options: Record<string, unknown> | undefined) =>
+    (options?.filter as { projectId?: string } | undefined)?.projectId === "p-web" ? { items: [pullRequest, forked], nextCursor: null } : { items: [], nextCursor: null },
+};
+const all = ["Environments.Environments.Read", "Environments.Environments.Create", "Environments.Environments.ChangeOwn"];
+
+function show(client: ReturnType<typeof fakeClient>["client"], permissions: readonly string[]) {
+  render(
+    <Providers client={client} permissions={permissions} messages={environmentsMessages.en}>
+      <EnvironmentsPage />
+    </Providers>,
+  );
+}
+
+describe("the Environments screen", () => {
+  it("lists the environments with their host name, template version and state", async () => {
+    const { client } = fakeClient(answers);
+    show(client, all);
+    expect(await screen.findByRole("link", { name: "Cart review" })).toBeTruthy();
+    expect(screen.getByText("web-shop v3")).toBeTruthy();
+    expect(screen.getByText("Failed")).toBeTruthy();
+  });
+
+  it("offers no New environment without the permission", async () => {
+    const { client } = fakeClient(answers);
+    show(client, ["Environments.Environments.Read"]);
+    await screen.findByRole("link", { name: "Cart review" });
+    expect(screen.queryByRole("button", { name: "New environment" })).toBeNull();
+  });
+
+  it("deploys a template version with a pull request for one component and a typed branch for another", async () => {
+    const { client, calls } = fakeClient({ ...answers, "POST /api/v1/environments": () => environment });
+    show(client, all);
+    fireEvent.click(await screen.findByRole("button", { name: "New environment" }));
+    fireEvent.change(await screen.findByLabelText("Name"), { target: { value: " Cart review " } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Host name" }), { target: { value: "shopb" } });
+    await screen.findByRole("option", { name: "#42 New cart (feature/cart)" });
+    expect(screen.queryByRole("option", { name: /From a fork/ })).toBeNull();
+    expect(screen.queryByRole("combobox", { name: "Branch of cache" })).toBeNull();
+    fireEvent.change(screen.getByRole("combobox", { name: "Branch of web" }), { target: { value: "pr:pr1" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Branch of api" }), { target: { value: "branch" } });
+    fireEvent.change(screen.getByLabelText("Branch name of api"), { target: { value: "feature/x " } });
+    fireEvent.click(screen.getByRole("button", { name: "Deploy" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
+    const post = calls.find((c) => c.method === "POST");
+    expect(post?.options?.body).toEqual({
+      name: "Cart review",
+      templateVersionId: "v1",
+      hostName: "shopb",
+      components: [
+        { component: "api", pullRequestId: null, branch: "feature/x" },
+        { component: "web", pullRequestId: "pr1", branch: null },
+      ],
+    });
+    expect((post?.options?.headers as Record<string, string>)["Idempotency-Key"]).toBeTruthy();
+  });
+
+  it("shows the last deployment with its refs and its error text, and destroys after a confirmation", async () => {
+    const { client, calls } = fakeClient({ ...answers, "POST /api/v1/environments/{environmentId}/destroy": () => ({ ...environment, wantedState: "destroyed" }) });
+    show(client, all);
+    fireEvent.click(await screen.findByRole("link", { name: "Cart review" }));
+    expect(await screen.findByText("The build or the start failed: exit code 1")).toBeTruthy();
+    expect(screen.getByText(`web: #42 (feature/cart) @ ${"c".repeat(12)}`)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "web: https://web-shopa.preview.example.test" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Destroy" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Destroy" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
+    const post = calls.find((c) => c.method === "POST");
+    expect(post?.options?.path).toEqual({ environmentId: "e1" });
+    expect((post?.options?.headers as Record<string, string>)["If-Match"]).toBe('"v7"');
+  });
+});

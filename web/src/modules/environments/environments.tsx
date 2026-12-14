@@ -1,0 +1,433 @@
+// The Environments screen: the list of environments, the form that deploys a new one from a published template version (a branch or an open pull request per built component), and the detail of one
+// with its state, its last deployment, the error text of a failure and Destroy.
+import { useState } from "react";
+import type { ReactNode } from "react";
+import { ifMatch } from "@eolent/api-client";
+import { Allowed } from "@eolent/core/react";
+import { ProblemAlert, RecordLink, useAsk, useCreateRequest, useDate, useGridLabels, useSelectedRecord, useT } from "@eolent/shell";
+import { useChange, useList, useResource } from "@eolent/shell/data";
+import { Badge, Button, DataGrid, EmptyState, FormField, Input, LoadMore, Page, Section, Select, Spinner, Stack, Toolbar } from "@eolent/ui";
+import type { GridColumn } from "@eolent/ui";
+import { useAppClient } from "../../client-context.tsx";
+
+/** The states the API uses; an unknown one is shown as it is. */
+const knownStates = new Set(["unknown", "creating", "running", "degraded", "stopped", "failed", "destroyed", "queued", "building", "succeeded", "cancelled"]);
+
+function stateLabel(t: (key: string) => string, state: string): string {
+  return knownStates.has(state) ? t(`environments.state.${state}`) : state;
+}
+
+/** The environments: a list, the New environment form, and the detail of the selected one (`/environments/<id>`). */
+export function EnvironmentsPage(): ReactNode {
+  const t = useT();
+  const client = useAppClient();
+  const date = useDate();
+  const labels = useGridLabels();
+  const [selected, setSelected] = useSelectedRecord("/environments");
+  const [creating, setCreating] = useState(false);
+  useCreateRequest(() => {
+    setCreating(true);
+  });
+  const list = useList((cursor, signal) => client.get("/api/v1/environments", { query: { limit: 25, ...(cursor === undefined ? {} : { cursor }) }, signal }), [client]);
+  type Row = (typeof list.items)[number];
+  const columns: GridColumn<Row>[] = [
+    {
+      id: "name",
+      header: t("environments.field.name"),
+      hideable: false,
+      cell: (environment) => (
+        <RecordLink
+          base="/environments"
+          id={environment.id}
+          variant="ghost"
+          size="sm"
+          onSelect={() => {
+            setSelected(environment.id);
+          }}
+        >
+          {environment.name}
+        </RecordLink>
+      ),
+    },
+    { id: "hostName", header: t("environments.field.hostName"), cell: (environment) => environment.hostName },
+    { id: "template", header: t("environments.field.template"), cell: (environment) => `${environment.templateName} v${String(environment.templateVersionNumber)}` },
+    { id: "state", header: t("environments.field.state"), cell: (environment) => <Badge>{stateLabel(t, environment.observedState)}</Badge> },
+    { id: "created", header: t("environments.field.created"), cell: (environment) => date(environment.createdAt) },
+  ];
+  const detail = creating ? (
+    <NewEnvironment
+      onClose={() => {
+        setCreating(false);
+      }}
+      onCreated={(id) => {
+        setCreating(false);
+        list.reload();
+        setSelected(id);
+      }}
+    />
+  ) : selected === undefined ? null : (
+    <EnvironmentDetail
+      key={selected}
+      id={selected}
+      onChanged={list.reload}
+      onClose={() => {
+        setSelected(undefined);
+      }}
+    />
+  );
+  return (
+    <Page title={t("environments.title")} detail={detail}>
+      <Toolbar>
+        <Allowed permission="Environments.Environments.Create">
+          <Button
+            onClick={() => {
+              setSelected(undefined);
+              setCreating(true);
+            }}
+          >
+            {t("environments.new")}
+          </Button>
+        </Allowed>
+        <Button variant="outline" onClick={list.reload}>
+          {t("environments.reload")}
+        </Button>
+      </Toolbar>
+      {list.problem === undefined ? null : <ProblemAlert problem={list.problem} onRetry={list.reload} />}
+      <DataGrid
+        columns={columns}
+        rows={list.items}
+        getRowId={(environment) => environment.id}
+        labels={labels}
+        selectedId={selected}
+        loading={list.loading}
+        empty={list.problem === undefined ? <EmptyState>{t("environments.none")}</EmptyState> : undefined}
+      />
+      <LoadMore hasMore={list.hasMore} loading={list.loading} onMore={list.more} label={t("environments.more")} loadingLabel={t("shell.loading")} />
+    </Page>
+  );
+}
+
+/** What is chosen for one built component: its default branch, a typed branch, or an open pull request. */
+interface Choice {
+  readonly kind: "default" | "branch" | "pullRequest";
+  readonly branch: string;
+  readonly pullRequestId: string;
+}
+
+const defaultChoice: Choice = { kind: "default", branch: "", pullRequestId: "" };
+
+/** The Deploy form: a published template version, a host name (or the first free one) and a ref per built component. */
+function NewEnvironment(props: { readonly onClose: () => void; readonly onCreated: (id: string) => void }): ReactNode {
+  const t = useT();
+  const client = useAppClient();
+  const change = useChange();
+  const options = useResource((signal) => client.get("/api/v1/environment-options", { signal }), [client]);
+  const [name, setName] = useState("");
+  const [versionId, setVersionId] = useState("");
+  const [hostName, setHostName] = useState("");
+  const [choices, setChoices] = useState<Readonly<Record<string, Choice>>>({});
+  if (options.result.state === "loading") {
+    return <Spinner label={t("shell.loading")} />;
+  }
+  if (options.result.state === "failed") {
+    return <ProblemAlert problem={options.result.problem} onRetry={options.reload} />;
+  }
+  const offered = options.result.value.items;
+  const version = offered.find((option) => option.versionId === versionId) ?? offered[0];
+  const built = version === undefined ? [] : version.components.filter((component) => component.kind === "build");
+  const choiceOf = (component: string): Choice => choices[component] ?? defaultChoice;
+  const setChoice = (component: string, choice: Partial<Choice>): void => {
+    setChoices((all) => ({ ...all, [component]: { ...(all[component] ?? defaultChoice), ...choice } }));
+  };
+  const close = (
+    <Button variant="outline" size="sm" onClick={props.onClose}>
+      {t("environments.close")}
+    </Button>
+  );
+  if (version === undefined) {
+    return (
+      <Section title={t("environments.new")} actions={close}>
+        <EmptyState>{t("environments.noVersions")}</EmptyState>
+      </Section>
+    );
+  }
+  const components = built
+    .map((component) => ({ component: component.name, choice: choiceOf(component.name) }))
+    .filter(({ choice }) => choice.kind !== "default")
+    .map(({ component, choice }) =>
+      choice.kind === "pullRequest" ? { component, pullRequestId: choice.pullRequestId, branch: null } : { component, pullRequestId: null, branch: choice.branch.trim() },
+    );
+  return (
+    <Section title={t("environments.new")} actions={close}>
+      <form
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          void change
+            .run(
+              (idempotencyKey) =>
+                client.post("/api/v1/environments", {
+                  body: { name: name.trim(), templateVersionId: version.versionId, hostName: hostName === "" ? null : hostName, components },
+                  headers: { "Idempotency-Key": idempotencyKey },
+                }),
+              { create: true, success: t("environments.deployed") },
+            )
+            .then((created) => {
+              if (created !== undefined) props.onCreated(created.id);
+            });
+        }}
+      >
+        <Stack>
+          <FormField htmlFor="env-name" label={t("environments.field.name")} error={change.fields.name}>
+            <Input
+              id="env-name"
+              value={name}
+              maxLength={100}
+              required
+              onChange={(event) => {
+                setName(event.target.value);
+              }}
+            />
+          </FormField>
+          <FormField htmlFor="env-version" label={t("environments.field.template")}>
+            <Select
+              id="env-version"
+              value={version.versionId}
+              onChange={(event) => {
+                setVersionId(event.target.value);
+                setHostName("");
+                setChoices({});
+              }}
+            >
+              {offered.map((option) => (
+                <option key={option.versionId} value={option.versionId}>
+                  {`${option.templateName} v${String(option.versionNumber)}`}
+                </option>
+              ))}
+            </Select>
+          </FormField>
+          <FormField htmlFor="env-host" label={t("environments.field.hostName")} error={change.fields.hostName}>
+            <Select
+              id="env-host"
+              value={hostName}
+              onChange={(event) => {
+                setHostName(event.target.value);
+              }}
+            >
+              <option value="">{t("environments.firstFree")}</option>
+              {version.freeHostNames.map((host) => (
+                <option key={host} value={host}>
+                  {host}
+                </option>
+              ))}
+            </Select>
+          </FormField>
+          {built.map((component) => (
+            <ComponentRef
+              key={`${version.versionId}-${component.name}`}
+              name={component.name}
+              projectId={component.projectId ?? ""}
+              defaultBranch={component.defaultBranch ?? ""}
+              choice={choiceOf(component.name)}
+              onChange={(choice) => {
+                setChoice(component.name, choice);
+              }}
+            />
+          ))}
+          {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
+          <Button type="submit" disabled={change.pending || name.trim() === ""}>
+            {t(change.pending ? "environments.deploying" : "environments.deploy")}
+          </Button>
+        </Stack>
+      </form>
+    </Section>
+  );
+}
+
+/** The ref of one built component: the default branch, a branch typed by name, or one of the open pull requests the sources module lists for its project. */
+function ComponentRef(props: {
+  readonly name: string;
+  readonly projectId: string;
+  readonly defaultBranch: string;
+  readonly choice: Choice;
+  readonly onChange: (choice: Partial<Choice>) => void;
+}): ReactNode {
+  const t = useT();
+  const client = useAppClient();
+  const pullRequests = useResource(
+    (signal) => client.get("/api/v1/pull-requests", { query: { limit: 100 }, filter: { state: "open", projectId: props.projectId }, signal }),
+    [client, props.projectId],
+  );
+  const open = pullRequests.result.state === "done" ? pullRequests.result.value.items.filter((pullRequest) => !pullRequest.isFromFork) : [];
+  const id = `env-ref-${props.name}`;
+  const value = props.choice.kind === "pullRequest" ? `pr:${props.choice.pullRequestId}` : props.choice.kind;
+  return (
+    <FormField htmlFor={id} label={t("environments.component", { component: props.name })}>
+      <Stack direction="horizontal">
+        <Select
+          id={id}
+          value={value}
+          onChange={(event) => {
+            const chosen = event.target.value;
+            if (chosen.startsWith("pr:")) props.onChange({ kind: "pullRequest", pullRequestId: chosen.slice(3) });
+            else props.onChange({ kind: chosen === "branch" ? "branch" : "default" });
+          }}
+        >
+          <option value="default">{t("environments.defaultBranch", { branch: props.defaultBranch })}</option>
+          <option value="branch">{t("environments.typedBranch")}</option>
+          {open.map((pullRequest) => (
+            <option key={pullRequest.id} value={`pr:${pullRequest.id}`}>
+              {`#${String(pullRequest.number)} ${pullRequest.title} (${pullRequest.sourceBranch})`}
+            </option>
+          ))}
+        </Select>
+        {props.choice.kind === "branch" ? (
+          <Input
+            aria-label={t("environments.branchOf", { component: props.name })}
+            value={props.choice.branch}
+            maxLength={255}
+            onChange={(event) => {
+              props.onChange({ branch: event.target.value });
+            }}
+          />
+        ) : null}
+      </Stack>
+    </FormField>
+  );
+}
+
+/** One environment: its state, links, last deployment with the error text of a failure, and Destroy. */
+function EnvironmentDetail(props: { readonly id: string; readonly onChanged: () => void; readonly onClose: () => void }): ReactNode {
+  const t = useT();
+  const client = useAppClient();
+  const date = useDate();
+  const change = useChange();
+  const [ask, dialog] = useAsk();
+  const { result, reload } = useResource((signal) => client.get("/api/v1/environments/{environmentId}", { path: { environmentId: props.id }, signal }), [client, props.id]);
+  if (result.state === "loading") {
+    return <Spinner label={t("shell.loading")} />;
+  }
+  if (result.state === "failed") {
+    return <ProblemAlert problem={result.problem} onRetry={reload} />;
+  }
+  const environment = result.value;
+  const last = environment.lastDeployment;
+  const rows: readonly (readonly [string, string])[] = [
+    [t("environments.field.state"), stateLabel(t, environment.observedState)],
+    [t("environments.field.hostName"), environment.hostName],
+    [t("environments.field.template"), `${environment.templateName} v${String(environment.templateVersionNumber)}`],
+    [t("environments.field.observedAt"), date(environment.observedAt)],
+    [t("environments.field.note"), environment.observationNote ?? ""],
+    [t("environments.field.created"), date(environment.createdAt)],
+    [t("environments.field.destroyed"), date(environment.destroyedAt)],
+  ];
+  const destroying = environment.wantedState === "destroyed";
+  return (
+    <Section
+      title={environment.name}
+      actions={
+        <Stack direction="horizontal">
+          <Button variant="outline" size="sm" onClick={reload}>
+            {t("environments.reload")}
+          </Button>
+          {destroying ? null : (
+            <Allowed permission="Environments.Environments.ChangeOwn">
+              <Button
+                variant="destructive"
+                size="sm"
+                disabled={change.pending}
+                onClick={() => {
+                  ask(
+                    {
+                      title: t("environments.destroy.title", { name: environment.name }),
+                      detail: t("environments.destroy.detail"),
+                      confirmLabel: t("environments.destroy"),
+                      cancelLabel: t("environments.cancel"),
+                      destructive: true,
+                    },
+                    () => {
+                      void change
+                        .run(
+                          () =>
+                            client.post("/api/v1/environments/{environmentId}/destroy", {
+                              path: { environmentId: environment.id },
+                              headers: { "If-Match": ifMatch(environment) },
+                            }),
+                          { success: t("environments.destroyRequested") },
+                        )
+                        .then((done) => {
+                          if (done === undefined) return;
+                          reload();
+                          props.onChanged();
+                        });
+                    },
+                  );
+                }}
+              >
+                {t("environments.destroy")}
+              </Button>
+            </Allowed>
+          )}
+          <Button variant="outline" size="sm" onClick={props.onClose}>
+            {t("environments.close")}
+          </Button>
+        </Stack>
+      }
+    >
+      {dialog}
+      {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
+      <dl>
+        {rows.map(([label, value]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+      {environment.links === undefined || environment.links === null || environment.links.length === 0 || destroying ? null : (
+        <ul aria-label={t("environments.links")}>
+          {environment.links.map((link) => (
+            <li key={link.component}>
+              <a href={link.url} target="_blank" rel="noopener noreferrer">
+                {`${link.component}: ${link.url}`}
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+      {last === undefined || last === null ? null : (
+        <Section title={t("environments.lastDeployment", { sequence: last.sequence })}>
+          <dl>
+            <div>
+              <dt>{t("environments.field.state")}</dt>
+              <dd>
+                <Badge>{stateLabel(t, last.state)}</Badge>
+              </dd>
+            </div>
+            <div>
+              <dt>{t("environments.field.requested")}</dt>
+              <dd>{date(last.requestedAt)}</dd>
+            </div>
+            <div>
+              <dt>{t("environments.field.finished")}</dt>
+              <dd>{date(last.finishedAt)}</dd>
+            </div>
+          </dl>
+          <ul aria-label={t("environments.refs")}>
+            {last.slots.map((slot) => (
+              <li key={slot.component}>
+                {`${slot.component}: ${slot.pullRequestNumber === null || slot.pullRequestNumber === undefined ? slot.branch : `#${String(slot.pullRequestNumber)} (${slot.branch})`} @ ${slot.commit.slice(0, 12)}`}
+              </li>
+            ))}
+          </ul>
+          {last.failureSummary === null || last.failureSummary === undefined ? null : (
+            <div role="alert">
+              <strong>{last.failureCode ?? ""}</strong>
+              <pre style={{ whiteSpace: "pre-wrap" }}>{last.failureSummary}</pre>
+            </div>
+          )}
+        </Section>
+      )}
+    </Section>
+  );
+}

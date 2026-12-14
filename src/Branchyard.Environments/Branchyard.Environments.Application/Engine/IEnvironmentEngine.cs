@@ -1,0 +1,72 @@
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace Branchyard.Environments.Application.Engine;
+
+/// <summary>One clone the engine makes for a built component: the repository at exactly one commit, in its own directory.</summary>
+/// <param name="Name">The engine's name for the clone (unique per environment and component).</param>
+/// <param name="CloneUrl">The repository's clone address, as <c>sources</c> knows it.</param>
+/// <param name="Branch">The branch the commit was resolved from.</param>
+/// <param name="Commit">The commit to check out.</param>
+/// <param name="Directory">The absolute directory on the server the clone goes to; the rendering builds from it.</param>
+public sealed record EngineClone(string Name, string CloneUrl, string Branch, string Commit, string Directory);
+
+/// <summary>What the engine is asked to run for one deployment.</summary>
+/// <param name="StackName">The engine's name for the environment's running files.</param>
+/// <param name="ComposeText">The rendering, with the real secret values.</param>
+/// <param name="Clones">The clones to make before the build, one per built component.</param>
+public sealed record EngineDeployment(string StackName, string ComposeText, IReadOnlyList<EngineClone> Clones);
+
+/// <summary>How a deployment at the engine ended.</summary>
+/// <param name="Succeeded">Whether the clones, the build and the start all succeeded.</param>
+/// <param name="FailureCode">A stable code when it failed.</param>
+/// <param name="FailureText">The engine's error text when it failed (redacted by the caller before it is stored).</param>
+/// <param name="EngineUpdateId">The engine's record of the run that ended it.</param>
+public sealed record EngineOutcome(bool Succeeded, string? FailureCode, string? FailureText, string? EngineUpdateId);
+
+/// <summary>A failure to talk to the engine (unreachable, refused, not configured, an answer that cannot be read). The message is for the record; it never holds a credential.</summary>
+public sealed class EngineException : Exception
+{
+    /// <summary>Creates the failure.</summary>
+    public EngineException(string code, string message, Exception? innerException = null)
+        : base(message, innerException) => Code = code;
+
+    /// <summary>Creates the failure with the default code.</summary>
+    public EngineException()
+        : this("Environments.Engine.Failed", "The engine failed.")
+    {
+    }
+
+    /// <summary>Creates the failure with the default code.</summary>
+    public EngineException(string message)
+        : this("Environments.Engine.Failed", message)
+    {
+    }
+
+    /// <summary>Creates the failure with the default code.</summary>
+    public EngineException(string message, Exception innerException)
+        : this("Environments.Engine.Failed", message, innerException)
+    {
+    }
+
+    /// <summary>A stable code.</summary>
+    public string Code { get; } = "Environments.Engine.Failed";
+}
+
+/// <summary>
+/// The container engine (module map section 5): one interface, one implementation per engine (Komodo first). The engine clones, builds and runs; Branchyard decides what. Every call is safe to repeat:
+/// a clone or a stack that exists is replaced, a removal of something that is gone succeeds.
+/// </summary>
+public interface IEnvironmentEngine
+{
+    /// <summary>Makes the clones, writes the stack and deploys it (build included), and waits until the engine says how it ended.</summary>
+    Task<EngineOutcome> DeployAsync(EngineDeployment deployment, CancellationToken cancellationToken);
+
+    /// <summary>Stops and removes the stack's containers, then the stack and the clones (PRD E6).</summary>
+    Task DestroyAsync(string stackName, IReadOnlyList<string> cloneNames, CancellationToken cancellationToken);
+
+    /// <summary>The engine's state of the stack, one of <see cref="Domain.ObservedStates"/>.</summary>
+    Task<string> GetStateAsync(string stackName, CancellationToken cancellationToken);
+}
