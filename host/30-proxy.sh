@@ -73,6 +73,17 @@ services:
     volumes:
       - ./acme:/acme
     networks: [socket, branchyard-proxy]
+    # Traefik asks for a certificate only when a router uses it: this router
+    # (a host nothing else serves, answered by the internal no-op service)
+    # makes it request the wildcard at once, before any environment exists.
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.wildcard-cert.rule=Host(\`certificate.$DOMAIN\`)
+      - traefik.http.routers.wildcard-cert.entrypoints=websecure
+      - traefik.http.routers.wildcard-cert.service=noop@internal
+      - traefik.http.routers.wildcard-cert.tls.certresolver=le
+      - traefik.http.routers.wildcard-cert.tls.domains[0].main=$DOMAIN
+      - traefik.http.routers.wildcard-cert.tls.domains[0].sans=*.$DOMAIN
 
 networks:
   socket:
