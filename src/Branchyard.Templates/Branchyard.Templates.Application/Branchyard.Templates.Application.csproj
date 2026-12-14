@@ -11,6 +11,7 @@
     <PackageReference Include="YamlDotNet" />
     <PackageReference Include="Eolent.Architecture" PrivateAssets="all" ExcludeAssets="compile;runtime" />
     <ProjectReference Include="..\Branchyard.Templates.Contracts\Branchyard.Templates.Contracts.csproj" />
+    <ProjectReference Include="..\..\Branchyard.Sources\Branchyard.Sources.Contracts\Branchyard.Sources.Contracts.csproj" />
     <ProjectReference Include="..\Branchyard.Templates.Domain\Branchyard.Templates.Domain.csproj" />
   </ItemGroup>
 

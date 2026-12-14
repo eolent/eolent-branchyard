@@ -98,6 +98,47 @@ public sealed class TemplateVersion : ITenantScoped, IVersioned
         Components.AddRange(components);
         UpdatedAt = now;
     }
+
+    /// <summary>Freezes the draft (PRD V3): it gets its number, the digest of its text and the time. <paramref name="projects"/> maps a component's name to the <c>sources</c> project it resolved to (PRD C3).</summary>
+    public void Publish(int number, string digest, IReadOnlyDictionary<string, Guid> projects, DateTimeOffset now)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(digest);
+        ArgumentNullException.ThrowIfNull(projects);
+        if (!IsDraft)
+        {
+            throw new InvalidOperationException("Only a draft can be published.");
+        }
+
+        if (ErrorCount != 0 || DatabaseEngine is null)
+        {
+            throw new InvalidOperationException("A draft with errors cannot be published.");
+        }
+
+        foreach (var component in Components.Where(static c => c.Kind == "build"))
+        {
+            component.ProjectId = projects[component.Name];
+            component.UpdatedAt = now;
+        }
+
+        State = VersionState.Published;
+        Number = number;
+        DefinitionDigest = digest;
+        PublishedAt = now;
+        UpdatedAt = now;
+    }
+
+    /// <summary>Retires a published version (PRD V4): no new environment may start from it. Nothing leaves <c>retired</c>.</summary>
+    public void Retire(DateTimeOffset now)
+    {
+        if (State != VersionState.Published)
+        {
+            throw new InvalidOperationException("Only a published version can be retired.");
+        }
+
+        State = VersionState.Retired;
+        RetiredAt = now;
+        UpdatedAt = now;
+    }
 }
 
 /// <summary>One component of a version (ERD "Component"): the parsed form of the text, kept so it can be queried.</summary>

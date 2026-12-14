@@ -67,7 +67,7 @@ public sealed class TemplateServiceTests
         public Guid NewId() => Guid.CreateVersion7();
     }
 
-    private sealed class Outbox : IOutbox
+    internal sealed class Outbox : IOutbox
     {
         private readonly List<EventEnvelope> _pending = [];
 

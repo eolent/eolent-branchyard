@@ -4,6 +4,11 @@
   "version": "0.2.0-alpha.8",
   "displayName": "Templates",
   "description": "Keeps the descriptions of the systems Branchyard can run: templates, their host-name pools and, in later builds, their checked and frozen versions. Offers them to other modules through its Contracts.",
+  "dependencies": [
+    {
+      "name": "sources"
+    }
+  ],
   "permissions": [
     {
       "name": "Templates.Templates",
@@ -36,6 +41,16 @@
     {
       "name": "Templates.Versions.Edit",
       "displayName": "Save and discard the draft of a template",
+      "parent": "Templates.Versions"
+    },
+    {
+      "name": "Templates.Versions.Publish",
+      "displayName": "Publish a draft",
+      "parent": "Templates.Versions"
+    },
+    {
+      "name": "Templates.Versions.Retire",
+      "displayName": "Retire a published version",
       "parent": "Templates.Versions"
     }
   ],
@@ -76,6 +91,24 @@
       "path": "/api/v1/template-versions/{versionId}",
       "description": "Replace the text of a draft; it is checked and saved even with errors.",
       "permission": "Templates.Versions.Edit",
+      "tenancy": "tenantScoped",
+      "entity": "TemplateVersion"
+    },
+    {
+      "operationId": "templatesVersionsPublish",
+      "method": "POST",
+      "path": "/api/v1/template-versions/{versionId}/publish",
+      "description": "Publish a draft without errors: every repository must resolve to one active project; the version is frozen with its number and digest.",
+      "permission": "Templates.Versions.Publish",
+      "tenancy": "tenantScoped",
+      "entity": "TemplateVersion"
+    },
+    {
+      "operationId": "templatesVersionsRetire",
+      "method": "POST",
+      "path": "/api/v1/template-versions/{versionId}/retire",
+      "description": "Retire a published version: no new environment may start from it; it is kept.",
+      "permission": "Templates.Versions.Retire",
       "tenancy": "tenantScoped",
       "entity": "TemplateVersion"
     },
@@ -176,6 +209,18 @@
       "direction": "publishes",
       "entity": "Template",
       "description": "A template was reactivated."
+    },
+    {
+      "name": "templates.version.published",
+      "direction": "publishes",
+      "entity": "TemplateVersion",
+      "description": "A version was published: it has its number and digest and can never change."
+    },
+    {
+      "name": "templates.version.retired",
+      "direction": "publishes",
+      "entity": "TemplateVersion",
+      "description": "A version was retired: no new environment may start from it."
     }
   ]
 }

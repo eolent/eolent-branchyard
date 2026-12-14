@@ -1,12 +1,16 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using Branchyard.Sources.Contracts;
 using Branchyard.Templates.Application.Checking;
 using Branchyard.Templates.Domain;
 using Eolent.Kernel.Errors;
 using Eolent.Kernel.Identifiers;
+using Eolent.Kernel.Outbox;
 using Eolent.Kernel.Persistence;
 
 namespace Branchyard.Templates.Application;
@@ -44,17 +48,21 @@ public sealed class TemplateVersionService
     private readonly IIdGenerator _ids;
     private readonly TimeProvider _time;
     private readonly CheckerLimits _limits;
+    private readonly IProjectLookup _projects;
+    private readonly IOutbox _outbox;
 
     /// <summary>Creates the service.</summary>
-    public TemplateVersionService(ITemplateVersionStore versions, ITemplateStore templates, IUnitOfWork unit, IIdGenerator ids, TimeProvider time, CheckerLimits limits)
+    public TemplateVersionService(ITemplateVersionStore versions, ITemplateStore templates, IUnitOfWork unit, IIdGenerator ids, TimeProvider time, CheckerLimits limits, IProjectLookup projects, IOutbox outbox)
     {
+        ArgumentNullException.ThrowIfNull(projects);
+        ArgumentNullException.ThrowIfNull(outbox);
         ArgumentNullException.ThrowIfNull(versions);
         ArgumentNullException.ThrowIfNull(templates);
         ArgumentNullException.ThrowIfNull(unit);
         ArgumentNullException.ThrowIfNull(ids);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(limits);
-        (_versions, _templates, _unit, _ids, _time, _limits) = (versions, templates, unit, ids, time, limits);
+        (_versions, _templates, _unit, _ids, _time, _limits, _projects, _outbox) = (versions, templates, unit, ids, time, limits, projects, outbox);
     }
 
     /// <summary>Starts the draft of a template (PRD V1, V2, V5). A deactivated template accepts no new version (T2).</summary>
@@ -152,6 +160,93 @@ public sealed class TemplateVersionService
         RequireDraft(version);
         _versions.Remove(version);
         await CommitAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Publishes a draft (PRD V3): the text is checked again against the template's current pool, every build component's repository is resolved through
+    /// <c>sources</c> to one active project (PRD C3), and the version is frozen with the next number and the SHA-256 of its exact text. Any error refuses it and changes nothing.
+    /// The caller has already checked the version (PRD X1). There is one draft per template, so two publishes cannot race for a number; the unique index is the backstop.
+    /// </summary>
+    public async Task<VersionView> PublishAsync(TemplateVersion version, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(version);
+        RequireDraft(version);
+        var template = await _templates.GetAsync(version.TemplateId, cancellationToken).ConfigureAwait(false) ?? throw EolentException.NotFound();
+        if (!template.IsActive)
+        {
+            throw EolentException.Of("Templates.Template.Deactivated", 409);
+        }
+
+        var check = TemplateChecker.Check(version.DefinitionText, template.HostNames.Count, _limits);
+        if (!check.IsValid)
+        {
+            throw new EolentValidationException([.. check.Errors.Select(static e => new ValidationItem(e.Code, Pointer(e.Path)))]);
+        }
+
+        var projects = new Dictionary<string, Guid>(StringComparer.Ordinal);
+        var errors = new List<ValidationItem>();
+        foreach (var component in check.Definition!.Components.Where(static c => c.Kind == "build"))
+        {
+            var (hostKey, repoKey) = SplitProjectKey(component.ProjectKey!);
+            var resolution = await _projects.ResolveByKeyAsync(hostKey, repoKey, null, cancellationToken).ConfigureAwait(false);
+            var path = $"/components/{component.Name}/project";
+            switch (resolution)
+            {
+                case { Outcome: ProjectResolutionOutcome.Found, Project: { State: "active" } project }:
+                    projects[component.Name] = project.Id;
+                    break;
+                case { Outcome: ProjectResolutionOutcome.Found }:
+                    errors.Add(new ValidationItem("Templates.Publish.ProjectDeactivated", path));
+                    break;
+                case { Outcome: ProjectResolutionOutcome.Ambiguous }:
+                    errors.Add(new ValidationItem("Templates.Publish.ProjectAmbiguous", path));
+                    break;
+                default:
+                    errors.Add(new ValidationItem("Templates.Publish.ProjectNotFound", path));
+                    break;
+            }
+        }
+
+        if (errors.Count > 0)
+        {
+            throw new EolentValidationException(errors);
+        }
+
+        var now = _time.GetUtcNow();
+        if (version.ErrorCount != 0)
+        {
+            // The pool grew since the last save: the stored check is brought up to date before it is frozen.
+            Apply(version, version.DefinitionText, template.HostNames.Count, now);
+        }
+
+        var number = await _versions.LastNumberAsync(version.TemplateId, cancellationToken).ConfigureAwait(false) + 1;
+        version.Publish(number, Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(version.DefinitionText))), projects, now);
+        _outbox.Publish(TemplatesEvents.VersionPublished, new VersionEventData(version.TemplateId, version.Id, number), version.Id.ToString());
+        await CommitAsync(cancellationToken).ConfigureAwait(false);
+        return new VersionView(version, []);
+    }
+
+    /// <summary>Retires a published version (PRD V4). A draft or an already retired version is refused; the version is kept.</summary>
+    public async Task<VersionView> RetireAsync(TemplateVersion version, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(version);
+        if (version.State != VersionState.Published)
+        {
+            throw EolentException.Of("Templates.Version.NotPublished", 409, ("state", version.State));
+        }
+
+        version.Retire(_time.GetUtcNow());
+        _outbox.Publish(TemplatesEvents.VersionRetired, new VersionEventData(version.TemplateId, version.Id, version.Number!.Value), version.Id.ToString());
+        await CommitAsync(cancellationToken).ConfigureAwait(false);
+        return new VersionView(version, []);
+    }
+
+    private static string Pointer(string path) => path.Length == 0 ? string.Empty : "/" + path.Replace('.', '/');
+
+    private static (string HostKey, string RepoKey) SplitProjectKey(string key)
+    {
+        var slash = key.IndexOf('/', StringComparison.Ordinal);
+        return (key[..slash], key[(slash + 1)..]);
     }
 
     private static void RequireDraft(TemplateVersion version)

@@ -17,6 +17,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\src\Branchyard.Sources\Branchyard.Sources\Branchyard.Sources.csproj" />
     <ProjectReference Include="..\..\src\Branchyard.Templates\Branchyard.Templates\Branchyard.Templates.csproj" />
   </ItemGroup>
 

@@ -51,9 +51,10 @@ public sealed class ManifestOperationsTests
         }
 
         var builder = WebApplication.CreateBuilder();
-        builder.Services.AddEolent(b => b.AddModule(new TemplatesModule()));
+        builder.Services.AddEolent(b => b.AddModule(new Branchyard.Sources.Api.SourcesModule()).AddModule(new TemplatesModule()));
         Services(builder.Services);
         using var app = builder.Build();
+        Branchyard.Sources.Api.SourcesEndpoints.MapEolentSources(app);
         app.MapEolentTemplates();
         // An application that maps the access endpoint of the module in its host (app.MapEolentAccess("templates")) maps it here too: it is an operation of the manifest, and the check below reports
         // it as extra when this test does not know it.

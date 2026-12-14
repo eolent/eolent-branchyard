@@ -60,13 +60,16 @@ public sealed class TemplatesApiHost : IAsyncDisposable
         public Task<TenantInfo?> FindBySlugAsync(string slug, CancellationToken cancellationToken) => Task.FromResult(All.FirstOrDefault(t => t.Slug == slug));
     }
 
+    /// <summary>The projects of <c>sources</c> that publishing resolves repositories to (PRD C3): the acme examples are known.</summary>
+    public FakeProjects Projects { get; } = FakeProjects.WithAcme();
+
     /// <summary>Builds and starts the host.</summary>
     public TemplatesApiHost()
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
         builder.Logging.ClearProviders();
-        builder.Services.AddEolent(modules => modules.AddModule(new TemplatesModule()));
+        builder.Services.AddEolent(modules => modules.AddModule(new Branchyard.Sources.Api.SourcesModule()).AddModule(new TemplatesModule()));
         builder.Services.AddEolentTenancy();
         builder.Services.AddSingleton<ITenantDirectory, Tenants>();
         builder.Services.AddEolentAuthorization();
@@ -76,6 +79,7 @@ public sealed class TemplatesApiHost : IAsyncDisposable
         builder.Services.AddSingleton<IGrantStore>(grants);
         builder.Services.AddSingleton<IFeatureOverrideStore, InMemoryFeatureOverrideStore>();
         builder.Services.AddSingleton<ISettingStore, InMemorySettingStore>();
+        builder.Services.AddSingleton<Branchyard.Sources.Contracts.IProjectLookup>(Projects);
         builder.Services.AddEolentSettings();
         builder.Services.AddEolentListQueries();
         var database = Guid.NewGuid().ToString();

@@ -347,5 +347,7 @@ public sealed class PostgreSqlVersionTests(PostgreSqlFixture fixture)
         Assert.Equal(draft.Id, found!.Id);
         Assert.Single(found.Components);
         Assert.Equal([null, 2, 1], list.Select(static v => v.Number));
+        Assert.Equal(2, await store.LastNumberAsync(template.Id, default));
+        Assert.Equal(0, await store.LastNumberAsync(Guid.CreateVersion7(), default));
     }
 }
