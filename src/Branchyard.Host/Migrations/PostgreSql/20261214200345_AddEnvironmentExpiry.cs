@@ -18,8 +18,10 @@ namespace Branchyard.Host.Migrations.PostgreSql
                 nullable: false,
                 defaultValue: new DateTimeOffset(new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)));
 
-            // The environments that exist already get the default life from now, not the year 1 of the column default (which would stop them all at the next run).
-            migrationBuilder.Sql("UPDATE environments_environments SET \"ExpiresAt\" = now() + interval '3 days'");
+            // The environments that exist already get the default life from now (three workdays, the default of Environments.DefaultExpiryWorkdays, counted as a new environment's is), not the year 1 of the
+            // column default (which would stop them all at the next run). A migration cannot read the settings, so an installation that changed the default can extend them afterwards.
+            var expires = Branchyard.Environments.Domain.Workdays.Add(DateTimeOffset.UtcNow, 3).ToString("O", System.Globalization.CultureInfo.InvariantCulture);
+            migrationBuilder.Sql($"UPDATE environments_environments SET \"ExpiresAt\" = '{expires}'");
         }
 
         /// <inheritdoc />

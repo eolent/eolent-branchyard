@@ -140,6 +140,7 @@ public sealed class EnvironmentWorker
     private async Task<int> StopAsync(Environment environment, CancellationToken cancellationToken)
     {
         var stopped = 0;
+        var changed = false;
         try
         {
             var oneTime = EnvironmentService.DefinitionOf(environment).Components.Where(static c => c.IsOneTime).Select(static c => c.Name).ToList();
@@ -151,17 +152,31 @@ public sealed class EnvironmentWorker
                 stopped = 1;
             }
 
-            environment.ObservedState = ObservedStates.Stopped;
-            environment.ObservedAt = _time.GetUtcNow();
-            environment.ObservationNote = null;
+            // An environment that is stopped and observed stopped is left alone: nothing is written on every run for the idle ones.
+            if (stopped == 1 || environment.ObservedState != ObservedStates.Stopped || environment.ObservationNote is not null)
+            {
+                environment.ObservedState = ObservedStates.Stopped;
+                environment.ObservedAt = _time.GetUtcNow();
+                environment.ObservationNote = null;
+                changed = true;
+            }
         }
         catch (EngineException failure)
         {
-            environment.ObservationNote = GeneratedSecrets.Redact("Stop: " + failure.Message, Secrets(environment), EnvironmentLimits.ObservationNote);
+            var note = GeneratedSecrets.Redact("Stop: " + failure.Message, Secrets(environment), EnvironmentLimits.ObservationNote);
+            if (environment.ObservationNote != note)
+            {
+                environment.ObservationNote = note;
+                changed = true;
+            }
         }
 
-        environment.UpdatedAt = _time.GetUtcNow();
-        await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+        if (changed)
+        {
+            environment.UpdatedAt = _time.GetUtcNow();
+            await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+        }
+
         return stopped;
     }
 

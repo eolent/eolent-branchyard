@@ -264,6 +264,25 @@ public sealed class EnvironmentLifecycleTests
 
     [Fact]
     [Trait("requirement", "E4")]
+    public async Task E4_a_stopped_environment_that_the_engine_confirms_stopped_is_not_written_again_every_run()
+    {
+        var (world, environment) = await RunningAsync();
+        await world.Service.StopAsync(environment, CancellationToken.None);
+        await world.Worker.RunAsync(CancellationToken.None);
+        var (updatedAt, observedAt) = (environment.UpdatedAt, environment.ObservedAt);
+        world.Time.Advance(TimeSpan.FromMinutes(5));
+        var commits = world.Unit.Commits;
+
+        await world.Worker.RunAsync(CancellationToken.None);
+
+        Assert.Equal(updatedAt, environment.UpdatedAt);
+        Assert.Equal(observedAt, environment.ObservedAt);
+        Assert.Equal(ObservedStates.Stopped, environment.ObservedState);
+        Assert.True(world.Unit.Commits - commits <= 3, "only the steps that always commit (the interrupted-build cleanup, the expiry step), not one per idle environment");
+    }
+
+    [Fact]
+    [Trait("requirement", "E4")]
     public async Task E4_what_is_wanted_stopped_is_stopped_again_when_the_engine_runs_it()
     {
         var (world, environment) = await RunningAsync();
