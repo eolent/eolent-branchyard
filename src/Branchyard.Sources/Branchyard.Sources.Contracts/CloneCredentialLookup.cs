@@ -58,6 +58,7 @@ public interface ICloneCredentialLookup
     /// <summary>
     /// The clone credential of an active project of an active source. <paramref name="purpose"/> names why, in letters, digits and hyphens (for example <c>review</c>); it goes into the audit entry.
     /// </summary>
+    /// <remarks>It commits the unit of work of the <c>sources</c> module to save its audit entry before it answers, so call it from a scope with no unsaved change of that module.</remarks>
     /// <exception cref="ArgumentException">The purpose is empty, too long or not letters, digits and hyphens.</exception>
     Task<CloneCredentialResult> GetAsync(Guid projectId, string purpose, CancellationToken cancellationToken);
 }
