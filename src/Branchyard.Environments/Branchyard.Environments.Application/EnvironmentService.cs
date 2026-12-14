@@ -15,6 +15,7 @@ using Branchyard.Templates.Contracts;
 using Eolent.Kernel.Authorization;
 using Eolent.Kernel.Errors;
 using Eolent.Kernel.Identifiers;
+using Eolent.Kernel.Outbox;
 using Eolent.Kernel.Persistence;
 using Eolent.Kernel.Validation;
 using Environment = Branchyard.Environments.Domain.Environment;
@@ -63,6 +64,7 @@ public sealed partial class EnvironmentService : IEnvironmentLookup
     private readonly IEnvironmentSecrets _secrets;
     private readonly ICallerAccessor _caller;
     private readonly IPermissionChecker _permissions;
+    private readonly IOutbox _outbox;
 
     /// <summary>Creates the service.</summary>
     public EnvironmentService(
@@ -78,7 +80,8 @@ public sealed partial class EnvironmentService : IEnvironmentLookup
         IEnvironmentsConfiguration configuration,
         IEnvironmentSecrets secrets,
         ICallerAccessor caller,
-        IPermissionChecker permissions)
+        IPermissionChecker permissions,
+        IOutbox outbox)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _unit = unit ?? throw new ArgumentNullException(nameof(unit));
@@ -93,6 +96,7 @@ public sealed partial class EnvironmentService : IEnvironmentLookup
         _secrets = secrets ?? throw new ArgumentNullException(nameof(secrets));
         _caller = caller ?? throw new ArgumentNullException(nameof(caller));
         _permissions = permissions ?? throw new ArgumentNullException(nameof(permissions));
+        _outbox = outbox ?? throw new ArgumentNullException(nameof(outbox));
     }
 
     /// <summary>The slots a deployment used, from its stored JSON.</summary>
@@ -231,6 +235,7 @@ public sealed partial class EnvironmentService : IEnvironmentLookup
         deployment.WaitingFor = DeploymentWaits.Capacity; // PRD D7: a create takes a place only when the worker grants one
         _store.Add(environment);
         _store.Add(deployment);
+        EnvironmentsEvents.Publish(_outbox, EnvironmentsEvents.EnvironmentCreated, environment);
         await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
         return (environment, deployment);
     }
@@ -345,6 +350,7 @@ public sealed partial class EnvironmentService : IEnvironmentLookup
         }
 
         environment.UpdatedAt = now;
+        EnvironmentsEvents.Publish(_outbox, EnvironmentsEvents.EnvironmentStarted, environment);
         await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
         return deployment;
     }
@@ -373,6 +379,7 @@ public sealed partial class EnvironmentService : IEnvironmentLookup
         }
 
         environment.ExpiresAt = extended;
+        EnvironmentsEvents.Publish(_outbox, EnvironmentsEvents.EnvironmentExtended, environment);
         environment.UpdatedAt = now;
         await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
     }

@@ -106,6 +106,8 @@ The viewer role gets `Read`; the tester role gets `Read`, `Create`, `ChangeOwn` 
 
 `environments.environment.created`, `.ready` (all components healthy), `.failed`, `.stopped`, `.started`, `.expiring` (one workday before it stops), `.extended`, `.upgraded`, `.destroyed`; `environments.deployment.started`, `.succeeded`, `.failed`. An event carries the ids, the state and the host name; it never carries a name of a person or a secret.
 
+*Decisions (2026-12-14, the first build of the events).* Every event is created through the outbox in the same transaction as the change, so it is published once and only if the change is saved. `created` and `started` are published when asked (the use case); `stopped` when the engine has confirmed the stop (not when it was asked), once, whoever asked (the owner, the expiry or a failed first deployment); `ready` and `deployment.succeeded` when a deployment succeeds, `failed` and `deployment.failed` when one fails, `deployment.started` when the build begins; `extended` with an extension; `destroyed` when the removal has finished. `expiring` is published by the worker once per expiry, the first run in which the expiry is within one workday (a stored `ExpiringNoticeFor` remembers the expiry it was published for, so an extension allows the next notice); an environment that is created with less than a workday of life gets its notice at once. `upgraded` is published when the upgrade (E8) is built.
+
 ## 8. Out of scope for v1
 
 - Copies of data between environments, snapshots, and production data of any kind: every environment starts from the template's own seed.

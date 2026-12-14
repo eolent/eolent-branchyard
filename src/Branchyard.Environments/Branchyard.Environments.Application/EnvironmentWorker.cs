@@ -10,6 +10,7 @@ using Branchyard.Environments.Application.Engine;
 using Branchyard.Environments.Application.Rendering;
 using Branchyard.Environments.Domain;
 using Eolent.Kernel.Jobs;
+using Eolent.Kernel.Outbox;
 using Eolent.Kernel.Persistence;
 using Environment = Branchyard.Environments.Domain.Environment;
 
@@ -37,10 +38,12 @@ public sealed class EnvironmentWorker
     private readonly IEnvironmentsConfiguration _configuration;
     private readonly IEnvironmentSecrets _secrets;
     private readonly IEnvironmentDatabase _database;
+    private readonly IOutbox _outbox;
 
     /// <summary>Creates the worker.</summary>
-    public EnvironmentWorker(IEnvironmentStore store, IUnitOfWork unit, TimeProvider time, IEnvironmentEngine engine, IEnvironmentsConfiguration configuration, IEnvironmentSecrets secrets, IEnvironmentDatabase database)
+    public EnvironmentWorker(IEnvironmentStore store, IUnitOfWork unit, TimeProvider time, IEnvironmentEngine engine, IEnvironmentsConfiguration configuration, IEnvironmentSecrets secrets, IEnvironmentDatabase database, IOutbox outbox)
     {
+        _outbox = outbox ?? throw new ArgumentNullException(nameof(outbox));
         _database = database ?? throw new ArgumentNullException(nameof(database));
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _unit = unit ?? throw new ArgumentNullException(nameof(unit));
@@ -61,6 +64,10 @@ public sealed class EnvironmentWorker
         foreach (var stale in unfinished.Where(static d => d.State == DeploymentStates.Building))
         {
             Finish(stale, DeploymentStates.Failed, "Environments.Deploy.Interrupted", "The worker stopped while this deployment ran (the application restarted or the job timed out). Deploy again.");
+            if (byId.TryGetValue(stale.EnvironmentId, out var interrupted))
+            {
+                EnvironmentsEvents.Publish(_outbox, EnvironmentsEvents.DeploymentFailed, interrupted, stale);
+            }
         }
 
         await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
@@ -164,6 +171,12 @@ public sealed class EnvironmentWorker
             {
                 environment.WantedState = WantedStates.Destroyed;
             }
+            else if (environment.WantedState == WantedStates.Running && environment.ExpiringNoticeFor != environment.ExpiresAt && Workdays.Add(now, 1) >= environment.ExpiresAt)
+            {
+                // PRD section 7: one notice per expiry (an extension moves ExpiresAt, so the next expiry gets its own).
+                environment.ExpiringNoticeFor = environment.ExpiresAt;
+                EnvironmentsEvents.Publish(_outbox, EnvironmentsEvents.EnvironmentExpiring, environment);
+            }
             else
             {
                 continue;
@@ -195,10 +208,15 @@ public sealed class EnvironmentWorker
             // An environment that is stopped and observed stopped is left alone: nothing is written on every run for the idle ones.
             if (stopped == 1 || environment.ObservedState != ObservedStates.Stopped || environment.ObservationNote is not null)
             {
+                var wasStopped = environment.ObservedState == ObservedStates.Stopped;
                 environment.ObservedState = ObservedStates.Stopped;
                 environment.ObservedAt = _time.GetUtcNow();
                 environment.ObservationNote = null;
                 changed = true;
+                if (!wasStopped)
+                {
+                    EnvironmentsEvents.Publish(_outbox, EnvironmentsEvents.EnvironmentStopped, environment);
+                }
             }
         }
         catch (EngineException failure)
@@ -263,6 +281,7 @@ public sealed class EnvironmentWorker
         environment.ObservationNote = null;
         environment.ProtectedSecret = null; // ERD section 7: the values go with the environment.
         environment.UpdatedAt = now;
+        EnvironmentsEvents.Publish(_outbox, EnvironmentsEvents.EnvironmentDestroyed, environment);
         await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
         return true;
     }
@@ -275,6 +294,7 @@ public sealed class EnvironmentWorker
         deployment.UpdatedAt = now;
         environment.ObservedState = ObservedStates.Creating;
         environment.UpdatedAt = now;
+        EnvironmentsEvents.Publish(_outbox, EnvironmentsEvents.DeploymentStarted, environment, deployment);
         await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
 
         var secrets = Secrets(environment);
@@ -327,6 +347,8 @@ public sealed class EnvironmentWorker
         environment.ObservedAt = _time.GetUtcNow();
         environment.ObservationNote = null;
         environment.UpdatedAt = _time.GetUtcNow();
+        EnvironmentsEvents.Publish(_outbox, EnvironmentsEvents.DeploymentSucceeded, environment, deployment);
+        EnvironmentsEvents.Publish(_outbox, EnvironmentsEvents.EnvironmentReady, environment);
         await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
         return true;
     }
@@ -364,6 +386,8 @@ public sealed class EnvironmentWorker
             environment.StoppedAt = environment.UpdatedAt;
         }
 
+        EnvironmentsEvents.Publish(_outbox, EnvironmentsEvents.DeploymentFailed, environment, deployment);
+        EnvironmentsEvents.Publish(_outbox, EnvironmentsEvents.EnvironmentFailed, environment);
         await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
         return false;
     }

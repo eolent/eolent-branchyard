@@ -17,7 +17,7 @@ namespace Branchyard.Host.Migrations.PostgreSql
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -161,6 +161,9 @@ namespace Branchyard.Host.Migrations.PostgreSql
                         .HasColumnType("character varying(100)");
 
                     b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("ExpiringNoticeFor")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("HostName")

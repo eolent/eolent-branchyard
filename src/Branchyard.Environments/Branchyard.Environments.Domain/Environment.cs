@@ -129,6 +129,9 @@ public sealed class Environment : ITenantScoped, IVersioned
     /// <summary>When a running environment is stopped by the worker (PRD E5): a moment the owner always sees. Extending moves it.</summary>
     public DateTimeOffset ExpiresAt { get; set; }
 
+    /// <summary>The expiry for which the <c>expiring</c> event was published (PRD section 7): one notice per expiry; an extension moves <see cref="ExpiresAt"/> and so allows the next one.</summary>
+    public DateTimeOffset? ExpiringNoticeFor { get; set; }
+
     /// <summary>When it was last stopped (PRD E5, E6); null while it is wanted running.</summary>
     public DateTimeOffset? StoppedAt { get; set; }
 
