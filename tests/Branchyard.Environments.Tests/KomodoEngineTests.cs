@@ -176,12 +176,21 @@ public sealed class KomodoEngineTests
     }
 
     [Fact]
+    public async Task State_of_a_running_stack_is_degraded_when_a_one_time_step_exited_with_an_error()
+    {
+        var failed = new KomodoScript().Answer("/read/ListStacks", "ListStacksRunning").Answer("/read/ListStackServices", "ListStackServicesStepFailed");
+        Assert.Equal(ObservedStates.Degraded, await Engine(failed).GetStateAsync("by-shopa", ["migrate"], CancellationToken.None));
+        var done = new KomodoScript().Answer("/read/ListStacks", "ListStacksRunning").Answer("/read/ListStackServices", "ListStackServicesStepDone");
+        Assert.Equal(ObservedStates.Running, await Engine(done).GetStateAsync("by-shopa", ["migrate"], CancellationToken.None));
+    }
+
+    [Fact]
     public async Task The_state_is_read_from_the_stack_list()
     {
         var running = new KomodoScript().Answer("/read/ListStacks", "ListStacksRunning");
-        Assert.Equal(ObservedStates.Running, await Engine(running).GetStateAsync("by-shopa", CancellationToken.None));
+        Assert.Equal(ObservedStates.Running, await Engine(running).GetStateAsync("by-shopa", [], CancellationToken.None));
         var missing = new KomodoScript().Answer("/read/ListStacks", "ListEmpty");
-        Assert.Equal(ObservedStates.Unknown, await Engine(missing).GetStateAsync("by-shopa", CancellationToken.None));
+        Assert.Equal(ObservedStates.Unknown, await Engine(missing).GetStateAsync("by-shopa", [], CancellationToken.None));
         Assert.Equal(ObservedStates.Degraded, KomodoEngine.StateOf("unhealthy"));
         Assert.Equal(ObservedStates.Stopped, KomodoEngine.StateOf("down"));
     }
@@ -190,7 +199,7 @@ public sealed class KomodoEngineTests
     public async Task A_refused_key_is_reported_as_unauthorised()
     {
         var script = new KomodoScript().Answer("/read/ListStacks", "Error", HttpStatusCode.Unauthorized);
-        var failure = await Assert.ThrowsAsync<EngineException>(() => Engine(script).GetStateAsync("by-shopa", CancellationToken.None));
+        var failure = await Assert.ThrowsAsync<EngineException>(() => Engine(script).GetStateAsync("by-shopa", [], CancellationToken.None));
         Assert.Equal("Environments.Engine.Unauthorised", failure.Code);
     }
 

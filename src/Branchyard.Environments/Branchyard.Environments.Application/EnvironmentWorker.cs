@@ -200,7 +200,8 @@ public sealed class EnvironmentWorker
 
             try
             {
-                var state = await _engine.GetStateAsync(environment.EngineStackName, cancellationToken).ConfigureAwait(false);
+                var oneTime = EnvironmentService.DefinitionOf(environment).Components.Where(static c => c.IsOneTime).Select(static c => c.Name).ToList();
+                var state = await _engine.GetStateAsync(environment.EngineStackName, oneTime, cancellationToken).ConfigureAwait(false);
                 environment.ObservedState = deployments[0].State == DeploymentStates.Failed ? ObservedStates.Failed : state;
                 environment.ObservedAt = _time.GetUtcNow();
                 environment.ObservationNote = null;

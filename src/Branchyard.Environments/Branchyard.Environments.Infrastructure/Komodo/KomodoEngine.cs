@@ -144,8 +144,7 @@ public sealed class KomodoEngine : IEnvironmentEngine
             ["project_name"] = deployment.StackName,
 
             // A one-time step has exited once it is done; Komodo counts a stack with exited and running containers as unhealthy unless the exited ones are ignored.
-            // A failed step stays visible: the services that wait for it (service_completed_successfully) are never created, and a stack with a service missing is unhealthy;
-            // the deployment itself has failed already (DeployStack does not succeed).
+            // A failed step stays visible: GetStateAsync reads the exit codes of the one-time services itself.
             ["ignore_services"] = OneTimeServices(deployment.OneTimeServices),
         };
         await UpsertAsync(options, "Stack", deployment.StackName, stack, cancellationToken).ConfigureAwait(false);
@@ -192,12 +191,58 @@ public sealed class KomodoEngine : IEnvironmentEngine
     }
 
     /// <inheritdoc />
-    public async Task<string> GetStateAsync(string stackName, CancellationToken cancellationToken)
+    public async Task<string> GetStateAsync(string stackName, IReadOnlyList<string> oneTimeServices, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(oneTimeServices);
         var options = await _options.GetAsync(cancellationToken).ConfigureAwait(false);
         var list = await _client.CallAsync(options.Connection, "read", "ListStacks", KomodoClient.NamesQuery(stackName), cancellationToken).ConfigureAwait(false);
         var item = KomodoClient.ItemByName(list, stackName);
-        return item is null ? ObservedStates.Unknown : StateOf(KomodoClient.Text(item["info"], "state"));
+        var state = item is null ? ObservedStates.Unknown : StateOf(KomodoClient.Text(item["info"], "state"));
+        if (state != ObservedStates.Running || oneTimeServices.Count == 0)
+        {
+            return state;
+        }
+
+        // The one-time services are ignored by the stack's state (DeployAsync), so a failed one is looked for here: one that nothing waits for would leave the rest running.
+        var services = await _client.CallAsync(options.Connection, "read", "ListStackServices", new JsonObject { ["stack"] = stackName }, cancellationToken).ConfigureAwait(false);
+        return services is JsonArray all && AnyFailed(all, oneTimeServices) ? ObservedStates.Degraded : state;
+    }
+
+    /// <summary>Whether one of the one-time services has a container that exited with a code other than 0 (Docker's status "Exited (1) 2 minutes ago").</summary>
+    public static bool AnyFailed(JsonArray services, IReadOnlyList<string> oneTimeServices)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(oneTimeServices);
+        foreach (var node in services)
+        {
+            var name = KomodoClient.Text(node, "service");
+            var status = KomodoClient.Text(node?["container"], "status");
+            if (name is null || status is null || !Contains(oneTimeServices, name) || !status.StartsWith("Exited (", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            var end = status.IndexOf(')', StringComparison.Ordinal);
+            if (end > 8 && status[8..end] != "0")
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool Contains(IReadOnlyList<string> names, string name)
+    {
+        foreach (var candidate in names)
+        {
+            if (string.Equals(candidate, name, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>Komodo's stack state (<c>StackState</c>) as an observed state of the environment.</summary>
