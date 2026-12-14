@@ -52,7 +52,7 @@ jobs:
       - run: dotnet test tests/Branchyard.Sources.Tests --no-restore -c Release --filter "Category=Database"
       - run: dotnet test tests/Branchyard.Templates.Tests --no-restore -c Release --filter "Category=Database"
 
-  # The Contracts of the sources module are published as a package: it must pack, and it must depend on nothing.
+  # The Contracts of the sources and templates modules are published as packages: each must pack, and depend on nothing.
   contracts:
     name: contracts package
     runs-on: ubuntu-latest
@@ -63,13 +63,16 @@ jobs:
           global-json-file: global.json
       - run: dotnet restore --locked-mode
       - run: dotnet pack src/Branchyard.Sources/Branchyard.Sources.Contracts --no-restore -c Release -o "$RUNNER_TEMP/pkg"
-      - name: The package has no dependency and holds the README
+      - run: dotnet pack src/Branchyard.Templates/Branchyard.Templates.Contracts --no-restore -c Release -o "$RUNNER_TEMP/pkg"
+      - name: Each package has no dependency and holds the README
         run: |
           cd "$RUNNER_TEMP/pkg"
           ls
-          unzip -p Branchyard.Sources.Contracts.*.nupkg '*.nuspec' | tee nuspec.xml
-          ! grep -q '<dependency ' nuspec.xml
-          unzip -l Branchyard.Sources.Contracts.*.nupkg | grep -q README.md
+          for name in Branchyard.Sources.Contracts Branchyard.Templates.Contracts; do
+            unzip -p "$name".*.nupkg '*.nuspec' | tee nuspec.xml
+            ! grep -q '<dependency ' nuspec.xml
+            unzip -l "$name".*.nupkg | grep -q README.md
+          done
 
   # The host on a real PostgreSQL: the migrations apply, the host starts and answers ready, and a call without a token is refused.
   postgres:

@@ -124,3 +124,9 @@ A .NET application reads a connection string named `Main.Db` from the variable `
 ## Fix: changes through the web proxy failed with 412
 
 Caddy compressed every response, the API's included, and it changes the ETag of a compressed response (`"…"` becomes `"…-gzip"` or `"…-zstd"`). The host compares `If-Match` with its own tag, so a change sent with the tag the browser received was refused as a stale version (412), on every record. `web/Caddyfile` now compresses everything but `/api/*`; tried on the running installation (a PUT with the received tag: 412 before, 200 after; the web's files are still compressed). The generated web project has the same file: reported upstream with the same fix.
+
+## Entry 14: the templates module, sixth part (the Contracts as a package)
+
+- **What Eolent gave for free:** nothing for this part; it follows the way `Branchyard.Sources.Contracts` is packed.
+- **What we had to write:** the package metadata of `Branchyard.Templates.Contracts` (its own version, `0.1.0-alpha.1`, not the one of Eolent; Apache-2.0; README; symbols), the README that says what another module may use, the second pack in the `contracts package` CI job with the same two checks for each package (no dependency, holds the README), and `ContractsTests`: no dependency but the framework, no draft state, and no text of a definition and no host-name pool in a version (PRD K2, K4).
+- **Gaps:** nothing is published to a feed yet: the package is packed and checked in CI only, as the sources one was when it was first packed.
