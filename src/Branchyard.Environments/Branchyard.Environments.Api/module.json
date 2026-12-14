@@ -352,5 +352,73 @@
     "resources": [
       "i18n/en.json"
     ]
-  }
+  },
+  "events": [
+    {
+      "name": "environments.environment.created",
+      "direction": "publishes",
+      "entity": "Environment",
+      "description": "An environment was created."
+    },
+    {
+      "name": "environments.environment.ready",
+      "direction": "publishes",
+      "entity": "Environment",
+      "description": "A deployment succeeded: the components of the environment are up."
+    },
+    {
+      "name": "environments.environment.failed",
+      "direction": "publishes",
+      "entity": "Environment",
+      "description": "A deployment of the environment failed."
+    },
+    {
+      "name": "environments.environment.stopped",
+      "direction": "publishes",
+      "entity": "Environment",
+      "description": "The engine confirmed that the containers are stopped."
+    },
+    {
+      "name": "environments.environment.started",
+      "direction": "publishes",
+      "entity": "Environment",
+      "description": "A stopped environment was started; its deployment is queued."
+    },
+    {
+      "name": "environments.environment.expiring",
+      "direction": "publishes",
+      "entity": "Environment",
+      "description": "The environment stops within one workday."
+    },
+    {
+      "name": "environments.environment.extended",
+      "direction": "publishes",
+      "entity": "Environment",
+      "description": "The life of the environment was extended."
+    },
+    {
+      "name": "environments.environment.destroyed",
+      "direction": "publishes",
+      "entity": "Environment",
+      "description": "The environment was destroyed: containers, stack, clones and database are gone."
+    },
+    {
+      "name": "environments.deployment.started",
+      "direction": "publishes",
+      "entity": "Deployment",
+      "description": "A deployment began to build."
+    },
+    {
+      "name": "environments.deployment.succeeded",
+      "direction": "publishes",
+      "entity": "Deployment",
+      "description": "A deployment succeeded."
+    },
+    {
+      "name": "environments.deployment.failed",
+      "direction": "publishes",
+      "entity": "Deployment",
+      "description": "A deployment failed."
+    }
+  ]
 }

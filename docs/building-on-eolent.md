@@ -160,6 +160,13 @@ Caddy compressed every response, the API's included, and it changes the ETag of 
 - **Decisions:** the race on the last place (the ReviewBot finding of #38) is closed by construction and not with a lock: a request never takes a place, only the worker does, and the job runs one at a time; the grant runs after the stops of the same run, so a stop that is confirmed lets the next one in at once; the wait for a build slot is not separate (one build at a time).
 - **Gaps:** no event when a place is granted, no limit on the length of the queue, and a second worker (another host running the same job) would need a lock around the grant.
 
+## Entry 19: the environments module, the events
+
+- **What Eolent gave for free:** `IOutbox.Publish` saves an event with the change, the manifest lists the events and the checks validate them; the same outbox fake pattern as in the templates module.
+- **What we had to write:** `EnvironmentsEvents` (the names and two data records: ids, states, the host name and the reason, never a person or a secret), the publishing in the service (created, started, extended) and in the worker (deployment started, succeeded, failed; ready, failed, stopped, destroyed; expiring), `Environment.ExpiringNoticeFor` and its migration, and the events in `module.json`.
+- **Decisions:** `stopped` follows the engine's confirmation and not the request, so a consumer sees what is true; `expiring` is once per expiry and not a timer, which makes it safe to run again and lets an extension earn the next one; `upgraded` waits for E8.
+- **Gaps:** nothing consumes the events yet (the web shows no notifications), and a late `expiring` for an environment created with less than a workday of life is sent at once.
+
 ## Fix: every environment with a one-time step showed as degraded
 
 A one-time step (a migration, a seed) exits when it is done, and Komodo counts a stack whose containers are partly running and partly exited as unhealthy, which Branchyard shows as degraded. So every environment with such a step looked broken while it ran fine. The engine now gives Komodo the one-time steps as the stack's ignored services, which leaves them out of the stack's state; Komodo's own documentation describes exactly this case. Ignoring them must not hide a step that failed, and one that nothing waits for would leave the rest running; so when Komodo says running, the engine also reads the containers of the one-time steps and reports degraded if one exited with a code other than 0. The change takes effect at an environment's next deployment.

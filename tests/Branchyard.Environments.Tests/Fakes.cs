@@ -12,7 +12,9 @@ using Branchyard.Environments.Domain;
 using Branchyard.Sources.Contracts;
 using Branchyard.Templates.Contracts;
 using Eolent.Kernel.Authorization;
+using Eolent.Kernel.Events;
 using Eolent.Kernel.Identifiers;
+using Eolent.Kernel.Outbox;
 using Eolent.Kernel.Persistence;
 using Environment = Branchyard.Environments.Domain.Environment;
 
@@ -326,11 +328,13 @@ internal sealed class World
 
     public ManualTime Time { get; } = new();
 
+    public RecordingOutbox Outbox { get; } = new();
+
     public World() => Engine.Log = Database.Calls;
 
-    public EnvironmentService Service => new(Store, Unit, new Ids(), Time, Templates, Templates, Sources, Sources, Sources, Configuration, Secrets, Callers, Permissions);
+    public EnvironmentService Service => new(Store, Unit, new Ids(), Time, Templates, Templates, Sources, Sources, Sources, Configuration, Secrets, Callers, Permissions, Outbox);
 
-    public EnvironmentWorker Worker => new(Store, Unit, Time, Engine, Configuration, Secrets, Database);
+    public EnvironmentWorker Worker => new(Store, Unit, Time, Engine, Configuration, Secrets, Database, Outbox);
 }
 
 /// <summary>A clock a test moves: it starts on a Monday morning, so workdays are easy to count.</summary>
@@ -343,4 +347,27 @@ internal sealed class ManualTime : TimeProvider
     public void Advance(TimeSpan span) => _now += span;
 
     public void Set(DateTimeOffset now) => _now = now;
+}
+
+/// <summary>An outbox that remembers what was published.</summary>
+internal sealed class RecordingOutbox : IOutbox
+{
+    private readonly List<EventEnvelope> _pending = [];
+
+    public List<(string Type, string Subject)> Published { get; } = [];
+
+    public IReadOnlyList<EventEnvelope> Pending => _pending;
+
+    public void Add(EventEnvelope envelope) => _pending.Add(envelope);
+
+    public void Clear() => _pending.Clear();
+
+    public EventEnvelope Publish<TData>(string type, TData data, string? subject = null)
+        where TData : notnull
+    {
+        Published.Add((type, JsonSerializer.Serialize(data)));
+        var envelope = new EventEnvelope { Id = Guid.NewGuid(), Source = "test", Type = type, Time = DateTimeOffset.UtcNow, Subject = subject, Data = JsonSerializer.SerializeToElement(data), TraceParent = "00-00000000000000000000000000000000-0000000000000000-00", ActorType = ActorType.User };
+        _pending.Add(envelope);
+        return envelope;
+    }
 }
