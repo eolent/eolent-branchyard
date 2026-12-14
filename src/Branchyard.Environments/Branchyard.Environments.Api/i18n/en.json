@@ -1,0 +1,15 @@
+{
+  "Environments.Environments.VersionNotOffered.Detail": "The template version is not published, or its template is deactivated.",
+  "Environments.Environments.LimitReached.Detail": "At most {max} environments may exist at once. Destroy one first: {names}.",
+  "Environments.Environments.NameTaken.Detail": "An environment with this name exists already.",
+  "Environments.Environments.NoHostName.Detail": "Every host name of the template's pool is held, by: {holders}. Destroy one of them first.",
+  "Environments.Environments.RepositoryInactive.Detail": "The repository of the component {component} is not an active project of a code host.",
+  "Environments.Environments.NoDefaultBranch.Detail": "The repository of the component {component} has no default branch: choose a branch or a pull request.",
+  "Environments.Environments.BranchNotFound.Detail": "The repository of the component {component} has no branch {branch}.",
+  "Environments.Environments.CodeHostFailed.Detail": "The code host could not tell the head of the branch of the component {component} ({reason}). Try again.",
+  "Environments.Environments.PullRequestOtherRepository.Detail": "The pull request chosen for the component {component} is not one of its repository.",
+  "Environments.Environments.PullRequestNotOpen.Detail": "Pull request {number} chosen for the component {component} is not open.",
+  "Environments.Environments.PullRequestFromFork.Detail": "Pull request {number} chosen for the component {component} comes from a fork, whose code is not deployed.",
+  "Environments.Environments.DeploymentWaiting.Detail": "A deployment of this environment waits already.",
+  "Environments.Environments.Destroyed.Detail": "The environment is destroyed or being destroyed."
+}

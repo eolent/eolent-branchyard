@@ -1,0 +1,229 @@
+using System;
+using Eolent.Kernel.Audit;
+using Eolent.Kernel.Domain;
+using Eolent.Kernel.Tenants;
+
+namespace Branchyard.Environments.Domain;
+
+/// <summary>What the record wants of an environment (PRD section 5). This first build has no stop and start: an environment runs until it is destroyed.</summary>
+public static class WantedStates
+{
+    /// <summary>It should run.</summary>
+    public const string Running = "running";
+
+    /// <summary>It should be removed; the removal is finished when <see cref="Environment.DestroyedAt"/> is set (PRD E6).</summary>
+    public const string Destroyed = "destroyed";
+}
+
+/// <summary>What Branchyard last saw at the engine (PRD section 5); set from the engine's answers, never by a person.</summary>
+public static class ObservedStates
+{
+    /// <summary>Not asked yet, or the engine's answer could not be read.</summary>
+    public const string Unknown = "unknown";
+
+    /// <summary>The first deployment runs.</summary>
+    public const string Creating = "creating";
+
+    /// <summary>All its containers run.</summary>
+    public const string Running = "running";
+
+    /// <summary>Some run, some do not.</summary>
+    public const string Degraded = "degraded";
+
+    /// <summary>Its containers are stopped.</summary>
+    public const string Stopped = "stopped";
+
+    /// <summary>The last deployment failed.</summary>
+    public const string Failed = "failed";
+
+    /// <summary>Removed from the engine.</summary>
+    public const string Destroyed = "destroyed";
+}
+
+/// <summary>The comparison key of a name (ERD section 2): computed by the application and stored.</summary>
+public static class ComparisonKey
+{
+    /// <summary>The key of <paramref name="text"/>: trimmed and lower case (PRD E2).</summary>
+    public static string Of(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        return text.Trim().ToLowerInvariant();
+    }
+}
+
+/// <summary>
+/// A running copy of one published template version (PRD section 3, ERD "Environment"). This first build keeps the slots in the deployments (each deployment records the ref and commit of every built component);
+/// the environment's current slots are those of its last deployment.
+/// </summary>
+public sealed class Environment : ITenantScoped, IVersioned
+{
+    /// <summary>The identifier, a UUIDv7 from <c>IIdGenerator</c>.</summary>
+    public Guid Id { get; set; }
+
+    /// <summary>The tenant the row belongs to; the data layer stamps it and never lets it change.</summary>
+    public Guid TenantId { get; set; }
+
+    /// <summary>The name the person chose (PRD E1).</summary>
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>The comparison key of <see cref="Name"/> (PRD E2).</summary>
+    public string NameKey { get; set; } = string.Empty;
+
+    /// <summary>The host name from the template's pool; it decides the addresses (PRD E2, E7).</summary>
+    public string HostName { get; set; } = string.Empty;
+
+    /// <summary>The <c>templates</c> template. No foreign key (ADR 0009).</summary>
+    public Guid TemplateId { get; set; }
+
+    /// <summary>The <c>templates</c> version it runs. No foreign key.</summary>
+    public Guid TemplateVersionId { get; set; }
+
+    /// <summary>Snapshot of the template's name.</summary>
+    public string TemplateName { get; set; } = string.Empty;
+
+    /// <summary>Snapshot of the version's number.</summary>
+    public int TemplateVersionNumber { get; set; }
+
+    /// <summary>The principal id of the person who created it (PRD E3).</summary>
+    public string OwnerSubject { get; set; } = string.Empty;
+
+    /// <summary>See <see cref="WantedStates"/>.</summary>
+    public string WantedState { get; set; } = WantedStates.Running;
+
+    /// <summary>See <see cref="ObservedStates"/>.</summary>
+    public string ObservedState { get; set; } = ObservedStates.Unknown;
+
+    /// <summary>When the engine last answered.</summary>
+    [AuditIgnore]
+    public DateTimeOffset? ObservedAt { get; set; }
+
+    /// <summary>A difference between the record and the engine, shown to the user; secret values are replaced by their names before it is stored (PRD D5).</summary>
+    [AuditIgnore]
+    public string? ObservationNote { get; set; }
+
+    /// <summary>The normalised definition of the version (JSON), copied when the environment is created, so rendering never needs the version again (PRD open question 3).</summary>
+    [AuditIgnore]
+    public string DefinitionSnapshot { get; set; } = string.Empty;
+
+    /// <summary>SHA-256 of <see cref="DefinitionSnapshot"/>.</summary>
+    public string DefinitionDigest { get; set; } = string.Empty;
+
+    /// <summary>The engine's name for the environment's running files (its stack).</summary>
+    public string EngineStackName { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The generated secrets of the environment (PRD D5) as one protected JSON object, name to value, written with the platform's secret mechanism (ADR 0026) and never returned by the API.
+    /// Null when the template uses none, and cleared when the environment is destroyed.
+    /// </summary>
+    public string? ProtectedSecret { get; set; }
+
+    /// <summary>Set when the removal is finished (PRD E6); the name and the host name are held until then.</summary>
+    public DateTimeOffset? DestroyedAt { get; set; }
+
+    /// <summary>When the row was created.</summary>
+    public DateTimeOffset CreatedAt { get; set; }
+
+    /// <summary>The concurrency token; the data layer sets it on every change.</summary>
+    [AuditIgnore]
+    public string Version { get; set; } = string.Empty;
+
+    /// <summary>Bookkeeping that changes with every change.</summary>
+    [AuditIgnore]
+    public DateTimeOffset UpdatedAt { get; set; }
+
+    /// <summary>Whether the environment still holds its name and host name (PRD E2, E6).</summary>
+    public bool IsLiving => DestroyedAt is null;
+}
+
+/// <summary>The reasons of a deployment (ERD Deployment.reason) that this build uses.</summary>
+public static class DeploymentReasons
+{
+    /// <summary>The first deployment of a new environment.</summary>
+    public const string Create = "create";
+
+    /// <summary>A deployment asked for again, with the same or other refs.</summary>
+    public const string Redeploy = "redeploy";
+}
+
+/// <summary>The states of a deployment (PRD section 5).</summary>
+public static class DeploymentStates
+{
+    /// <summary>Waiting for the worker.</summary>
+    public const string Queued = "queued";
+
+    /// <summary>Clones and builds at the engine.</summary>
+    public const string Building = "building";
+
+    /// <summary>Done.</summary>
+    public const string Succeeded = "succeeded";
+
+    /// <summary>The rendering, the clone, the build or the start failed; <see cref="Deployment.FailureSummary"/> says why.</summary>
+    public const string Failed = "failed";
+
+    /// <summary>Not run, because the environment was destroyed first.</summary>
+    public const string Cancelled = "cancelled";
+}
+
+/// <summary>One attempt to bring an environment to its wanted state (PRD D2, ERD "Deployment").</summary>
+public sealed class Deployment : ITenantScoped, IVersioned
+{
+    /// <summary>The identifier.</summary>
+    public Guid Id { get; set; }
+
+    /// <summary>The tenant; the data layer stamps it.</summary>
+    public Guid TenantId { get; set; }
+
+    /// <summary>The environment.</summary>
+    public Guid EnvironmentId { get; set; }
+
+    /// <summary>1, 2, ... per environment.</summary>
+    public int Sequence { get; set; }
+
+    /// <summary>See <see cref="DeploymentReasons"/>.</summary>
+    public string Reason { get; set; } = DeploymentReasons.Create;
+
+    /// <summary>The principal id of the person who asked for it.</summary>
+    public string? RequestedBySubject { get; set; }
+
+    /// <summary>See <see cref="DeploymentStates"/>.</summary>
+    public string State { get; set; } = DeploymentStates.Queued;
+
+    /// <summary>When it was asked for; the queue is ordered by it.</summary>
+    public DateTimeOffset RequestedAt { get; set; }
+
+    /// <summary>When the worker started it.</summary>
+    public DateTimeOffset? StartedAt { get; set; }
+
+    /// <summary>When it ended.</summary>
+    public DateTimeOffset? FinishedAt { get; set; }
+
+    /// <summary>A stable code of the failure.</summary>
+    public string? FailureCode { get; set; }
+
+    /// <summary>The engine's error text, secret values replaced by their names (PRD D5).</summary>
+    public string? FailureSummary { get; set; }
+
+    /// <summary>The engine's record of the run.</summary>
+    public string? EngineUpdateId { get; set; }
+
+    /// <summary>The chosen ref and the resolved commit of every built component (JSON; the ERD's DeploymentSlot rows, kept as one column in this build).</summary>
+    public string SlotsJson { get; set; } = "[]";
+
+    /// <summary>The rendering, secrets as placeholders (PRD D5).</summary>
+    [AuditIgnore]
+    public string? ComposeText { get; set; }
+
+    /// <summary>SHA-256 of <see cref="ComposeText"/>.</summary>
+    public string? ComposeDigest { get; set; }
+
+    /// <summary>When the row was created.</summary>
+    public DateTimeOffset CreatedAt { get; set; }
+
+    /// <summary>The concurrency token.</summary>
+    [AuditIgnore]
+    public string Version { get; set; } = string.Empty;
+
+    /// <summary>Bookkeeping.</summary>
+    [AuditIgnore]
+    public DateTimeOffset UpdatedAt { get; set; }
+}

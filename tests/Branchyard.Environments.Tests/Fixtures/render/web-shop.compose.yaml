@@ -1,0 +1,62 @@
+# Rendered by Branchyard: do not edit. Project by-shopa, host name shopa
+services:
+  migrator:
+    build:
+      context: "/etc/komodo/repos/by-shopa-migrator"
+      dockerfile: "Dockerfile"
+    environment:
+      ConnectionStrings__Main: "Server=db;Password=[secret:dbPassword]"
+    restart: "no"
+    mem_limit: "512m"
+    cpus: "0.5"
+  api:
+    build:
+      context: "/etc/komodo/repos/by-shopa-api"
+      dockerfile: "Dockerfile"
+    environment:
+      ConnectionStrings__Main: "Server=db;Password=[secret:dbPassword]"
+    depends_on:
+      migrator:
+        condition: service_completed_successfully
+    restart: "unless-stopped"
+    mem_limit: "1024m"
+    cpus: "0.5"
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: "proxy"
+      traefik.http.routers.by-shopa-api.rule: "Host(`api-shopa.preview.example.test`)"
+      traefik.http.routers.by-shopa-api.entrypoints: "websecure"
+      traefik.http.routers.by-shopa-api.tls: "true"
+      traefik.http.routers.by-shopa-api.tls.certresolver: "letsencrypt"
+      traefik.http.services.by-shopa-api.loadbalancer.server.port: "8080"
+    networks:
+      - default
+      - proxy
+  web:
+    build:
+      context: "/etc/komodo/repos/by-shopa-web"
+      dockerfile: "Dockerfile"
+    environment:
+      API_URL: "https://api-shopa.preview.example.test"
+      ENVIRONMENT: "shopa"
+    depends_on:
+      api:
+        condition: service_started
+    restart: "unless-stopped"
+    mem_limit: "512m"
+    cpus: "0.5"
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: "proxy"
+      traefik.http.routers.by-shopa-web.rule: "Host(`web-shopa.preview.example.test`)"
+      traefik.http.routers.by-shopa-web.entrypoints: "websecure"
+      traefik.http.routers.by-shopa-web.tls: "true"
+      traefik.http.routers.by-shopa-web.tls.certresolver: "letsencrypt"
+      traefik.http.services.by-shopa-web.loadbalancer.server.port: "8080"
+    networks:
+      - default
+      - proxy
+networks:
+  proxy:
+    name: "proxy"
+    external: true

@@ -128,8 +128,13 @@ public sealed class TemplateVersionService
         CheckResult check;
         if (request.Text == version.DefinitionText)
         {
-            // Nothing changes: the version stays, so a repeated save is not a new edit.
+            // The text is the same: the version stays unless the pool changed what the check says,
+            // in which case the stored error count and components are brought up to date.
             check = TemplateChecker.Check(version.DefinitionText, pool.Count, _limits);
+            if (check.Errors.Count != version.ErrorCount)
+            {
+                check = Apply(version, request.Text!, pool.Count, _time.GetUtcNow());
+            }
         }
         else
         {

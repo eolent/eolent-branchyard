@@ -1,0 +1,13 @@
+# Branchyard.Environments
+
+> The Environments module of Branchyard: runs published template versions as environments (a commit per built component, one rendered Compose file, deployed and destroyed through Komodo).
+
+## Contract
+
+- [Manifest](Branchyard.Environments.Api/module.json): permissions, entities, events and operations
+- [Lookups for other modules](Branchyard.Environments.Contracts/EnvironmentLookup.cs): get, get many, search
+
+## Docs
+
+- [Module guide](AGENTS.md): layout, how to add an entity, an operation, an event, and the rules that are easy to break
+- [PRD](../../docs/prd/environments.md) and [ERD](../../docs/erd/environments.md)

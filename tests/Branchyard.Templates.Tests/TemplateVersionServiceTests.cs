@@ -236,6 +236,21 @@ public sealed class TemplateVersionServiceTests
 
     [Fact]
     [Trait("requirement", "V2")]
+    public async Task Saving_the_same_text_after_the_pool_changed_updates_the_stored_check()
+    {
+        var (service, templates, versions, _, template) = Create();
+        var created = await service.CreateDraftAsync(template.Id, new CreateVersion(Valid, null), CancellationToken.None);
+        Assert.Equal(0, versions.Rows[0].ErrorCount);
+
+        templates.Rows[0].SetHostNames([], Guid.CreateVersion7, Now);
+        var view = await service.ReplaceAsync(created.Version, new ReplaceDraft(Valid), CancellationToken.None);
+
+        Assert.NotEmpty(view.Errors);
+        Assert.Equal(view.Errors.Count, versions.Rows[0].ErrorCount);
+    }
+
+    [Fact]
+    [Trait("requirement", "V2")]
     public async Task A_draft_can_be_discarded_and_then_a_new_one_started()
     {
         var (service, _, versions, _, template) = Create();

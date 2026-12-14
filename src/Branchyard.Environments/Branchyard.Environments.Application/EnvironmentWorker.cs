@@ -1,0 +1,251 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using Branchyard.Environments.Application.Engine;
+using Branchyard.Environments.Application.Rendering;
+using Branchyard.Environments.Domain;
+using Eolent.Kernel.Jobs;
+using Eolent.Kernel.Persistence;
+using Environment = Branchyard.Environments.Domain.Environment;
+
+namespace Branchyard.Environments.Application;
+
+/// <summary>What one run of the worker did.</summary>
+/// <param name="Destroyed">Environments whose removal finished.</param>
+/// <param name="Deployed">Deployments that succeeded.</param>
+/// <param name="Failed">Deployments that failed.</param>
+/// <param name="Observed">Environments whose state was read from the engine.</param>
+public sealed record WorkResult(int Destroyed, int Deployed, int Failed, int Observed);
+
+/// <summary>
+/// The worker of the module: the only code that talks to the engine. One run (the job <c>Environments.Work</c>, every minute) does, in order: the removals that were asked for
+/// (PRD E6), the waiting deployments one by one, oldest first (PRD D1, D8 with one build at a time), and the observed state of the living environments (PRD E4). Every step commits on its own, so what is
+/// done stays done when a later step fails, and a run that is cut short leaves work the next one finishes.
+/// </summary>
+public sealed class EnvironmentWorker
+{
+    private readonly IEnvironmentStore _store;
+    private readonly IUnitOfWork _unit;
+    private readonly TimeProvider _time;
+    private readonly IEnvironmentEngine _engine;
+    private readonly IEnvironmentsConfiguration _configuration;
+    private readonly IEnvironmentSecrets _secrets;
+
+    /// <summary>Creates the worker.</summary>
+    public EnvironmentWorker(IEnvironmentStore store, IUnitOfWork unit, TimeProvider time, IEnvironmentEngine engine, IEnvironmentsConfiguration configuration, IEnvironmentSecrets secrets)
+    {
+        _store = store ?? throw new ArgumentNullException(nameof(store));
+        _unit = unit ?? throw new ArgumentNullException(nameof(unit));
+        _time = time ?? throw new ArgumentNullException(nameof(time));
+        _engine = engine ?? throw new ArgumentNullException(nameof(engine));
+        _configuration = configuration ?? throw new ArgumentNullException(nameof(configuration));
+        _secrets = secrets ?? throw new ArgumentNullException(nameof(secrets));
+    }
+
+    /// <summary>Runs once.</summary>
+    public async Task<WorkResult> RunAsync(CancellationToken cancellationToken)
+    {
+        var living = await _store.LivingAsync(cancellationToken).ConfigureAwait(false);
+        var byId = living.ToDictionary(static e => e.Id);
+        var unfinished = await _store.UnfinishedAsync(cancellationToken).ConfigureAwait(false);
+
+        // A deployment still building when a run starts was cut off (the job runs one at a time): it failed, and the next request starts again.
+        foreach (var stale in unfinished.Where(static d => d.State == DeploymentStates.Building))
+        {
+            Finish(stale, DeploymentStates.Failed, "Environments.Deploy.Interrupted", "The worker stopped while this deployment ran (the application restarted or the job timed out). Deploy again.");
+        }
+
+        await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+
+        var destroyed = 0;
+        foreach (var environment in living.Where(static e => e.WantedState == WantedStates.Destroyed))
+        {
+            destroyed += await DestroyAsync(environment, cancellationToken).ConfigureAwait(false) ? 1 : 0;
+        }
+
+        var (deployed, failed) = (0, 0);
+        foreach (var deployment in unfinished.Where(static d => d.State == DeploymentStates.Queued))
+        {
+            if (!byId.TryGetValue(deployment.EnvironmentId, out var environment) || environment.WantedState != WantedStates.Running)
+            {
+                Finish(deployment, DeploymentStates.Cancelled, null, null);
+                await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+                continue;
+            }
+
+            if (await DeployAsync(environment, deployment, cancellationToken).ConfigureAwait(false))
+            {
+                deployed++;
+            }
+            else
+            {
+                failed++;
+            }
+        }
+
+        var observed = await ObserveAsync(living, cancellationToken).ConfigureAwait(false);
+        return new WorkResult(destroyed, deployed, failed, observed);
+    }
+
+    private async Task<bool> DestroyAsync(Environment environment, CancellationToken cancellationToken)
+    {
+        var secrets = Secrets(environment);
+        try
+        {
+            var clones = EnvironmentService.DefinitionOf(environment).Components.Where(static c => c.Kind == "build").Select(c => EnvironmentService.CloneName(environment, c.Name)).ToList();
+            await _engine.DestroyAsync(environment.EngineStackName, clones, cancellationToken).ConfigureAwait(false);
+        }
+        catch (EngineException failure)
+        {
+            environment.ObservationNote = GeneratedSecrets.Redact("Destroy: " + failure.Message, secrets, EnvironmentLimits.ObservationNote);
+            environment.UpdatedAt = _time.GetUtcNow();
+            await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+            return false;
+        }
+
+        var now = _time.GetUtcNow();
+        environment.DestroyedAt = now;
+        environment.ObservedState = ObservedStates.Destroyed;
+        environment.ObservedAt = now;
+        environment.ObservationNote = null;
+        environment.ProtectedSecret = null; // ERD section 7: the values go with the environment.
+        environment.UpdatedAt = now;
+        await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return true;
+    }
+
+    private async Task<bool> DeployAsync(Environment environment, Deployment deployment, CancellationToken cancellationToken)
+    {
+        var now = _time.GetUtcNow();
+        deployment.State = DeploymentStates.Building;
+        deployment.StartedAt = now;
+        deployment.UpdatedAt = now;
+        environment.ObservedState = ObservedStates.Creating;
+        environment.UpdatedAt = now;
+        await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+
+        var secrets = Secrets(environment);
+        string compose;
+        EngineDeployment request;
+        try
+        {
+            var definition = EnvironmentService.DefinitionOf(environment);
+            var slots = EnvironmentService.SlotsOf(deployment);
+            var proxy = await _configuration.GetProxyAsync(cancellationToken).ConfigureAwait(false);
+            var cloneRoot = (await _configuration.GetCloneRootAsync(cancellationToken).ConfigureAwait(false)).TrimEnd('/');
+            var clones = slots.Select(s => new EngineClone(EnvironmentService.CloneName(environment, s.Component), s.CloneUrl, s.Branch, s.Commit, cloneRoot + "/" + EnvironmentService.CloneName(environment, s.Component))).ToList();
+            var directories = slots.Zip(clones).ToDictionary(static p => p.First.Component, static p => p.Second.Directory, StringComparer.Ordinal);
+            var input = new RenderInput(environment.EngineStackName, environment.HostName, definition, directories, cloneRoot, secrets, proxy);
+
+            // The engine gets the real values; the record keeps the same rendering with placeholders (PRD D5).
+            compose = ComposeRenderer.Render(input);
+            deployment.ComposeText = ComposeRenderer.Render(input with { Secrets = secrets.ToDictionary(static s => s.Key, static s => GeneratedSecrets.Placeholder(s.Key), StringComparer.Ordinal) });
+            deployment.ComposeDigest = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(deployment.ComposeText)));
+            request = new EngineDeployment(environment.EngineStackName, compose, clones);
+        }
+        catch (RenderException failure)
+        {
+            return await FailAsync(environment, deployment, failure.Code, failure.Message, secrets, cancellationToken).ConfigureAwait(false);
+        }
+
+        EngineOutcome outcome;
+        try
+        {
+            outcome = await _engine.DeployAsync(request, cancellationToken).ConfigureAwait(false);
+        }
+        catch (EngineException failure)
+        {
+            return await FailAsync(environment, deployment, failure.Code, failure.Message, secrets, cancellationToken).ConfigureAwait(false);
+        }
+
+        deployment.EngineUpdateId = outcome.EngineUpdateId;
+        if (!outcome.Succeeded)
+        {
+            return await FailAsync(environment, deployment, outcome.FailureCode ?? "Environments.Engine.Failed", outcome.FailureText ?? "The engine reported a failure.", secrets, cancellationToken).ConfigureAwait(false);
+        }
+
+        Finish(deployment, DeploymentStates.Succeeded, null, null);
+        environment.ObservedState = ObservedStates.Running;
+        environment.ObservedAt = _time.GetUtcNow();
+        environment.ObservationNote = null;
+        environment.UpdatedAt = _time.GetUtcNow();
+        await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return true;
+    }
+
+    private async Task<bool> FailAsync(Environment environment, Deployment deployment, string code, string text, IReadOnlyDictionary<string, string> secrets, CancellationToken cancellationToken)
+    {
+        Finish(deployment, DeploymentStates.Failed, code, GeneratedSecrets.Redact(text, secrets, EnvironmentLimits.FailureSummary));
+        environment.ObservedState = ObservedStates.Failed;
+        environment.UpdatedAt = _time.GetUtcNow();
+        await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return false;
+    }
+
+    // PRD E4: the engine's state is only observed. A failed last deployment keeps the environment failed until a deployment succeeds, even while containers of an earlier one still run.
+    private async Task<int> ObserveAsync(IReadOnlyList<Environment> living, CancellationToken cancellationToken)
+    {
+        var observed = 0;
+        foreach (var environment in living.Where(static e => e.WantedState == WantedStates.Running && e.DestroyedAt is null))
+        {
+            var deployments = await _store.DeploymentsAsync(environment.Id, cancellationToken).ConfigureAwait(false);
+            if (deployments.Count == 0 || deployments[0].State is DeploymentStates.Queued or DeploymentStates.Building)
+            {
+                continue;
+            }
+
+            try
+            {
+                var state = await _engine.GetStateAsync(environment.EngineStackName, cancellationToken).ConfigureAwait(false);
+                environment.ObservedState = deployments[0].State == DeploymentStates.Failed ? ObservedStates.Failed : state;
+                environment.ObservedAt = _time.GetUtcNow();
+                environment.ObservationNote = null;
+                observed++;
+            }
+            catch (EngineException failure)
+            {
+                environment.ObservationNote = GeneratedSecrets.Redact("Status: " + failure.Message, Secrets(environment), EnvironmentLimits.ObservationNote);
+            }
+
+            await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        return observed;
+    }
+
+    private IReadOnlyDictionary<string, string> Secrets(Environment environment)
+        => environment.ProtectedSecret is null ? new Dictionary<string, string>() : _secrets.Reveal(environment.Id, environment.ProtectedSecret) ?? new Dictionary<string, string>();
+
+    private void Finish(Deployment deployment, string state, string? code, string? summary)
+    {
+        var now = _time.GetUtcNow();
+        deployment.State = state;
+        deployment.FailureCode = code;
+        deployment.FailureSummary = summary;
+        deployment.FinishedAt = now;
+        deployment.UpdatedAt = now;
+    }
+}
+
+/// <summary>The job <c>Environments.Work</c> (spec/jobs.md): one run of <see cref="EnvironmentWorker"/> in the bound tenant, every minute.</summary>
+public sealed class WorkJob : IJob
+{
+    /// <summary>The job's name in the manifest.</summary>
+    public const string Name = "Environments.Work";
+
+    private readonly EnvironmentWorker _worker;
+
+    /// <summary>Creates the job.</summary>
+    public WorkJob(EnvironmentWorker worker)
+    {
+        ArgumentNullException.ThrowIfNull(worker);
+        _worker = worker;
+    }
+
+    /// <inheritdoc />
+    public async Task RunAsync(JobContext context, CancellationToken cancellationToken) => await _worker.RunAsync(cancellationToken).ConfigureAwait(false);
+}

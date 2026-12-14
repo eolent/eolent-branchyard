@@ -1,0 +1,1 @@
+{"_id":{"$oid":"6750a1b2c3d4e5f6012345a2"},"name":"by-shopa-web","description":"","updated_at":1765700000000,"tags":[],"info":{},"config":{"server_id":"6750a1b2c3d4e5f601234567","repo":"shop/web","branch":"feature/cart","commit":"2222222222222222222222222222222222222222"}}
