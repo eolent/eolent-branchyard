@@ -204,8 +204,14 @@ public sealed class KomodoEngine : IEnvironmentEngine
         }
 
         // The one-time services are ignored by the stack's state (DeployAsync), so a failed one is looked for here: one that nothing waits for would leave the rest running.
+        // Only for a stack that runs and has such steps. A failed read is an engine error like a failed ListStacks: the observation keeps the last state and gets a note.
         var services = await _client.CallAsync(options.Connection, "read", "ListStackServices", new JsonObject { ["stack"] = stackName }, cancellationToken).ConfigureAwait(false);
-        return services is JsonArray all && AnyFailed(all, oneTimeServices) ? ObservedStates.Degraded : state;
+        if (services is not JsonArray all)
+        {
+            throw new EngineException("Environments.Engine.UnsupportedAnswer", $"Komodo's list of the services of '{stackName}' is not a list.");
+        }
+
+        return AnyFailed(all, oneTimeServices) ? ObservedStates.Degraded : state;
     }
 
     /// <summary>Whether one of the one-time services has a container that exited with a code other than 0 (Docker's status "Exited (1) 2 minutes ago").</summary>

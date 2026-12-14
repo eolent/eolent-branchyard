@@ -185,6 +185,27 @@ public sealed class KomodoEngineTests
     }
 
     [Fact]
+    public void A_one_time_step_failed_only_when_its_own_container_exited_with_a_code_other_than_0()
+    {
+        static JsonArray Services(string migrate, string api) => new(
+            new JsonObject { ["service"] = "migrate", ["container"] = new JsonObject { ["status"] = migrate } },
+            new JsonObject { ["service"] = "api", ["container"] = new JsonObject { ["status"] = api } });
+
+        Assert.True(KomodoEngine.AnyFailed(Services("Exited (137) 1 minute ago", "Up 1 minute"), ["migrate"]));
+        Assert.False(KomodoEngine.AnyFailed(Services("Exited (0) 1 minute ago", "Up 1 minute"), ["migrate"]));
+        Assert.False(KomodoEngine.AnyFailed(Services("Up 3 seconds", "Up 1 minute"), ["migrate"]));
+        Assert.False(KomodoEngine.AnyFailed(Services("Exited (0) 1 minute ago", "Exited (1) 1 minute ago"), ["migrate"]));
+    }
+
+    [Fact]
+    public async Task A_services_answer_that_is_not_a_list_is_an_engine_error()
+    {
+        var odd = new KomodoScript().Answer("/read/ListStacks", "ListStacksRunning").Answer("/read/ListStackServices", "CreateStack");
+        var failure = await Assert.ThrowsAsync<EngineException>(() => Engine(odd).GetStateAsync("by-shopa", ["migrate"], CancellationToken.None));
+        Assert.Equal("Environments.Engine.UnsupportedAnswer", failure.Code);
+    }
+
+    [Fact]
     public async Task The_state_is_read_from_the_stack_list()
     {
         var running = new KomodoScript().Answer("/read/ListStacks", "ListStacksRunning");

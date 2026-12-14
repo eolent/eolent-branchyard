@@ -80,7 +80,7 @@ An **environment** is a named, isolated running copy of a template in which each
 | Entity | States | Transitions |
 |---|---|---|
 | Environment (wanted) | running, stopped, destroyed | running ⇄ stopped; either → destroyed (final); a new environment is wanted running |
-| Environment (observed) | unknown, creating, running, degraded, stopped, failed, destroyed | set from the engine's answers, never by a person; a one-time step that has run to completion does not make it degraded |
+| Environment (observed) | unknown, creating, running, degraded, stopped, failed, destroyed | set from the engine's answers, never by a person; a one-time step that has run to completion does not make it degraded, one that exited with an error does; when the engine cannot be read, the last state stays and the environment gets a note |
 | Deployment | queued, building, starting, succeeded, failed, cancelled, superseded | queued → building → starting → succeeded; building or starting → failed (the build or the start failed); queued → cancelled or superseded; nothing leaves a final state |
 
 ## 6. Permissions
