@@ -63,13 +63,11 @@ jobs:
           global-json-file: global.json
       - run: dotnet restore --locked-mode
       - run: dotnet pack src/Branchyard.Sources/Branchyard.Sources.Contracts --no-restore -c Release -o "$RUNNER_TEMP/pkg"
-      - name: The package has no dependency and holds the README
-        run: |
-          cd "$RUNNER_TEMP/pkg"
-          ls
-          unzip -p Branchyard.Sources.Contracts.*.nupkg '*.nuspec' | tee nuspec.xml
-          ! grep -q '<dependency ' nuspec.xml
-          unzip -l Branchyard.Sources.Contracts.*.nupkg | grep -q README.md
+      # The same check as the release workflow's: metadata, readme, licence, repository commit, symbols and no dependency.
+      - name: Check the package
+        run: python3 build/check-packages.py "$RUNNER_TEMP/pkg"
+      - name: The release gate behaves as written
+        run: build/check-release-version.sh --self-test
 
   # The host on a real PostgreSQL: the migrations apply, the host starts and answers ready, and a call without a token is refused.
   postgres:
