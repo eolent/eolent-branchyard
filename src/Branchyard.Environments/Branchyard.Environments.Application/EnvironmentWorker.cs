@@ -119,7 +119,11 @@ public sealed class EnvironmentWorker
             }
             catch (DatabaseAdminException failure)
             {
-                environment.ObservationNote = GeneratedSecrets.Redact("Destroy: " + failure.Message, secrets, EnvironmentLimits.ObservationNote);
+                // With the settings gone the destroy cannot finish: say so, so the operator looks at the settings and not at the engine.
+                var text = failure.Code == "Environments.Database.NotConfigured"
+                    ? "the database of this environment cannot be dropped because the database settings are missing or incomplete (keep them set while any environment has a database): " + failure.Message
+                    : failure.Message;
+                environment.ObservationNote = GeneratedSecrets.Redact("Destroy: " + text, secrets, EnvironmentLimits.ObservationNote);
                 environment.UpdatedAt = _time.GetUtcNow();
                 await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
                 return false;
@@ -216,6 +220,7 @@ public sealed class EnvironmentWorker
             throw new DatabaseAdminException("Environments.Database.NoPassword", "The environment has no password for its database login.");
         }
 
+        // The stored generated secret is the authority: the login's password is set to it on every deployment, so a password changed at the server by hand is overwritten.
         var collation = await _configuration.GetDatabaseCollationAsync(cancellationToken).ConfigureAwait(false);
         await _database.EnsureAsync(new DatabaseSpec(name, login, password, collation), cancellationToken).ConfigureAwait(false);
         return new DatabaseInput(settings.Server, settings.Network, name, login);

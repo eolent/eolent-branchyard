@@ -236,6 +236,22 @@ public sealed class EnvironmentWorkerTests
 
     [Fact]
     [Trait("requirement", "D6")]
+    public async Task D6_a_destroy_stuck_on_missing_database_settings_says_so_in_the_note()
+    {
+        var (world, environment, _) = await WithDatabaseAsync();
+        await world.Worker.RunAsync(CancellationToken.None);
+        await world.Service.DestroyAsync(environment, CancellationToken.None);
+        world.Database.Failure = new DatabaseAdminException("Environments.Database.NotConfigured", "Set the settings Environments.Database.Address.");
+
+        await world.Worker.RunAsync(CancellationToken.None);
+
+        Assert.Null(environment.DestroyedAt);
+        Assert.Contains("database settings are missing", environment.ObservationNote, StringComparison.Ordinal);
+        Assert.Contains("Environments.Database.Address", environment.ObservationNote, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("requirement", "D6")]
     public async Task D6_an_environment_without_a_database_never_calls_the_server()
     {
         var (world, environment, _) = await CreatedAsync();
