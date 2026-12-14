@@ -17,7 +17,14 @@ public static class Places
     {
         ArgumentNullException.ThrowIfNull(living);
         ArgumentNullException.ThrowIfNull(waiting);
-        return [.. living.Where(e => e.HoldsPlace && !waiting.Contains(e.Id))];
+        return [.. living.Where(e => e.HoldsPlace && (!waiting.Contains(e.Id) || StillRuns(e)))];
+    }
+
+    /// <summary>Whether containers of the environment may still run: one that waits for a place (a stop that was asked for was taken back by a start before the worker ran) still holds it.</summary>
+    public static bool StillRuns(Environment environment)
+    {
+        ArgumentNullException.ThrowIfNull(environment);
+        return environment.ObservedState is ObservedStates.Running or ObservedStates.Degraded; // "creating" is the state of a new environment that never ran, and of one that is being built, which was granted already
     }
 
     /// <summary>The queued deployments that wait for capacity, oldest request first: the queue of PRD D7.</summary>

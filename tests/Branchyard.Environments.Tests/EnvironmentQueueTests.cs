@@ -139,6 +139,32 @@ public sealed class EnvironmentQueueTests
     }
 
     [Fact]
+    [Trait("requirement", "D7")]
+    public async Task D7_a_stop_taken_back_by_a_start_before_the_worker_ran_keeps_its_place_and_no_second_one_is_granted()
+    {
+        var world = OnePlace();
+        var (a, _) = await CreateAsync(world, "A");
+        await world.Worker.RunAsync(CancellationToken.None);
+        Assert.Equal(ObservedStates.Running, a.ObservedState);
+
+        await world.Service.StopAsync(a, CancellationToken.None);
+        world.Time.Advance(TimeSpan.FromMinutes(1));
+        var startA = await world.Service.StartAsync(a, new StartEnvironment(null), CancellationToken.None);
+        world.Time.Advance(TimeSpan.FromMinutes(1));
+        var (b, createB) = await CreateAsync(world, "B");
+        world.Engine.Deployed.Clear();
+
+        await world.Worker.RunAsync(CancellationToken.None);
+
+        // A's containers never stopped: it keeps the only place and is deployed again; B must wait.
+        Assert.Equal(DeploymentStates.Succeeded, startA.State);
+        Assert.Equal(DeploymentStates.Queued, createB.State);
+        Assert.Equal(DeploymentWaits.Capacity, createB.WaitingFor);
+        Assert.Single(world.Engine.Deployed);
+        Assert.Equal(1, (await world.Service.QueuePositionsAsync(CancellationToken.None))[b.Id]);
+    }
+
+    [Fact]
     [Trait("requirement", "D1")]
     public async Task D1_a_request_that_waits_for_capacity_is_not_replaced_and_a_redeploy_behind_it_is_refused()
     {

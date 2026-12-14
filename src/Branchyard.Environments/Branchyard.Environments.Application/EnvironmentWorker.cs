@@ -117,13 +117,21 @@ public sealed class EnvironmentWorker
         }
 
         var maxRunning = await _configuration.GetMaxRunningAsync(cancellationToken).ConfigureAwait(false);
-        var free = maxRunning - Places.Holders(living, queue.Select(static d => d.EnvironmentId).ToHashSet()).Count;
+        var holders = Places.Holders(living, queue.Select(static d => d.EnvironmentId).ToHashSet());
+        var free = maxRunning - holders.Count;
+        var holding = holders.Select(static e => e.Id).ToHashSet();
         var byId = living.ToDictionary(static e => e.Id);
         foreach (var waiting in queue)
         {
             if (!byId.TryGetValue(waiting.EnvironmentId, out var environment) || environment.WantedState != WantedStates.Running)
             {
                 Finish(waiting, DeploymentStates.Cancelled, null, null);
+            }
+            else if (holding.Contains(environment.Id))
+            {
+                // Its containers still run (a stop was asked for and taken back by a start): it already holds its place, so the grant takes none.
+                waiting.WaitingFor = null;
+                waiting.UpdatedAt = _time.GetUtcNow();
             }
             else if (free > 0)
             {
