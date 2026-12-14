@@ -26,9 +26,18 @@ public sealed class ContractsTests
 
     [Fact]
     [Trait("requirement", "K4")]
-    public void A_version_carries_neither_its_text_nor_the_host_name_pool()
+    public void A_version_carries_exactly_the_agreed_properties_and_neither_its_text_nor_the_host_name_pool()
     {
-        var names = Contracts.GetExportedTypes().SelectMany(static t => t.GetProperties()).Select(static p => p.Name).ToList();
-        Assert.DoesNotContain(names, static n => n.Contains("HostName", StringComparison.OrdinalIgnoreCase) || n.EndsWith("Text", StringComparison.Ordinal));
+        // The properties are pinned, so a new one (a text, a pool, anything else) is a decision made in this test and in PRD K2, not something a name check can miss.
+        // VersionSetting.ValueTemplate is the environment value of a component with its placeholders (PRD C6), which K2 promises; it is not the text of the definition.
+        static string[] Names(Type type) => [.. type.GetProperties().Select(static p => p.Name).Order(StringComparer.Ordinal)];
+
+        Assert.Equal(["Components", "DatabaseEngine", "DatabaseNamePattern"], Names(typeof(VersionDefinition)));
+        Assert.Equal(["Definition", "Digest", "Id", "Number", "State", "TemplateId"], Names(typeof(TemplateVersionInfo)));
+        Assert.Equal(["Name", "ValueTemplate"], Names(typeof(VersionSetting)));
+        Assert.Equal(
+            ["After", "BuildContext", "Command", "CpuLimit", "Dockerfile", "Environment", "Image", "IsExposed", "IsOneTime", "Kind", "MemoryLimitMb", "Name", "Port", "Position", "ProjectId", "ProjectKey"],
+            Names(typeof(VersionComponent)));
+        Assert.DoesNotContain(Contracts.GetExportedTypes().SelectMany(static t => t.GetProperties()), static p => p.Name.Contains("HostName", StringComparison.OrdinalIgnoreCase));
     }
 }
