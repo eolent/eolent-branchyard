@@ -19,7 +19,8 @@ RUN dotnet publish src/Branchyard.Host -c Release -o /out --no-restore
 FROM mcr.microsoft.com/dotnet/aspnet:10.0-alpine
 WORKDIR /app
 # Npgsql loads the Kerberos library when it connects (an Alpine image does not have it, and the host would fail at its first database call).
-RUN apk add --no-cache krb5-libs
+# tzdata: any module's job schedule may name an IANA time zone (sources polls in Europe/Berlin); without the zone files the host refuses its module set at start. Keep the whole package, not single zones.
+RUN apk add --no-cache krb5-libs tzdata
 COPY --from=build /out .
 # PGGSSENCMODE=disable: by default Npgsql first asks for Kerberos (GSSAPI) encryption of the connection, and on this image that call crashes the process now and then (exit code 139, at the first database call).
 # TLS is not affected: that is the connection string's SSL Mode. deploy/compose.yaml sets none, so Npgsql's default applies (TLS only if the database offers it).
