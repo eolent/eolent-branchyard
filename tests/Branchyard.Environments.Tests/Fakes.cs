@@ -212,7 +212,7 @@ internal sealed class RecordingEngine : IEnvironmentEngine
         return Task.CompletedTask;
     }
 
-    public Task<string> GetStateAsync(string stackName, CancellationToken cancellationToken) => Task.FromResult(State);
+    public Task<string> GetStateAsync(string stackName, IReadOnlyList<string> oneTimeServices, CancellationToken cancellationToken) => Task.FromResult(State);
 }
 
 /// <summary>The service and the worker over the fakes.</summary>

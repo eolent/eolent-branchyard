@@ -1,0 +1,1 @@
+[{"service":"api","container":{"name":"by-shopa-api-1","state":"running","status":"Up 5 minutes"}},{"service":"migrate","container":{"name":"by-shopa-migrate-1","state":"exited","status":"Exited (1) 5 minutes ago"}},{"service":"web","container":{"name":"by-shopa-web-1","state":"running","status":"Up 5 minutes"}}]

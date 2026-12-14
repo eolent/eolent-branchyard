@@ -17,7 +17,8 @@ public sealed record EngineClone(string Name, string CloneUrl, string Branch, st
 /// <param name="StackName">The engine's name for the environment's running files.</param>
 /// <param name="ComposeText">The rendering, with the real secret values.</param>
 /// <param name="Clones">The clones to make before the build, one per built component.</param>
-public sealed record EngineDeployment(string StackName, string ComposeText, IReadOnlyList<EngineClone> Clones);
+/// <param name="OneTimeServices">The services that run to completion (the template's one-time steps): their exited containers do not count against the environment's observed state.</param>
+public sealed record EngineDeployment(string StackName, string ComposeText, IReadOnlyList<EngineClone> Clones, IReadOnlyList<string> OneTimeServices);
 
 /// <summary>How a deployment at the engine ended.</summary>
 /// <param name="Succeeded">Whether the clones, the build and the start all succeeded.</param>
@@ -67,6 +68,6 @@ public interface IEnvironmentEngine
     /// <summary>Stops and removes the stack's containers, then the stack and the clones (PRD E6).</summary>
     Task DestroyAsync(string stackName, IReadOnlyList<string> cloneNames, CancellationToken cancellationToken);
 
-    /// <summary>The engine's state of the stack, one of <see cref="Domain.ObservedStates"/>.</summary>
-    Task<string> GetStateAsync(string stackName, CancellationToken cancellationToken);
+    /// <summary>The engine's state of the stack, one of <see cref="Domain.ObservedStates"/>. A one-time service whose container exited with an error makes a running stack degraded.</summary>
+    Task<string> GetStateAsync(string stackName, IReadOnlyList<string> oneTimeServices, CancellationToken cancellationToken);
 }

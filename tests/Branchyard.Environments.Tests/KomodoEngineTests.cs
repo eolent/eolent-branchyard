@@ -67,7 +67,7 @@ public sealed class KomodoEngineTests
     [
         new EngineClone("by-shopa-api", "https://git.example.test/shop/api.git", "main", "1111111111111111111111111111111111111111", "/etc/komodo/repos/by-shopa-api"),
         new EngineClone("by-shopa-web", "https://git.example.test/shop/web.git", "feature/cart", "2222222222222222222222222222222222222222", "/etc/komodo/repos/by-shopa-web"),
-    ]);
+    ], ["migrate"]);
 
     [Fact]
     public async Task Deploy_clones_each_component_at_its_commit_then_deploys_one_stack_that_builds()
@@ -108,6 +108,9 @@ public sealed class KomodoEngineTests
         Assert.Equal("by-shopa", (string?)stack["name"]);
         Assert.Equal("services: {}\n", (string?)stack["config"]!["file_contents"]);
         Assert.True((bool?)stack["config"]!["run_build"]);
+
+        // A one-time step that exited does not make the stack unhealthy.
+        Assert.Equal(["migrate"], stack["config"]!["ignore_services"]!.AsArray().Select(static n => (string?)n));
         Assert.False((bool?)stack["config"]!["files_on_host"]);
         Assert.Equal("by-shopa", (string?)Assert.Single(script.BodiesOf("/execute/DeployStack"))["stack"]);
 
@@ -173,12 +176,42 @@ public sealed class KomodoEngineTests
     }
 
     [Fact]
+    public async Task State_of_a_running_stack_is_degraded_when_a_one_time_step_exited_with_an_error()
+    {
+        var failed = new KomodoScript().Answer("/read/ListStacks", "ListStacksRunning").Answer("/read/ListStackServices", "ListStackServicesStepFailed");
+        Assert.Equal(ObservedStates.Degraded, await Engine(failed).GetStateAsync("by-shopa", ["migrate"], CancellationToken.None));
+        var done = new KomodoScript().Answer("/read/ListStacks", "ListStacksRunning").Answer("/read/ListStackServices", "ListStackServicesStepDone");
+        Assert.Equal(ObservedStates.Running, await Engine(done).GetStateAsync("by-shopa", ["migrate"], CancellationToken.None));
+    }
+
+    [Fact]
+    public void A_one_time_step_failed_only_when_its_own_container_exited_with_a_code_other_than_0()
+    {
+        static JsonArray Services(string migrate, string api) => new(
+            new JsonObject { ["service"] = "migrate", ["container"] = new JsonObject { ["status"] = migrate } },
+            new JsonObject { ["service"] = "api", ["container"] = new JsonObject { ["status"] = api } });
+
+        Assert.True(KomodoEngine.AnyFailed(Services("Exited (137) 1 minute ago", "Up 1 minute"), ["migrate"]));
+        Assert.False(KomodoEngine.AnyFailed(Services("Exited (0) 1 minute ago", "Up 1 minute"), ["migrate"]));
+        Assert.False(KomodoEngine.AnyFailed(Services("Up 3 seconds", "Up 1 minute"), ["migrate"]));
+        Assert.False(KomodoEngine.AnyFailed(Services("Exited (0) 1 minute ago", "Exited (1) 1 minute ago"), ["migrate"]));
+    }
+
+    [Fact]
+    public async Task A_services_answer_that_is_not_a_list_is_an_engine_error()
+    {
+        var odd = new KomodoScript().Answer("/read/ListStacks", "ListStacksRunning").Answer("/read/ListStackServices", "CreateStack");
+        var failure = await Assert.ThrowsAsync<EngineException>(() => Engine(odd).GetStateAsync("by-shopa", ["migrate"], CancellationToken.None));
+        Assert.Equal("Environments.Engine.UnsupportedAnswer", failure.Code);
+    }
+
+    [Fact]
     public async Task The_state_is_read_from_the_stack_list()
     {
         var running = new KomodoScript().Answer("/read/ListStacks", "ListStacksRunning");
-        Assert.Equal(ObservedStates.Running, await Engine(running).GetStateAsync("by-shopa", CancellationToken.None));
+        Assert.Equal(ObservedStates.Running, await Engine(running).GetStateAsync("by-shopa", [], CancellationToken.None));
         var missing = new KomodoScript().Answer("/read/ListStacks", "ListEmpty");
-        Assert.Equal(ObservedStates.Unknown, await Engine(missing).GetStateAsync("by-shopa", CancellationToken.None));
+        Assert.Equal(ObservedStates.Unknown, await Engine(missing).GetStateAsync("by-shopa", [], CancellationToken.None));
         Assert.Equal(ObservedStates.Degraded, KomodoEngine.StateOf("unhealthy"));
         Assert.Equal(ObservedStates.Stopped, KomodoEngine.StateOf("down"));
     }
@@ -187,7 +220,7 @@ public sealed class KomodoEngineTests
     public async Task A_refused_key_is_reported_as_unauthorised()
     {
         var script = new KomodoScript().Answer("/read/ListStacks", "Error", HttpStatusCode.Unauthorized);
-        var failure = await Assert.ThrowsAsync<EngineException>(() => Engine(script).GetStateAsync("by-shopa", CancellationToken.None));
+        var failure = await Assert.ThrowsAsync<EngineException>(() => Engine(script).GetStateAsync("by-shopa", [], CancellationToken.None));
         Assert.Equal("Environments.Engine.Unauthorised", failure.Code);
     }
 
