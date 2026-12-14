@@ -19,7 +19,9 @@ namespace Branchyard.Sources.Contracts;
 /// <param name="HeadCommit">The head commit of the source branch.</param>
 /// <param name="State"><c>open</c>, <c>merged</c>, <c>declined</c> or <c>gone</c>.</param>
 /// <param name="IsFromFork">True when the source branch lives in another repository, or the host did not say where: code of a repository that is not followed is not deployed.</param>
-public sealed record PullRequestInfo(Guid Id, Guid ProjectId, string ProjectName, string CloneUrl, string SourceKind, int Number, string Title, string SourceBranch, string HeadCommit, string State, bool IsFromFork);
+/// <param name="TargetBranch">The branch the pull request is to be merged into.</param>
+/// <param name="IsDraft">Whether it is a draft; null when the host does not report drafts (PRD R9), never false for "unknown".</param>
+public sealed record PullRequestInfo(Guid Id, Guid ProjectId, string ProjectName, string CloneUrl, string SourceKind, int Number, string Title, string SourceBranch, string HeadCommit, string State, bool IsFromFork, string TargetBranch, bool? IsDraft);
 
 /// <summary>The lookups of pull requests that other modules use (PRD K1).</summary>
 public interface IPullRequestLookup

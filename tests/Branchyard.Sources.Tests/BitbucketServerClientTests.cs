@@ -102,7 +102,7 @@ public sealed class BitbucketServerClientTests
 
         var own = first.Items[0];
         Assert.Equal(PullRequestState.Open, own.State);
-        Assert.Equal(new ObservedPullRequest(12, "Add the export", "Jane Doe", "feature/export", "master", new string('1', 40), "APP/shop", "https://forge.example.test/projects/APP/repos/shop/pull-requests/12", DateTimeOffset.FromUnixTimeMilliseconds(1765440000000), DateTimeOffset.FromUnixTimeMilliseconds(1765443600000)), own.Observed);
+        Assert.Equal(new ObservedPullRequest(12, "Add the export", "Jane Doe", "feature/export", "master", new string('1', 40), "APP/shop", "https://forge.example.test/projects/APP/repos/shop/pull-requests/12", DateTimeOffset.FromUnixTimeMilliseconds(1765440000000), DateTimeOffset.FromUnixTimeMilliseconds(1765443600000)), own.Observed with { IsDraft = null });
         Assert.Equal("~JDOE/shop-fork", first.Items[1].Observed.FromRepoKey); // a fork (PRD R5): the source branch lives elsewhere
         var last = second.Items.Single().Observed;
         Assert.Null(last.FromRepoKey); // the host did not say where the branch lives; the module treats it as a fork
@@ -114,6 +114,20 @@ public sealed class BitbucketServerClientTests
         Assert.Contains("state=OPEN", handler.Requests[0].Uri.Query, StringComparison.Ordinal);
         Assert.Contains("order=NEWEST", handler.Requests[0].Uri.Query, StringComparison.Ordinal);
         Assert.Contains("start=2", handler.Requests[1].Uri.Query, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("requirement", "R9")]
+    public async Task A_server_that_reports_drafts_gives_true_or_false_and_an_old_one_gives_unknown()
+    {
+        var (newer, _) = Client(_ => Json(Fixture("8.19.0", "pull-requests-page1.json")));
+        var page = await newer.ListOpenPullRequestsAsync(Connection, "APP", "shop", 0, default);
+        Assert.True(page.Items[0].Observed.IsDraft);
+        Assert.False(page.Items[1].Observed.IsDraft);
+
+        Assert.DoesNotContain("draft", Fixture("4.4.1", "pull-requests-page1.json"), StringComparison.Ordinal);
+        var (old, _) = Client(_ => Json(Fixture("4.4.1", "pull-requests-page1.json")));
+        Assert.All((await old.ListOpenPullRequestsAsync(Connection, "APP", "shop", 0, default)).Items, static item => Assert.Null(item.Observed.IsDraft));
     }
 
     [Theory]

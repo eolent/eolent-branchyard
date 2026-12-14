@@ -38,7 +38,7 @@ public sealed class TemplateVersionLookup : ITemplateVersionLookup
     }
 
     /// <summary>The contract's form of a frozen version: the components in start order, each setting in the order written, <c>after</c> as names in start order (the rows keep no written order of <c>after</c>; a name appears once).</summary>
-    public static TemplateVersionInfo Info(TemplateVersion version)
+    internal static TemplateVersionInfo Info(TemplateVersion version)
     {
         ArgumentNullException.ThrowIfNull(version);
         if (version.IsDraft)

@@ -232,7 +232,7 @@ public sealed class ServiceTests
     public void The_data_of_a_pull_request_event_has_no_title_and_no_author()
     {
         var names = typeof(PullRequestEventData).GetProperties().Select(static p => p.Name).ToArray();
-        Assert.Equal(["PullRequestId", "ProjectId", "Number", "HeadCommit"], names);
+        Assert.Equal(["PullRequestId", "ProjectId", "Number", "HeadCommit", "IsDraft"], names);
     }
 
     private static async Task<(Fixture Fixture, Source Source)> WithSourceAsync()
@@ -348,7 +348,7 @@ public sealed class ServiceTests
         fixture.PullRequests.Add(pr);
 
         var info = await fixture.PullRequestService().GetAsync(pr.Id, default);
-        Assert.Equal(new PullRequestInfo(pr.Id, project.Id, "The API", "https://forge.example.test/scm/acme/api.git", SourceKinds.BitbucketServer, 7, "Add a thing", "feature/x", "abc123", "open", false), info);
+        Assert.Equal(new PullRequestInfo(pr.Id, project.Id, "The API", "https://forge.example.test/scm/acme/api.git", SourceKinds.BitbucketServer, 7, "Add a thing", "feature/x", "abc123", "open", false, "main", null), info);
         await projects.DeactivateAsync(project, default);
         Assert.Equal("deactivated", (await projects.GetAsync(project.Id, default))!.State);
         Assert.Null(await fixture.PullRequestService().GetAsync(Guid.NewGuid(), default));

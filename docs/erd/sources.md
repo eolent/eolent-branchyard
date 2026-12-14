@@ -13,7 +13,7 @@ erDiagram
     Project ||--o{ PullRequest : has
 ```
 
-Nothing in this module has a foreign key to another module, and no other module has one to this module (ADR 0009). The credential of a source is a column of the `Source` row, **encrypted** by the platform's secret mechanism, write-only: no query selects it into a result and no API returns it (S1).
+Nothing in this module has a foreign key to another module, and no other module has one to this module (ADR 0009). The credential of a source is a column of the `Source` row, **encrypted** by the platform's secret mechanism, write-only: no API returns it, and the only lookup that selects it is the clone credential lookup of PRD K6 (S1, K4).
 
 ## 2. Conventions of every table
 
@@ -44,7 +44,7 @@ There is no `legacyId`: nothing is migrated into this module.
 | `authScheme` | text | no | `basic` in v1; `bearer` is reserved for a server that has tokens (H3) |
 | `username` | text(200) | yes | The user name of `basic`; an identifier, not a secret. Null for `bearer` |
 | `serverVersion` | text(50) | yes | The host's version as the last connection test (S3) reported it (H6). Information, never trusted for logic beyond choosing how to read answers |
-| `credentialEncrypted` | text | yes | The password, protected by the platform's secret mechanism (S1): the kernel's record-secret protector under a purpose that names the module, the entity, the property and this row's id (Eolent ADR 0026), stored as the protector's text. In the code the column is the property `Password` of `Source`, because the generator and the re-encryption registry name a secret by a property whose name ends in `Password`. Null only while `status` is `needsCredential` (cleared by a change of the address or the user name, PRD S6) or `deactivated` (a source deactivated while it was in `needsCredential` keeps no credential); the source is not polled while it is null. Written by create and by replacing the credential, never read back by an API or a lookup; read only by the code host client when it makes a call |
+| `credentialEncrypted` | text | yes | The password, protected by the platform's secret mechanism (S1): the kernel's record-secret protector under a purpose that names the module, the entity, the property and this row's id (Eolent ADR 0026), stored as the protector's text. In the code the column is the property `Password` of `Source`, because the generator and the re-encryption registry name a secret by a property whose name ends in `Password`. Null only while `status` is `needsCredential` (cleared by a change of the address or the user name, PRD S6) or `deactivated` (a source deactivated while it was in `needsCredential` keeps no credential); the source is not polled while it is null. Written by create and by replacing the credential, never returned by an API or by any lookup other than the clone credential lookup (PRD K6); read only by the code host client when it makes a call and by the clone credential lookup when it answers (PRD K6). Because K6 hands this password to a consumer that clones, **the account of a source should be one that can only read** at the code host; Branchyard cannot check that, so the installation's documentation says it |
 | `credentialSetAt` | timestamp | no | When the credential was last set; shown to the administrator, so they can see whether it is old (the value never is) |
 | `status` | text | no | `active`, `needsCredential` (the credential was cleared by a change of the address or the user name, S6; the source is not polled) or `deactivated` |
 | `lastPolledAt` | timestamp | yes | Start of the last poll of this source, by the schedule or by a refresh. R7 refuses a refresh within ten seconds of it |
@@ -88,6 +88,7 @@ Indexes: unique `(tenantId, sourceId, hostKey, repoKey)` (P1); `(tenantId, hostK
 | `headCommit` | text(64) | no | Hash of the source branch's head |
 | `fromRepoKey` | text(401) | yes | `hostKey/repoKey` of the repository the source branch lives in, when the host says it (200 + 1 + 200 characters, the sizes of the two keys) |
 | `isFromFork` | bool | no | True when `fromRepoKey` differs from the project's, **and true when `fromRepoKey` is null** (R5: an unknown source repository is treated as a fork) |
+| `isDraft` | bool | yes | R9: true or false where the host reports drafts; **null** where it does not (an old server), never false by default |
 | `state` | text | no | `open`, `merged`, `declined` or `gone` |
 | `webUrl` | text(500) | yes | |
 | `openedAt` | timestamp | yes | When the host says it was opened |
@@ -118,8 +119,9 @@ A project's or a source's failure is written to its `lastPoll*` columns in a sep
 | Search projects | `(tenantId, sourceId, hostKey, repoKey)` and the display name |
 | Resolve a project by key (K5) | with the source's name: `Source.nameKey` to `sourceId`, then the unique index `(tenantId, sourceId, hostKey, repoKey)`, which finds one row or none; without it, a search on `(tenantId, hostKey, repoKey)`: no row, one row, or the stable error `ambiguous` |
 | Branch lookup (K3) | no table: the adapter asks the host at that moment |
+| Clone credential (K6) | primary key of `Project`, then its `Source`; the credential is decrypted at that moment and not cached. The audit entry is written through the platform's audit before the value is returned: the project's id and the stated purpose, with the caller and the time that the platform records for every entry, never the value |
 
-Every result carries `status` or `state`, never anything of the credential.
+Every result carries `status` or `state`, never anything of the credential, except the answer of K6.
 
 ## 6. Notes for the implementations
 

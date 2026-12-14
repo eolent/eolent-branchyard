@@ -359,6 +359,9 @@ namespace Branchyard.Host.Migrations.PostgreSql
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
 
+                    b.Property<bool?>("IsDraft")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("IsFromFork")
                         .HasColumnType("boolean");
 

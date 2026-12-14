@@ -61,6 +61,10 @@ internal sealed class Fixture
         return services.BuildServiceProvider().GetRequiredService<PollService>();
     }
 
+    public FakeAudit Audit { get; } = new();
+
+    public CloneCredentialService CloneCredentialService() => new(new SourceStore(Sources), new ProjectStore(Projects), new RecordSecret(Protector, NullLogger<RecordSecret>.Instance), Audit, Unit, NullLogger<CloneCredentialService>.Instance);
+
     public PullRequestService PullRequestService() => new(new PullRequestStore(PullRequests), new ProjectStore(Projects), new SourceStore(Sources));
 }
 
@@ -234,4 +238,15 @@ internal sealed class PullRequestStore(List<PullRequest> rows) : IPullRequestSto
     public void Add(PullRequest pullRequest) => rows.Add(pullRequest);
 
     internal sealed record FilterRecord(PullRequestFilter Filter);
+}
+
+internal sealed class FakeAudit : Eolent.Kernel.Audit.IAuditTrail
+{
+    public List<(string Module, string Entity, string? ResourceId, string Action)> Actions { get; } = [];
+
+    public void RecordAction(string moduleName, string entity, string? resourceId, string action) => Actions.Add((moduleName, entity, resourceId, action));
+
+    public void RecordUpdate(string moduleName, string entity, string? resourceId, IReadOnlyList<Eolent.Kernel.Audit.AuditChange> changes)
+    {
+    }
 }
