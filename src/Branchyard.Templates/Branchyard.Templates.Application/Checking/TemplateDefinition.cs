@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace Branchyard.Templates.Application.Checking;
@@ -78,9 +79,37 @@ public sealed record CheckResult(IReadOnlyList<CheckError> Errors, TemplateDefin
     public bool IsValid => Errors.Count == 0;
 }
 
-/// <summary>The installation's numbers for the limits of a component (PRD C7, open question 3).</summary>
-/// <param name="DefaultMemoryMb">The memory limit of a component that states none.</param>
-/// <param name="DefaultCpu">The CPU limit of a component that states none.</param>
-/// <param name="MaxMemoryMb">The ceiling for the memory limit.</param>
-/// <param name="MaxCpu">The ceiling for the CPU limit.</param>
-public sealed record CheckerLimits(int DefaultMemoryMb = 512, decimal DefaultCpu = 0.5m, int MaxMemoryMb = 4096, decimal MaxCpu = 2m);
+/// <summary>The installation's numbers for the limits of a component (PRD C7, open question 3). Defaults above the ceiling, or a limit of zero or less, are refused when it is made, so a wrong setting fails at startup and not during a check.</summary>
+public sealed record CheckerLimits
+{
+    /// <summary>Creates the limits.</summary>
+    /// <param name="defaultMemoryMb">The memory limit of a component that states none.</param>
+    /// <param name="defaultCpu">The CPU limit of a component that states none.</param>
+    /// <param name="maxMemoryMb">The ceiling for the memory limit.</param>
+    /// <param name="maxCpu">The ceiling for the CPU limit.</param>
+    public CheckerLimits(int defaultMemoryMb = 512, decimal defaultCpu = 0.5m, int maxMemoryMb = 4096, decimal maxCpu = 2m)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(defaultMemoryMb, 0);
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(defaultCpu, 0m);
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(maxMemoryMb, 0);
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(maxCpu, 0m);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(defaultMemoryMb, maxMemoryMb);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(defaultCpu, maxCpu);
+        DefaultMemoryMb = defaultMemoryMb;
+        DefaultCpu = defaultCpu;
+        MaxMemoryMb = maxMemoryMb;
+        MaxCpu = maxCpu;
+    }
+
+    /// <summary>The memory limit of a component that states none.</summary>
+    public int DefaultMemoryMb { get; }
+
+    /// <summary>The CPU limit of a component that states none.</summary>
+    public decimal DefaultCpu { get; }
+
+    /// <summary>The ceiling for the memory limit.</summary>
+    public int MaxMemoryMb { get; }
+
+    /// <summary>The ceiling for the CPU limit.</summary>
+    public decimal MaxCpu { get; }
+}

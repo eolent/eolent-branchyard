@@ -279,11 +279,34 @@ public sealed class TemplateCheckerTests
         var text = Wrap("  a: { image: \"nginx:1.27\", memory: 8g, cpu: 3 }");
 
         Assert.False(TemplateChecker.Check(text, 0).IsValid);
-        var raised = TemplateChecker.Check(text, 0, new CheckerLimits(MaxMemoryMb: 16384, MaxCpu: 4m));
+        var raised = TemplateChecker.Check(text, 0, new CheckerLimits(maxMemoryMb: 16384, maxCpu: 4m));
 
         Assert.True(raised.IsValid);
         Assert.Equal(8192, raised.Definition!.Components[0].MemoryLimitMb);
         Assert.Equal(3m, raised.Definition.Components[0].CpuLimit);
+    }
+
+    [Fact]
+    [Trait("requirement", "C7")]
+    public void A_size_that_would_overflow_is_above_the_ceiling_not_a_wrapped_number()
+    {
+        foreach (var size in new[] { "9223372036854775807g", "9007199254740993g", "99999999999999999999m", "4097m", "5g" })
+        {
+            var result = Check(Wrap($"  a: {{ image: \"nginx:1.27\", memory: {size} }}"));
+
+            Assert.Contains(result.Errors, e => e.Path == "components.a.memory");
+        }
+
+        Assert.Equal(4096, Check(Wrap("  a: { image: \"nginx:1.27\", memory: 4g }")).Definition!.Components[0].MemoryLimitMb);
+    }
+
+    [Fact]
+    [Trait("requirement", "C7")]
+    public void Limits_that_contradict_each_other_are_refused_when_made()
+    {
+        Assert.Throws<System.ArgumentOutOfRangeException>(static () => new CheckerLimits(defaultMemoryMb: 8192, maxMemoryMb: 4096));
+        Assert.Throws<System.ArgumentOutOfRangeException>(static () => new CheckerLimits(defaultCpu: 3m, maxCpu: 2m));
+        Assert.Throws<System.ArgumentOutOfRangeException>(static () => new CheckerLimits(maxMemoryMb: 0));
     }
 
     [Fact]

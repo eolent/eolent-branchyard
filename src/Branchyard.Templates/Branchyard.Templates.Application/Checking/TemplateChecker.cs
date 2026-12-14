@@ -410,14 +410,14 @@ public static partial class TemplateChecker
                 }
                 else
                 {
-                    var mb = m.Groups[2].Value == "g" ? amount * 1024 : amount;
-                    if (mb > limits.MaxMemoryMb)
+                    var factor = m.Groups[2].Value == "g" ? 1024L : 1L;
+                    if (amount > limits.MaxMemoryMb / factor)
                     {
                         Add($"{path}.memory", "Templates.Checker.MemoryCeiling", $"memory is above the installation's ceiling of {limits.MaxMemoryMb} MB.");
                     }
                     else
                     {
-                        memory = (int)mb;
+                        memory = (int)(amount * factor);
                     }
                 }
             }
