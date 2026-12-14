@@ -59,6 +59,9 @@ public static partial class TemplateChecker
     [GeneratedRegex(@"^sha256:[0-9a-f]{64}\z", RegexOptions.CultureInvariant)]
     private static partial Regex ImageDigestPattern();
 
+    [GeneratedRegex(@"^[A-Za-z0-9_]+\z", RegexOptions.CultureInvariant)]
+    private static partial Regex DatabaseNamePattern();
+
     [GeneratedRegex(@"^[a-z][a-z0-9_]*\z", RegexOptions.CultureInvariant)]
     private static partial Regex SecretNamePattern();
 
@@ -265,6 +268,10 @@ public static partial class TemplateChecker
                 || name.Value.Replace("{{env}}", "", StringComparison.Ordinal).Contains("}}", StringComparison.Ordinal))
             {
                 Add("database.name", "Templates.Checker.Placeholder", "Only {{env}} can be used in a database name.");
+            }
+            else if (!DatabaseNamePattern().IsMatch(name.Value.Replace("{{env}}", "e", StringComparison.Ordinal)))
+            {
+                Add("database.name", "Templates.Checker.DatabaseNameCharacters", "A database name has letters, digits and '_' only, around {{env}}.");
             }
             else
             {
