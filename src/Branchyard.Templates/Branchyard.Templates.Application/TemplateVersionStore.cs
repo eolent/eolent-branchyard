@@ -12,6 +12,9 @@ public interface ITemplateVersionStore
     /// <summary>One tracked version of the current tenant with its components, settings and waits, or null.</summary>
     Task<TemplateVersion?> GetAsync(Guid id, CancellationToken cancellationToken);
 
+    /// <summary>The highest number given to a version of the template (PRD V3), or 0 when none was published.</summary>
+    Task<int> LastNumberAsync(Guid templateId, CancellationToken cancellationToken);
+
     /// <summary>The draft of a template, or null (PRD V2).</summary>
     Task<TemplateVersion?> FindDraftAsync(Guid templateId, CancellationToken cancellationToken);
 

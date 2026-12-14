@@ -59,6 +59,8 @@ public sealed class TemplateVersionServiceTests
         public Task<IReadOnlyList<TemplateVersion>> ListAsync(Guid templateId, int limit, CancellationToken cancellationToken)
             => Task.FromResult<IReadOnlyList<TemplateVersion>>([.. Rows.Where(r => r.TemplateId == templateId).OrderBy(static r => r.IsDraft ? 0 : 1).ThenByDescending(static r => r.Number).Take(limit)]);
 
+        public Task<int> LastNumberAsync(Guid templateId, CancellationToken cancellationToken) => Task.FromResult(Rows.Where(r => r.TemplateId == templateId).Max(static r => r.Number) ?? 0);
+
         public void Add(TemplateVersion version) => Rows.Add(version);
 
         public void Remove(TemplateVersion draft) => Rows.Remove(draft);
@@ -87,7 +89,7 @@ public sealed class TemplateVersionServiceTests
 
     private static readonly DateTimeOffset Now = new(2026, 12, 14, 10, 0, 0, TimeSpan.Zero);
 
-    private static (TemplateVersionService Service, Templates Templates, Versions Versions, Unit Unit, Template Template) Create(string? racingConstraint = null, string[]? pool = null, bool active = true)
+    private static (TemplateVersionService Service, Templates Templates, Versions Versions, Unit Unit, Template Template) Create(string? racingConstraint = null, string[]? pool = null, bool active = true, FakeProjects? projects = null, TemplateServiceTests.Outbox? outbox = null)
     {
         var templates = new Templates();
         var template = new Template { Id = Guid.CreateVersion7(), Name = "Web shop", NameKey = "web shop", CreatedAt = Now, UpdatedAt = Now };
@@ -100,7 +102,7 @@ public sealed class TemplateVersionServiceTests
         templates.Rows.Add(template);
         var versions = new Versions();
         var unit = new Unit(racingConstraint);
-        var service = new TemplateVersionService(versions, templates, unit, new Ids(), TimeProvider.System, new CheckerLimits());
+        var service = new TemplateVersionService(versions, templates, unit, new Ids(), TimeProvider.System, new CheckerLimits(), projects ?? FakeProjects.WithAcme(), outbox ?? new TemplateServiceTests.Outbox());
         return (service, templates, versions, unit, template);
     }
 
@@ -374,5 +376,156 @@ public sealed class TemplateVersionServiceTests
         var list = await service.ListAsync(template.Id, CancellationToken.None);
 
         Assert.Equal([null, 2, 1], list.Select(static v => v.Number));
+    }
+
+    [Fact]
+    [Trait("requirement", "V3")]
+    public async Task Publishing_freezes_the_draft_with_the_next_number_a_digest_and_the_resolved_projects()
+    {
+        var projects = FakeProjects.WithAcme();
+        var outbox = new TemplateServiceTests.Outbox();
+        var (service, _, versions, unit, template) = Create(projects: projects, outbox: outbox);
+        versions.Rows.Add(Published(template, 1, "x"));
+        var created = await service.CreateDraftAsync(template.Id, new CreateVersion(Valid, null), CancellationToken.None);
+
+        var view = await service.PublishAsync(created.Version, CancellationToken.None);
+
+        var version = view.Version;
+        Assert.Equal(VersionState.Published, version.State);
+        Assert.Equal(2, version.Number);
+        Assert.Equal(Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(Valid))), version.DefinitionDigest);
+        Assert.NotNull(version.PublishedAt);
+        var api = version.Components.Single(static c => c.Name == "api");
+        Assert.Equal((await projects.ResolveByKeyAsync("acme", "shop-api", null, CancellationToken.None)).Project!.Id, api.ProjectId);
+        Assert.Equal("acme/shop-api", api.ProjectKey);
+        var published = Assert.Single(outbox.Published);
+        Assert.Equal("templates.version.published", published.Type);
+        Assert.DoesNotContain("components", published.Json, StringComparison.Ordinal);
+        Assert.Equal(2, unit.Commits);
+    }
+
+    [Fact]
+    [Trait("requirement", "V3")]
+    public async Task The_digest_is_the_same_whenever_the_text_is_the_same()
+    {
+        var (service, _, _, _, template) = Create();
+        var first = await service.CreateDraftAsync(template.Id, new CreateVersion(Valid, null), CancellationToken.None);
+        var one = (await service.PublishAsync(first.Version, CancellationToken.None)).Version;
+        var second = await service.CreateDraftAsync(template.Id, new CreateVersion(null, one.Id), CancellationToken.None);
+        var two = (await service.PublishAsync(second.Version, CancellationToken.None)).Version;
+
+        Assert.Equal(one.DefinitionDigest, two.DefinitionDigest);
+        Assert.Equal([1, 2], [one.Number!.Value, two.Number!.Value]);
+    }
+
+    [Fact]
+    [Trait("requirement", "V3")]
+    public async Task A_draft_with_errors_is_refused_and_stays_a_draft()
+    {
+        var (service, _, versions, unit, template) = Create();
+        var created = await service.CreateDraftAsync(template.Id, new CreateVersion(Broken, null), CancellationToken.None);
+        var commits = unit.Commits;
+
+        var failure = await Assert.ThrowsAsync<EolentValidationException>(() => service.PublishAsync(created.Version, CancellationToken.None));
+
+        Assert.NotEmpty(failure.Items);
+        Assert.True(versions.Rows[0].IsDraft);
+        Assert.Equal(commits, unit.Commits);
+    }
+
+    [Fact]
+    [Trait("requirement", "V3")]
+    public async Task Publishing_checks_the_text_against_the_current_pool_not_the_one_of_the_last_save()
+    {
+        var (service, templates, _, _, template) = Create();
+        var created = await service.CreateDraftAsync(template.Id, new CreateVersion(Valid, null), CancellationToken.None);
+        Assert.Equal(0, created.Version.ErrorCount);
+
+        templates.Rows[0].SetHostNames([], Guid.CreateVersion7, Now);
+
+        var failure = await Assert.ThrowsAsync<EolentValidationException>(() => service.PublishAsync(created.Version, CancellationToken.None));
+        Assert.Contains(failure.Items, static i => i.Code == "Templates.Checker.HostNamesRequired");
+        Assert.True(created.Version.IsDraft);
+    }
+
+    [Theory]
+    [InlineData("missing", "Templates.Publish.ProjectNotFound")]
+    [InlineData("deactivated", "Templates.Publish.ProjectDeactivated")]
+    [InlineData("twice", "Templates.Publish.ProjectAmbiguous")]
+    [Trait("requirement", "C3")]
+    public async Task A_repository_that_does_not_resolve_to_one_active_project_refuses_the_publish(string case_, string code)
+    {
+        var projects = FakeProjects.WithAcme();
+        switch (case_)
+        {
+            case "missing":
+                projects = new FakeProjects();
+                projects.Add("acme", "shop-migrator");
+                break;
+            case "deactivated":
+                projects = new FakeProjects();
+                projects.Add("acme", "shop-migrator");
+                projects.Add("acme", "shop-api", "deactivated");
+                break;
+            default:
+                projects.Add("acme", "shop-api");
+                break;
+        }
+
+        var (service, _, versions, _, template) = Create(projects: projects);
+        var created = await service.CreateDraftAsync(template.Id, new CreateVersion(Valid, null), CancellationToken.None);
+
+        var failure = await Assert.ThrowsAsync<EolentValidationException>(() => service.PublishAsync(created.Version, CancellationToken.None));
+
+        var item = Assert.Single(failure.Items);
+        Assert.Equal(code, item.Code);
+        Assert.Equal("/components/api/project", item.BodyPath);
+        Assert.True(versions.Rows[0].IsDraft);
+        Assert.All(versions.Rows[0].Components, static c => Assert.Null(c.ProjectId));
+    }
+
+    [Fact]
+    [Trait("requirement", "V3")]
+    public async Task A_published_version_cannot_be_published_or_replaced_again_and_a_deactivated_template_publishes_nothing()
+    {
+        var (service, templates, _, _, template) = Create();
+        var created = await service.CreateDraftAsync(template.Id, new CreateVersion(Valid, null), CancellationToken.None);
+        templates.Rows[0].Deactivate();
+        Assert.Equal("Templates.Template.Deactivated", (await RefusedAsync(service.PublishAsync(created.Version, CancellationToken.None))).Code);
+
+        templates.Rows[0].Reactivate();
+        await service.PublishAsync(created.Version, CancellationToken.None);
+
+        Assert.Equal("Templates.Version.NotDraft", (await RefusedAsync(service.PublishAsync(created.Version, CancellationToken.None))).Code);
+        Assert.Equal("Templates.Version.NotDraft", (await RefusedAsync(service.ReplaceAsync(created.Version, new ReplaceDraft("database: none"), CancellationToken.None))).Code);
+    }
+
+    [Fact]
+    [Trait("requirement", "V4")]
+    public async Task A_published_version_can_be_retired_once_and_is_kept()
+    {
+        var outbox = new TemplateServiceTests.Outbox();
+        var (service, _, versions, _, template) = Create(outbox: outbox);
+        var created = await service.CreateDraftAsync(template.Id, new CreateVersion(Valid, null), CancellationToken.None);
+        await service.PublishAsync(created.Version, CancellationToken.None);
+
+        var view = await service.RetireAsync(created.Version, CancellationToken.None);
+
+        Assert.Equal(VersionState.Retired, view.Version.State);
+        Assert.NotNull(view.Version.RetiredAt);
+        Assert.Single(versions.Rows);
+        Assert.Equal(["templates.version.published", "templates.version.retired"], outbox.Published.Select(static p => p.Type));
+        Assert.Equal("Templates.Version.NotPublished", (await RefusedAsync(service.RetireAsync(view.Version, CancellationToken.None))).Code);
+        Assert.Equal("Templates.Version.NotDraft", (await RefusedAsync(service.DiscardAsync(view.Version, CancellationToken.None))).Code);
+    }
+
+    [Fact]
+    [Trait("requirement", "V4")]
+    public async Task A_draft_cannot_be_retired()
+    {
+        var (service, _, _, _, template) = Create();
+        var created = await service.CreateDraftAsync(template.Id, new CreateVersion(Valid, null), CancellationToken.None);
+
+        Assert.Equal("Templates.Version.NotPublished", (await RefusedAsync(service.RetireAsync(created.Version, CancellationToken.None))).Code);
     }
 }

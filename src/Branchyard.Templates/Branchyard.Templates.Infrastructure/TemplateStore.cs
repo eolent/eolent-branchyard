@@ -145,6 +145,10 @@ public sealed class EfTemplateVersionStore : ITemplateVersionStore
         => WithComponents().SingleOrDefaultAsync(v => v.Id == id, cancellationToken);
 
     /// <inheritdoc />
+    public async Task<int> LastNumberAsync(Guid templateId, CancellationToken cancellationToken)
+        => await _context.Set<TemplateVersion>().Where(v => v.TemplateId == templateId).MaxAsync(static v => v.Number, cancellationToken).ConfigureAwait(false) ?? 0;
+
+    /// <inheritdoc />
     public Task<TemplateVersion?> FindDraftAsync(Guid templateId, CancellationToken cancellationToken)
         => WithComponents().SingleOrDefaultAsync(v => v.TemplateId == templateId && v.State == VersionState.Draft, cancellationToken);
 
