@@ -12,6 +12,15 @@ public static class EnvironmentsSettings
     /// <summary>The most environments that may exist (not destroyed) at once, running or stopped. 10 by default.</summary>
     public const string MaxEnvironments = "Environments.MaxEnvironments";
 
+    /// <summary>The workdays a new environment lives when the request names none (PRD E5). 3 by default.</summary>
+    public const string DefaultExpiryWorkdays = "Environments.DefaultExpiryWorkdays";
+
+    /// <summary>The most workdays from now an expiry may be, at creation and by extending (PRD E5). 10 by default.</summary>
+    public const string MaxExpiryWorkdays = "Environments.MaxExpiryWorkdays";
+
+    /// <summary>The workdays a stopped environment stays before it is destroyed, counted from its last stop (PRD E5). 3 by default.</summary>
+    public const string DestroyGraceWorkdays = "Environments.DestroyGraceWorkdays";
+
     /// <summary>The most environments that may run at once (PRD D7: the places of the running limit). 1 by default.</summary>
     public const string MaxRunning = "Environments.MaxRunning";
 
@@ -67,6 +76,12 @@ public static class EnvironmentsSettings
     public const string KomodoCloneRoot = "Environments.Komodo.CloneRoot";
 }
 
+/// <summary>The periods of PRD E5, in workdays.</summary>
+/// <param name="Default">The life of a new environment when the request names none.</param>
+/// <param name="Max">The most workdays from now an expiry may be.</param>
+/// <param name="Grace">The workdays a stopped environment stays before it is destroyed.</param>
+public sealed record ExpirySettings(int Default, int Max, int Grace);
+
 /// <summary>Where the use cases read the installation's settings from, so they can be tested without the settings module.</summary>
 public interface IEnvironmentsConfiguration
 {
@@ -75,6 +90,9 @@ public interface IEnvironmentsConfiguration
 
     /// <summary>The most environments that may run at once (the places of PRD D7).</summary>
     Task<int> GetMaxRunningAsync(CancellationToken cancellationToken);
+
+    /// <summary>The expiry and grace periods in workdays (PRD E5).</summary>
+    Task<ExpirySettings> GetExpiryAsync(CancellationToken cancellationToken);
 
     /// <summary>The proxy's settings.</summary>
     Task<ProxySettings> GetProxyAsync(CancellationToken cancellationToken);
@@ -106,6 +124,20 @@ public sealed class SettingsEnvironmentsConfiguration : IEnvironmentsConfigurati
     {
         var value = await _settings.GetAsync<int>(EnvironmentsSettings.MaxEnvironments, null, cancellationToken).ConfigureAwait(false);
         return value > 0 ? value : 10;
+    }
+
+    /// <inheritdoc />
+    public async Task<ExpirySettings> GetExpiryAsync(CancellationToken cancellationToken)
+    {
+        var max = await Positive(EnvironmentsSettings.MaxExpiryWorkdays, 10, cancellationToken).ConfigureAwait(false);
+        var fallback = await Positive(EnvironmentsSettings.DefaultExpiryWorkdays, 3, cancellationToken).ConfigureAwait(false);
+        return new ExpirySettings(Math.Min(fallback, max), max, await Positive(EnvironmentsSettings.DestroyGraceWorkdays, 3, cancellationToken).ConfigureAwait(false));
+    }
+
+    private async Task<int> Positive(string name, int fallback, CancellationToken cancellationToken)
+    {
+        var value = await _settings.GetAsync<int>(name, null, cancellationToken).ConfigureAwait(false);
+        return value > 0 ? value : fallback;
     }
 
     /// <inheritdoc />

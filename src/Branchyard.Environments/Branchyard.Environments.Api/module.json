@@ -57,6 +57,30 @@
       "scope": "tenant"
     },
     {
+      "name": "Environments.DefaultExpiryWorkdays",
+      "displayName": "Default life of an environment",
+      "description": "The workdays a new environment lives when the request names none, and that a start gives an environment whose expiry has passed.",
+      "valueType": "integer",
+      "default": 3,
+      "scope": "tenant"
+    },
+    {
+      "name": "Environments.MaxExpiryWorkdays",
+      "displayName": "Longest life of an environment",
+      "description": "The most workdays from now an expiry may be, at creation and by extending.",
+      "valueType": "integer",
+      "default": 10,
+      "scope": "tenant"
+    },
+    {
+      "name": "Environments.DestroyGraceWorkdays",
+      "displayName": "Grace period before a stopped environment is destroyed",
+      "description": "The workdays a stopped environment stays before it is destroyed, counted from its last stop. The destroy time is computed from this value: changing it moves it for environments that are already stopped.",
+      "valueType": "integer",
+      "default": 3,
+      "scope": "tenant"
+    },
+    {
       "name": "Environments.MaxRunning",
       "displayName": "Most running environments",
       "description": "How many environments may run at once. A stopped environment holds no place; starting or creating one beyond this is refused until one stops.",
@@ -282,6 +306,15 @@
       "method": "POST",
       "path": "/api/v1/environments/{environmentId}/destroy",
       "description": "Destroy an environment: its containers, stack and clones are removed by the worker, then its name and host name are free. It cannot be undone.",
+      "permission": "Environments.Environments.ChangeOwn",
+      "tenancy": "tenantScoped",
+      "entity": "Environment"
+    },
+    {
+      "operationId": "environmentsEnvironmentsExtend",
+      "method": "POST",
+      "path": "/api/v1/environments/{environmentId}/extend",
+      "description": "Add workdays to the expiry of a running environment (or to now, when it has passed). The total from now is never more than the longest life.",
       "permission": "Environments.Environments.ChangeOwn",
       "tenancy": "tenantScoped",
       "entity": "Environment"

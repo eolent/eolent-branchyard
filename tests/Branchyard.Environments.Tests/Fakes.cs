@@ -156,6 +156,10 @@ internal sealed class Configuration : IEnvironmentsConfiguration
 
     public Task<int> GetMaxEnvironmentsAsync(CancellationToken cancellationToken) => Task.FromResult(Max);
 
+    public ExpirySettings Expiry { get; set; } = new(3, 10, 3);
+
+    public Task<ExpirySettings> GetExpiryAsync(CancellationToken cancellationToken) => Task.FromResult(Expiry);
+
     public int MaxRunning { get; set; } = 10;
 
     public Task<int> GetMaxRunningAsync(CancellationToken cancellationToken) => Task.FromResult(MaxRunning);
@@ -320,9 +324,23 @@ internal sealed class World
 
     public RecordingDatabase Database { get; } = new();
 
+    public ManualTime Time { get; } = new();
+
     public World() => Engine.Log = Database.Calls;
 
-    public EnvironmentService Service => new(Store, Unit, new Ids(), TimeProvider.System, Templates, Templates, Sources, Sources, Sources, Configuration, Secrets, Callers, Permissions);
+    public EnvironmentService Service => new(Store, Unit, new Ids(), Time, Templates, Templates, Sources, Sources, Sources, Configuration, Secrets, Callers, Permissions);
 
-    public EnvironmentWorker Worker => new(Store, Unit, TimeProvider.System, Engine, Configuration, Secrets, Database);
+    public EnvironmentWorker Worker => new(Store, Unit, Time, Engine, Configuration, Secrets, Database);
+}
+
+/// <summary>A clock a test moves: it starts on a Monday morning, so workdays are easy to count.</summary>
+internal sealed class ManualTime : TimeProvider
+{
+    private DateTimeOffset _now = new(2026, 12, 14, 10, 0, 0, TimeSpan.Zero);
+
+    public override DateTimeOffset GetUtcNow() => _now;
+
+    public void Advance(TimeSpan span) => _now += span;
+
+    public void Set(DateTimeOffset now) => _now = now;
 }

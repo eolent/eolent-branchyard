@@ -135,6 +135,46 @@ public sealed class EnvironmentApiTests
     }
 
     [Fact]
+    [Trait("requirement", "E5")]
+    public async Task E5_the_owner_sees_the_expiry_with_the_workdays_left_and_extends_it_with_the_version_of_the_record()
+    {
+        await using var host = new EnvironmentsApiHost();
+        using var client = host.Client(EnvironmentsApiHost.AdminA, EnvironmentsApiHost.TenantA);
+        var (id, etag) = await CreateAsync(host, EnvironmentsApiHost.AdminA, EnvironmentsApiHost.TenantA);
+        var row = new Uri($"/api/v1/environments/{id}", UriKind.Relative);
+        using (var read = await client.GetAsync(row))
+        {
+            var json = await EnvironmentsApiHost.ReadAsync(read);
+            Assert.True(json.GetProperty("workdaysLeft").GetInt32() is 2 or 3);
+            Assert.True(json.GetProperty("expiresAt").GetDateTimeOffset() > DateTimeOffset.UtcNow);
+            etag = read.Headers.ETag!.Tag;
+        }
+
+        using (var stale = new HttpRequestMessage(HttpMethod.Post, new Uri($"/api/v1/environments/{id}/extend", UriKind.Relative)) { Content = EnvironmentsApiHost.Json(new Dictionary<string, object?> { ["workdays"] = 2 }) })
+        {
+            stale.Headers.TryAddWithoutValidation("If-Match", "\"stale\"");
+            using var refused = await client.SendAsync(stale);
+            Assert.Equal(HttpStatusCode.PreconditionFailed, refused.StatusCode);
+        }
+
+        using (var extend = new HttpRequestMessage(HttpMethod.Post, new Uri($"/api/v1/environments/{id}/extend", UriKind.Relative)) { Content = EnvironmentsApiHost.Json(new Dictionary<string, object?> { ["workdays"] = 2 }) })
+        {
+            extend.Headers.TryAddWithoutValidation("If-Match", etag);
+            using var extended = await client.SendAsync(extend);
+            Assert.Equal(HttpStatusCode.OK, extended.StatusCode);
+            Assert.True((await EnvironmentsApiHost.ReadAsync(extended)).GetProperty("workdaysLeft").GetInt32() is 4 or 5);
+            etag = extended.Headers.ETag!.Tag;
+        }
+
+        using (var tooFar = new HttpRequestMessage(HttpMethod.Post, new Uri($"/api/v1/environments/{id}/extend", UriKind.Relative)) { Content = EnvironmentsApiHost.Json(new Dictionary<string, object?> { ["workdays"] = 9 }) })
+        {
+            tooFar.Headers.TryAddWithoutValidation("If-Match", etag);
+            using var refused = await client.SendAsync(tooFar);
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, refused.StatusCode);
+        }
+    }
+
+    [Fact]
     public async Task Tenant_B_can_neither_read_list_nor_destroy_an_environment_of_tenant_A()
     {
         await using var host = new EnvironmentsApiHost();
