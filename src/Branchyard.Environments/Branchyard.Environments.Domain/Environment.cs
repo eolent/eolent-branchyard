@@ -5,11 +5,14 @@ using Eolent.Kernel.Tenants;
 
 namespace Branchyard.Environments.Domain;
 
-/// <summary>What the record wants of an environment (PRD section 5). This first build has no stop and start: an environment runs until it is destroyed.</summary>
+/// <summary>What the record wants of an environment (PRD section 5). </summary>
 public static class WantedStates
 {
     /// <summary>It should run.</summary>
     public const string Running = "running";
+
+    /// <summary>It should be stopped: its data stays, its containers do not run (PRD E6).</summary>
+    public const string Stopped = "stopped";
 
     /// <summary>It should be removed; the removal is finished when <see cref="Environment.DestroyedAt"/> is set (PRD E6).</summary>
     public const string Destroyed = "destroyed";
@@ -123,6 +126,9 @@ public sealed class Environment : ITenantScoped, IVersioned
     /// <summary>The name of the environment's own login at the database server: an identifier, not a secret. Its password is one of the generated secrets (PRD D5).</summary>
     public string? DatabaseLogin { get; set; }
 
+    /// <summary>When it was last stopped (PRD E5, E6); null while it is wanted running.</summary>
+    public DateTimeOffset? StoppedAt { get; set; }
+
     /// <summary>Set when the removal is finished (PRD E6); the name and the host name are held until then.</summary>
     public DateTimeOffset? DestroyedAt { get; set; }
 
@@ -139,6 +145,12 @@ public sealed class Environment : ITenantScoped, IVersioned
 
     /// <summary>Whether the environment still holds its name and host name (PRD E2, E6).</summary>
     public bool IsLiving => DestroyedAt is null;
+
+    /// <summary>
+    /// Whether the environment holds a place of the running limit (ERD section 5, the one definition): it is wanted running, or it is wanted stopped or destroyed and the engine has not yet confirmed it,
+    /// because its containers may still run. The observed state can only keep a place a moment longer, never grant one.
+    /// </summary>
+    public bool HoldsPlace => IsLiving && (WantedState == WantedStates.Running || ObservedState is not (ObservedStates.Stopped or ObservedStates.Destroyed));
 }
 
 /// <summary>The reasons of a deployment (ERD Deployment.reason) that this build uses.</summary>
@@ -149,6 +161,9 @@ public static class DeploymentReasons
 
     /// <summary>A deployment asked for again, with the same or other refs.</summary>
     public const string Redeploy = "redeploy";
+
+    /// <summary>The deployment that brings a stopped environment back (PRD E6).</summary>
+    public const string Start = "start";
 }
 
 /// <summary>The states of a deployment (PRD section 5).</summary>

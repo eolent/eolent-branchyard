@@ -32,7 +32,7 @@ Every table has a unique key `(tenantId, id)`, and every foreign key between tab
 
 ## 3. Settings, not tables
 
-The **limits** are settings of the Eolent settings module, not rows: `maxRunning` (1), `maxConcurrentBuilds` (1), `defaultExpiryWorkdays` (3), `maxExpiryWorkdays` (10), `destroyGraceWorkdays` (3), `syncIntervalSeconds` (60), `diskAlertPercent` (80), `logRetentionDays` (7). The engine's address and credential are a setting and a secret setting.
+The **limits** are settings of the Eolent settings module, not rows: `maxRunning` (1; the setting `Environments.MaxRunning`, and `Environments.MaxEnvironments`, 10, limits all that exist), `maxConcurrentBuilds` (1), `defaultExpiryWorkdays` (3), `maxExpiryWorkdays` (10), `destroyGraceWorkdays` (3), `syncIntervalSeconds` (60), `diskAlertPercent` (80), `logRetentionDays` (7). The engine's address and credential are a setting and a secret setting.
 
 ## 4. Tables
 

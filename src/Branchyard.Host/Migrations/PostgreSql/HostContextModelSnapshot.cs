@@ -115,7 +115,7 @@ namespace Branchyard.Host.Migrations.PostgreSql
                         {
                             t.HasCheckConstraint("ck_environments_deployments_finished", "(\"FinishedAt\" is null) = (\"State\" in ('queued','building'))");
 
-                            t.HasCheckConstraint("ck_environments_deployments_reason", "\"Reason\" in ('create','redeploy')");
+                            t.HasCheckConstraint("ck_environments_deployments_reason", "\"Reason\" in ('create','redeploy','start')");
 
                             t.HasCheckConstraint("ck_environments_deployments_state", "\"State\" in ('queued','building','succeeded','failed','cancelled')");
                         });
@@ -189,6 +189,9 @@ namespace Branchyard.Host.Migrations.PostgreSql
                     b.Property<string>("ProtectedSecret")
                         .HasColumnType("text");
 
+                    b.Property<DateTimeOffset?>("StoppedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<Guid>("TemplateId")
                         .HasColumnType("uuid");
 
@@ -241,7 +244,7 @@ namespace Branchyard.Host.Migrations.PostgreSql
 
                             t.HasCheckConstraint("ck_environments_environments_observed", "\"ObservedState\" in ('unknown','creating','running','degraded','stopped','failed','destroyed')");
 
-                            t.HasCheckConstraint("ck_environments_environments_wanted", "\"WantedState\" in ('running','destroyed')");
+                            t.HasCheckConstraint("ck_environments_environments_wanted", "\"WantedState\" in ('running','stopped','destroyed')");
                         });
                 });
 

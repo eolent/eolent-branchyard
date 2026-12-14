@@ -21,6 +21,10 @@ public sealed record CreateEnvironment(string Name, Guid TemplateVersionId, stri
 /// <param name="Components">The refs of the built components to change; a component that is not listed keeps the ref of the last deployment, resolved to its head now.</param>
 public sealed record RedeployEnvironment(IReadOnlyList<ComponentChoice>? Components);
 
+/// <summary>What a client sends to start a stopped environment: the refs to change, as for a redeploy (PRD E6, L5).</summary>
+/// <param name="Components">The refs of the built components to change; a component that is not listed keeps the ref of the last deployment, resolved to its head now.</param>
+public sealed record StartEnvironment(IReadOnlyList<ComponentChoice>? Components);
+
 /// <summary>The kinds of ref of a slot (ERD Slot.refKind).</summary>
 public static class RefKinds
 {
@@ -94,6 +98,13 @@ public sealed class RedeployEnvironmentValidator : AbstractValidator<RedeployEnv
 {
     /// <summary>Creates the validator.</summary>
     public RedeployEnvironmentValidator() => RuleForEach(static e => e.Components).SetValidator(new ComponentChoiceValidator());
+}
+
+/// <summary>The rules of a start that need nothing but the request.</summary>
+public sealed class StartEnvironmentValidator : AbstractValidator<StartEnvironment>
+{
+    /// <summary>Creates the validator.</summary>
+    public StartEnvironmentValidator() => RuleForEach(static e => e.Components).SetValidator(new ComponentChoiceValidator());
 }
 
 /// <summary>One choice: a component, and at most one of a pull request and a branch.</summary>

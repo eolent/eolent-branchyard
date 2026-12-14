@@ -51,6 +51,7 @@ public sealed record EnvironmentResponse(
     string ObservedState,
     DateTimeOffset? ObservedAt,
     string? ObservationNote,
+    DateTimeOffset? StoppedAt,
     DateTimeOffset? DestroyedAt,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DeploymentResponse? LastDeployment,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<LinkResponse>? Links,
@@ -117,6 +118,23 @@ public static class EnvironmentEndpoints
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
             .ProducesProblem(StatusCodes.Status502BadGateway)
             .Produces<EnvironmentResponse>(StatusCodes.Status200OK);
+        endpoints.MapPost("/api/v1/environments/{environmentId}/stop", (Func<string, HttpContext, EnvironmentService, Task<IResult>>)StopAsync)
+            .RequirePermission("Environments.Environments.ChangeOwn")
+            .EolentOperation(Module, "environmentsEnvironmentsStop", Tenancy.TenantScoped, "Environment", "Stop an environment: a waiting deployment is cancelled and the worker stops its containers; its data, database and host name stay. Stopping a stopped environment changes nothing. Refused for a destroyed one.")
+            .RequiresIfMatch()
+            .EmitsETag()
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .Produces<EnvironmentResponse>(StatusCodes.Status200OK);
+        endpoints.MapPost("/api/v1/environments/{environmentId}/start", (Func<string, HttpContext, EnvironmentService, Task<IResult>>)StartAsync)
+            .RequirePermission("Environments.Environments.ChangeOwn")
+            .EolentOperation(Module, "environmentsEnvironmentsStart", Tenancy.TenantScoped, "Environment", "Start a stopped environment: it is wanted running and a deployment brings it back, with the refs of the last one resolved again or with other ones. Needs a place of the running limit; refused when none is free.")
+            .Accepts<StartEnvironment>("application/json")
+            .RequiresIfMatch()
+            .EmitsETag()
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
+            .ProducesProblem(StatusCodes.Status502BadGateway)
+            .Produces<EnvironmentResponse>(StatusCodes.Status200OK);
         endpoints.MapPost("/api/v1/environments/{environmentId}/destroy", (Func<string, HttpContext, EnvironmentService, Task<IResult>>)DestroyAsync)
             .RequirePermission("Environments.Environments.ChangeOwn")
             .EolentOperation(Module, "environmentsEnvironmentsDestroy", Tenancy.TenantScoped, "Environment", "Destroy an environment: its containers, stack and clones are removed by the worker, then its name and host name are free. It cannot be undone.")
@@ -131,7 +149,7 @@ public static class EnvironmentEndpoints
     }
 
     private static EnvironmentResponse Show(Environment e, Deployment? last = null, IReadOnlyList<(string Component, string Url)>? links = null) => new(
-        e.Id, e.Name, e.HostName, e.TemplateId, e.TemplateName, e.TemplateVersionId, e.TemplateVersionNumber, e.OwnerSubject, e.WantedState, e.ObservedState, e.ObservedAt, e.ObservationNote, e.DestroyedAt,
+        e.Id, e.Name, e.HostName, e.TemplateId, e.TemplateName, e.TemplateVersionId, e.TemplateVersionNumber, e.OwnerSubject, e.WantedState, e.ObservedState, e.ObservedAt, e.ObservationNote, e.StoppedAt, e.DestroyedAt,
         last is null ? null : Show(last), links?.Select(static l => new LinkResponse(l.Component, l.Url)).ToList(), e.Version, e.CreatedAt, e.UpdatedAt);
 
     private static DeploymentResponse Show(Deployment d) => new(
@@ -206,6 +224,26 @@ public static class EnvironmentEndpoints
         context.Request.CheckIfMatch(environment);
         var request = await context.Request.ReadFromJsonAsync<RedeployEnvironment>(context.RequestAborted).ConfigureAwait(false) ?? new RedeployEnvironment(null);
         var deployment = await service.RedeployAsync(environment, request, context.RequestAborted).ConfigureAwait(false);
+        context.Response.SetETag(environment);
+        return Results.Ok(Show(environment, deployment, await service.LinksAsync(environment, context.RequestAborted).ConfigureAwait(false)));
+    }
+
+    private static async Task<IResult> StopAsync(string environmentId, HttpContext context, EnvironmentService service)
+    {
+        var environment = await service.GetRequiredAsync(ParseId(environmentId), context.RequestAborted).ConfigureAwait(false);
+        context.Request.CheckIfMatch(environment);
+        await service.StopAsync(environment, context.RequestAborted).ConfigureAwait(false);
+        var deployments = await service.DeploymentsAsync(environment.Id, context.RequestAborted).ConfigureAwait(false);
+        context.Response.SetETag(environment);
+        return Results.Ok(Show(environment, (deployments.Count > 0 ? deployments[0] : null)));
+    }
+
+    private static async Task<IResult> StartAsync(string environmentId, HttpContext context, EnvironmentService service)
+    {
+        var environment = await service.GetRequiredAsync(ParseId(environmentId), context.RequestAborted).ConfigureAwait(false);
+        context.Request.CheckIfMatch(environment);
+        var request = await context.Request.ReadFromJsonAsync<StartEnvironment>(context.RequestAborted).ConfigureAwait(false) ?? new StartEnvironment(null);
+        var deployment = await service.StartAsync(environment, request, context.RequestAborted).ConfigureAwait(false);
         context.Response.SetETag(environment);
         return Results.Ok(Show(environment, deployment, await service.LinksAsync(environment, context.RequestAborted).ConfigureAwait(false)));
     }

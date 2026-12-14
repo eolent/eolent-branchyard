@@ -20,7 +20,8 @@ namespace Branchyard.Environments.Application;
 /// <param name="Deployed">Deployments that succeeded.</param>
 /// <param name="Failed">Deployments that failed.</param>
 /// <param name="Observed">Environments whose state was read from the engine.</param>
-public sealed record WorkResult(int Destroyed, int Deployed, int Failed, int Observed);
+/// <param name="Stopped">Environments whose containers were stopped (PRD E4, E6).</param>
+public sealed record WorkResult(int Destroyed, int Deployed, int Failed, int Observed, int Stopped = 0);
 
 /// <summary>
 /// The worker of the module: the only code that talks to the engine. One run (the job <c>Environments.Work</c>, every minute) does, in order: the removals that were asked for
@@ -70,6 +71,12 @@ public sealed class EnvironmentWorker
             destroyed += await DestroyAsync(environment, cancellationToken).ConfigureAwait(false) ? 1 : 0;
         }
 
+        var stopped = 0;
+        foreach (var environment in living.Where(static e => e.WantedState == WantedStates.Stopped))
+        {
+            stopped += await StopAsync(environment, cancellationToken).ConfigureAwait(false);
+        }
+
         var (deployed, failed) = (0, 0);
         foreach (var deployment in unfinished.Where(static d => d.State == DeploymentStates.Queued))
         {
@@ -91,7 +98,36 @@ public sealed class EnvironmentWorker
         }
 
         var observed = await ObserveAsync(living, cancellationToken).ConfigureAwait(false);
-        return new WorkResult(destroyed, deployed, failed, observed);
+        return new WorkResult(destroyed, deployed, failed, observed, stopped);
+    }
+
+    // PRD E4, E6: what is wanted stopped must not run. The engine's state is read every run; containers that run (after a server restart, or a stop that was asked for) are stopped, and the stop is
+    // confirmed (observed state stopped) only when the engine has stopped them: a place of the running limit is held until then (ERD section 5). A stack that is not there is stopped as well.
+    private async Task<int> StopAsync(Environment environment, CancellationToken cancellationToken)
+    {
+        var stopped = 0;
+        try
+        {
+            var oneTime = EnvironmentService.DefinitionOf(environment).Components.Where(static c => c.IsOneTime).Select(static c => c.Name).ToList();
+            var state = await _engine.GetStateAsync(environment.EngineStackName, oneTime, cancellationToken).ConfigureAwait(false);
+            if (state is not (ObservedStates.Stopped or ObservedStates.Unknown or ObservedStates.Destroyed))
+            {
+                await _engine.StopAsync(environment.EngineStackName, cancellationToken).ConfigureAwait(false);
+                stopped = 1;
+            }
+
+            environment.ObservedState = ObservedStates.Stopped;
+            environment.ObservedAt = _time.GetUtcNow();
+            environment.ObservationNote = null;
+        }
+        catch (EngineException failure)
+        {
+            environment.ObservationNote = GeneratedSecrets.Redact("Stop: " + failure.Message, Secrets(environment), EnvironmentLimits.ObservationNote);
+        }
+
+        environment.UpdatedAt = _time.GetUtcNow();
+        await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return stopped;
     }
 
     private async Task<bool> DestroyAsync(Environment environment, CancellationToken cancellationToken)
@@ -231,6 +267,13 @@ public sealed class EnvironmentWorker
         Finish(deployment, DeploymentStates.Failed, code, GeneratedSecrets.Redact(text, secrets, EnvironmentLimits.FailureSummary));
         environment.ObservedState = ObservedStates.Failed;
         environment.UpdatedAt = _time.GetUtcNow();
+        if (deployment.Reason == DeploymentReasons.Create)
+        {
+            // PRD D3: when the first deployment fails, the system stops the environment, so one failed create cannot hold the place for everyone. It stays, with the failure, for diagnosis, and can be started.
+            environment.WantedState = WantedStates.Stopped;
+            environment.StoppedAt = environment.UpdatedAt;
+        }
+
         await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
         return false;
     }

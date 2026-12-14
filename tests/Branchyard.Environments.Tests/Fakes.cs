@@ -156,6 +156,10 @@ internal sealed class Configuration : IEnvironmentsConfiguration
 
     public Task<int> GetMaxEnvironmentsAsync(CancellationToken cancellationToken) => Task.FromResult(Max);
 
+    public int MaxRunning { get; set; } = 10;
+
+    public Task<int> GetMaxRunningAsync(CancellationToken cancellationToken) => Task.FromResult(MaxRunning);
+
     public Task<ProxySettings> GetProxyAsync(CancellationToken cancellationToken) => Task.FromResult(new ProxySettings("preview.example.test", "proxy", "websecure", ""));
 
     public Task<string> GetCloneRootAsync(CancellationToken cancellationToken) => Task.FromResult("/etc/komodo/repos");
@@ -250,7 +254,29 @@ internal sealed class RecordingEngine : IEnvironmentEngine
     {
         Log?.Add("engine.deploy");
         Deployed.Add(deployment);
+        if (Outcome.Succeeded)
+        {
+            State = ObservedStates.Running;
+        }
+
         return Task.FromResult(Outcome);
+    }
+
+    public List<string> Stopped { get; } = [];
+
+    public Exception? StopFailure { get; set; }
+
+    public Task StopAsync(string stackName, CancellationToken cancellationToken)
+    {
+        Log?.Add("engine.stop");
+        if (StopFailure is not null)
+        {
+            throw StopFailure;
+        }
+
+        Stopped.Add(stackName);
+        State = ObservedStates.Stopped;
+        return Task.CompletedTask;
     }
 
     public Task DestroyAsync(string stackName, IReadOnlyList<string> cloneNames, CancellationToken cancellationToken)

@@ -83,7 +83,7 @@ public sealed class SettingsKomodoOptionsSource : IKomodoOptionsSource
 
 /// <summary>
 /// The engine adapter for Komodo (module map section 5). Per built component a Komodo Repo cloned at its commit into the directory the rendering builds from; one Stack per environment whose Compose file
-/// is the rendering itself (<c>file_contents</c>, built with <c>run_build</c>); then <c>DeployStack</c>. Destroy is <c>DestroyStack</c>, then the Stack and the Repos are deleted. Every execute answers at once
+/// is the rendering itself (<c>file_contents</c>, built with <c>run_build</c>); then <c>DeployStack</c>. Stop is <c>StopStack</c>. Destroy is <c>DestroyStack</c>, then the Stack and the Repos are deleted. Every execute answers at once
 /// with an update in progress, which is read again with <c>GetUpdate</c> until it is complete.
 /// </summary>
 public sealed class KomodoEngine : IEnvironmentEngine
@@ -163,6 +163,22 @@ public sealed class KomodoEngine : IEnvironmentEngine
         }
 
         return array;
+    }
+
+    /// <inheritdoc />
+    public async Task StopAsync(string stackName, CancellationToken cancellationToken)
+    {
+        var options = await _options.GetAsync(cancellationToken).ConfigureAwait(false);
+        if (await FindAsync(options, "Stack", stackName, cancellationToken).ConfigureAwait(false) is null)
+        {
+            return;
+        }
+
+        var stopped = await ExecuteAsync(options, "StopStack", new JsonObject { ["stack"] = stackName }, cancellationToken).ConfigureAwait(false);
+        if (KomodoClient.Bool(stopped, "success") != true)
+        {
+            throw new EngineException("Environments.Engine.StopFailed", "The containers could not be stopped: " + KomodoClient.FailureOf(stopped));
+        }
     }
 
     /// <inheritdoc />

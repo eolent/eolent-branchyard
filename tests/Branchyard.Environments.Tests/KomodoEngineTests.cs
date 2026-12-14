@@ -176,6 +176,38 @@ public sealed class KomodoEngineTests
     }
 
     [Fact]
+    public async Task Stop_stops_the_containers_of_the_stack_and_removes_nothing()
+    {
+        var script = new KomodoScript().Answer("/read/ListStacks", "ListStacksRunning").Answer("/execute/StopStack", "UpdateDestroyComplete");
+
+        await Engine(script).StopAsync("by-shopa", CancellationToken.None);
+
+        Assert.Equal("by-shopa", (string?)Assert.Single(script.BodiesOf("/execute/StopStack"))["stack"]);
+        Assert.Empty(script.BodiesOf("/write/DeleteStack"));
+        Assert.Empty(script.BodiesOf("/execute/DestroyStack"));
+    }
+
+    [Fact]
+    public async Task Stop_of_a_stack_that_is_not_there_is_not_an_error()
+    {
+        var script = new KomodoScript().Answer("/read/ListStacks", "ListEmpty");
+
+        await Engine(script).StopAsync("by-shopa", CancellationToken.None);
+
+        Assert.Empty(script.BodiesOf("/execute/StopStack"));
+    }
+
+    [Fact]
+    public async Task A_stop_the_engine_reports_as_failed_is_an_engine_error()
+    {
+        var script = new KomodoScript().Answer("/read/ListStacks", "ListStacksRunning").Answer("/execute/StopStack", "UpdateDeployFailed");
+
+        var failure = await Assert.ThrowsAsync<EngineException>(() => Engine(script).StopAsync("by-shopa", CancellationToken.None));
+
+        Assert.Equal("Environments.Engine.StopFailed", failure.Code);
+    }
+
+    [Fact]
     public async Task State_of_a_running_stack_is_degraded_when_a_one_time_step_exited_with_an_error()
     {
         var failed = new KomodoScript().Answer("/read/ListStacks", "ListStacksRunning").Answer("/read/ListStackServices", "ListStackServicesStepFailed");
