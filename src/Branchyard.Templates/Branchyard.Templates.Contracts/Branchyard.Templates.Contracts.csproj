@@ -2,10 +2,24 @@
 
   <PropertyGroup>
     <RootNamespace>Branchyard.Templates.Contracts</RootNamespace>
-    <Description>What other modules may use of the Templates module: lookups by id, many ids and search (ADR 0009).</Description>
+    <!-- The one project of the module that is published: other modules and add-ons depend on these types and on nothing else of the module (ADR 0009). It has its own version, not the one of Eolent. -->
+    <IsPackable>true</IsPackable>
+    <PackageId>Branchyard.Templates.Contracts</PackageId>
+    <Version>0.1.0-alpha.1</Version>
+    <Description>The types other Branchyard modules and add-ons use of the templates module: lookups of templates by id, many ids and search, the current host-name pool, and the frozen definition of a published version.</Description>
+    <Authors>The Branchyard authors</Authors>
+    <PackageProjectUrl>https://github.com/eolent/eolent-branchyard</PackageProjectUrl>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageTags>branchyard;eolent;templates</PackageTags>
+    <RepositoryUrl>https://github.com/eolent/eolent-branchyard</RepositoryUrl>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
   </PropertyGroup>
 
   <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="\" />
     <PackageReference Include="Eolent.Architecture" PrivateAssets="all" ExcludeAssets="compile;runtime" />
   </ItemGroup>
 

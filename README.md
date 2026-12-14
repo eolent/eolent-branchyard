@@ -14,6 +14,7 @@ On-demand environments to test open pull requests of several projects **together
 
 | Path | What |
 |---|---|
+| `docs/start-a-branch.md` | How to run a branch or pull request as an environment (for the people who use Branchyard) |
 | `docs/design.md` | The design |
 | `docs/modules.md` | How the application is divided into modules |
 | `docs/prd/`, `docs/erd/` | The product requirements and the data design of each module (added module by module) |

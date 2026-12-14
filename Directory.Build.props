@@ -13,7 +13,7 @@
     <Deterministic>true</Deterministic>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <!-- Nothing here is published unless its project says so: today only Branchyard.Sources.Contracts. -->
+    <!-- Nothing here is published unless its project says so: the Contracts projects of sources and templates. -->
     <IsPackable>false</IsPackable>
   </PropertyGroup>
 
