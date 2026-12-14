@@ -4,21 +4,21 @@
     "net10.0": {
       "Eolent.Architecture": {
         "type": "Direct",
-        "requested": "[0.2.0-alpha.8, )",
-        "resolved": "0.2.0-alpha.8",
-        "contentHash": "U1Q1cAHs9PbGi4JrmgO5UrdCHm0+nnpmV/aey+7mGTlbV4wvQhWlYSN2DTMZ2Z2iR5xxRn4ZhM6o9EPLeFc4RQ==",
+        "requested": "[0.2.0-alpha.9, )",
+        "resolved": "0.2.0-alpha.9",
+        "contentHash": "ITT3RUQUl1Kz9Y+DQoVcAvCnWG5ch1nMB5NJ73yAp7gRqelLRvfLlK2oLike0X5veVMj/PAkDwhfDVEdf1HRmQ==",
         "dependencies": {
           "Microsoft.CodeAnalysis.BannedApiAnalyzers": "5.6.0"
         }
       },
       "Eolent.Kernel.Data": {
         "type": "Direct",
-        "requested": "[0.2.0-alpha.8, )",
-        "resolved": "0.2.0-alpha.8",
-        "contentHash": "Q0O98JYmCkMWo61Wa5gwn0hHpQBrMxb6Ur923THHMVuGNvQ+q59vkXSpFapTf9sMHdjFYZnU6mcoyGkuWB0qQg==",
+        "requested": "[0.2.0-alpha.9, )",
+        "resolved": "0.2.0-alpha.9",
+        "contentHash": "W5M3P7AsMeQ/haRld1YCx1qhQHxt/VbQs4RS+VBGWVJ891RKVnJgi2ZEnUpLpH+dUpdOjCsb+19nsLE9qFvEew==",
         "dependencies": {
           "Cronos": "0.13.0",
-          "Eolent.Kernel": "0.2.0-alpha.8",
+          "Eolent.Kernel": "0.2.0-alpha.9",
           "LateApexEarlySpeed.Json.Schema": "5.0.0",
           "MessageFormat": "8.0.0",
           "Microsoft.EntityFrameworkCore": "10.0.15",
@@ -36,12 +36,12 @@
       },
       "Eolent.Kernel.Http": {
         "type": "Direct",
-        "requested": "[0.2.0-alpha.8, )",
-        "resolved": "0.2.0-alpha.8",
-        "contentHash": "7WsEgdJgEJUTJetO5rUbvEssvJyRDhvzpCycfG+7fBGYFamErT5QCqY13Kzh/YmApdIrDYTDFjOc/UbBAX+snw==",
+        "requested": "[0.2.0-alpha.9, )",
+        "resolved": "0.2.0-alpha.9",
+        "contentHash": "ehSwxL0dALh3yd4MCZLuogKi+UfpyR6AOvtwpwFKnCrDWtHVDUSLbPn0YbMVbAyq5crzQw7V2YLT/xTnXCWw6Q==",
         "dependencies": {
           "Cronos": "0.13.0",
-          "Eolent.Kernel": "0.2.0-alpha.8",
+          "Eolent.Kernel": "0.2.0-alpha.9",
           "LateApexEarlySpeed.Json.Schema": "5.0.0",
           "MessageFormat": "8.0.0",
           "Microsoft.Extensions.Configuration": "10.0.15",
@@ -391,10 +391,10 @@
         "dependencies": {
           "Branchyard.Environments.Contracts": "[1.0.0, )",
           "Branchyard.Environments.Domain": "[1.0.0, )",
-          "Branchyard.Sources.Contracts": "[0.1.0-alpha.2, )",
-          "Branchyard.Templates.Contracts": "[1.0.0, )",
-          "Eolent.Kernel": "[0.2.0-alpha.8, )",
-          "Eolent.Kernel.Validation": "[0.2.0-alpha.8, )"
+          "Branchyard.Sources.Contracts": "[0.1.0-alpha.3, )",
+          "Branchyard.Templates.Contracts": "[0.1.0-alpha.1, )",
+          "Eolent.Kernel": "[0.2.0-alpha.9, )",
+          "Eolent.Kernel.Validation": "[0.2.0-alpha.9, )"
         }
       },
       "branchyard.environments.contracts": {
@@ -403,7 +403,7 @@
       "branchyard.environments.domain": {
         "type": "Project",
         "dependencies": {
-          "Eolent.Kernel": "[0.2.0-alpha.8, )"
+          "Eolent.Kernel": "[0.2.0-alpha.9, )"
         }
       },
       "branchyard.sources.contracts": {
@@ -414,9 +414,9 @@
       },
       "Eolent.Kernel": {
         "type": "CentralTransitive",
-        "requested": "[0.2.0-alpha.8, )",
-        "resolved": "0.2.0-alpha.8",
-        "contentHash": "UGVJ+492gtVyt1J1MIZjBZz7pecHJpvseOp/HGUir1TiWwMuhP/vvQuQOZyJWNsYizG7Yeb2aTu7kudW2t3p1Q==",
+        "requested": "[0.2.0-alpha.9, )",
+        "resolved": "0.2.0-alpha.9",
+        "contentHash": "8lTuo6sczTuvV1xgNlvYsf8NLWzu6/6HCzYUWdrQ1DhNgcdS2RJddQbXkOYsG1JDdgLi6LACsLBU8EUtX1Yq4g==",
         "dependencies": {
           "Cronos": "0.13.0",
           "LateApexEarlySpeed.Json.Schema": "5.0.0",
@@ -434,12 +434,12 @@
       },
       "Eolent.Kernel.Validation": {
         "type": "CentralTransitive",
-        "requested": "[0.2.0-alpha.8, )",
-        "resolved": "0.2.0-alpha.8",
-        "contentHash": "TkT5aRd0tltT1wzJKvy+UnPOkYElWVA6Ezw2ubWol3D7t4tHZlqrnh7lF8OUBd2dgJhuortnentAWjwrftlLmQ==",
+        "requested": "[0.2.0-alpha.9, )",
+        "resolved": "0.2.0-alpha.9",
+        "contentHash": "bsAhol754xDrH3LSOuZgostIXKjLr7fV6chhs1A1EhNcBhOZACRcK1DjZPh/CC8HU6P4a8Gw2Fo6qY6kF8V1GA==",
         "dependencies": {
           "Cronos": "0.13.0",
-          "Eolent.Kernel": "0.2.0-alpha.8",
+          "Eolent.Kernel": "0.2.0-alpha.9",
           "FluentValidation": "12.2.0",
           "LateApexEarlySpeed.Json.Schema": "5.0.0",
           "MessageFormat": "8.0.0",
