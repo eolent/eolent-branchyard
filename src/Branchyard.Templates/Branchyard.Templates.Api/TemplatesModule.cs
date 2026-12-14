@@ -1,5 +1,6 @@
 using System;
 using Branchyard.Templates.Application;
+using Branchyard.Templates.Application.Checking;
 using Branchyard.Templates.Contracts;
 using Branchyard.Templates.Infrastructure;
 using Eolent.Kernel.Data;
@@ -22,6 +23,9 @@ public sealed class TemplatesModule : EolentModule
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IModuleModel, TemplateModel>());
         services.TryAddScoped<ITemplateStore, EfTemplateStore>();
         services.TryAddScoped<TemplateService>();
+        services.TryAddScoped<ITemplateVersionStore, EfTemplateVersionStore>();
+        services.TryAddScoped<TemplateVersionService>();
+        services.TryAddSingleton(new CheckerLimits()); // the installation can register its own before the module (PRD C7).
 
         // Other modules use this one only through its Contracts project (ADR 0009).
         services.TryAddScoped<ITemplateLookup>(static provider => provider.GetRequiredService<TemplateService>());

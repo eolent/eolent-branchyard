@@ -18,6 +18,7 @@ public static class TemplatesEndpoints
     {
         ArgumentNullException.ThrowIfNull(endpoints);
         endpoints.MapTemplateOperations();
+        endpoints.MapVersionOperations();
         return endpoints;
     }
 }

@@ -556,6 +556,174 @@ namespace Branchyard.Host.Migrations.PostgreSql
                         });
                 });
 
+            modelBuilder.Entity("Branchyard.Templates.Domain.Component", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("BuildContext")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("Command")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<decimal>("CpuLimit")
+                        .HasPrecision(4, 2)
+                        .HasColumnType("numeric(4,2)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Dockerfile")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("Image")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<bool>("IsExposed")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsOneTime")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<int>("MemoryLimitMb")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<int?>("Port")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("ProjectId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ProjectKey")
+                        .HasMaxLength(400)
+                        .HasColumnType("character varying(400)");
+
+                    b.Property<Guid>("TenantId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("VersionId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "ProjectId");
+
+                    b.HasIndex("TenantId", "VersionId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("templates_components", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_templates_components_exposed", "not \"IsExposed\" or (\"Port\" is not null and not \"IsOneTime\")");
+
+                            t.HasCheckConstraint("ck_templates_components_kind", "\"Kind\" in ('build','image')");
+
+                            t.HasCheckConstraint("ck_templates_components_position", "\"Position\" >= 0");
+
+                            t.HasCheckConstraint("ck_templates_components_source", "(\"Kind\" = 'build') = (\"ProjectKey\" is not null) and (\"Kind\" = 'image') = (\"Image\" is not null)");
+                        });
+                });
+
+            modelBuilder.Entity("Branchyard.Templates.Domain.ComponentSetting", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ComponentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("TenantId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ValueTemplate")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "ComponentId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("templates_component_settings", (string)null);
+                });
+
+            modelBuilder.Entity("Branchyard.Templates.Domain.ComponentWait", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ComponentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("TenantId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("WaitsForId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "WaitsForId");
+
+                    b.HasIndex("TenantId", "ComponentId", "WaitsForId")
+                        .IsUnique();
+
+                    b.ToTable("templates_component_waits", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_templates_component_waits_self", "\"ComponentId\" <> \"WaitsForId\"");
+                        });
+                });
+
             modelBuilder.Entity("Branchyard.Templates.Domain.HostName", b =>
                 {
                     b.Property<Guid>("Id")
@@ -651,6 +819,91 @@ namespace Branchyard.Host.Migrations.PostgreSql
                     b.ToTable("templates_templates", null, t =>
                         {
                             t.HasCheckConstraint("ck_templates_templates_status", "\"Status\" in ('active','deactivated')");
+                        });
+                });
+
+            modelBuilder.Entity("Branchyard.Templates.Domain.TemplateVersion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DatabaseEngine")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("DatabaseNamePattern")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("DefinitionDigest")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("DefinitionText")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("ErrorCount")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("Number")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("PublishedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("RetiredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid>("TemplateId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TenantId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Version")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "TemplateId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_templates_versions_draft")
+                        .HasFilter("\"State\" = 'draft'");
+
+                    b.HasIndex("TenantId", "TemplateId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("ux_templates_versions_number")
+                        .HasFilter("\"Number\" is not null");
+
+                    b.ToTable("templates_versions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_templates_versions_database", "\"State\" = 'draft' or \"DatabaseEngine\" is not null");
+
+                            t.HasCheckConstraint("ck_templates_versions_errors", "\"State\" = 'draft' or \"ErrorCount\" = 0");
+
+                            t.HasCheckConstraint("ck_templates_versions_frozen", "(\"State\" = 'draft' and \"Number\" is null and \"DefinitionDigest\" is null and \"PublishedAt\" is null) or (\"State\" <> 'draft' and \"Number\" is not null and \"DefinitionDigest\" is not null and \"PublishedAt\" is not null)");
+
+                            t.HasCheckConstraint("ck_templates_versions_retired", "(\"State\" = 'retired') = (\"RetiredAt\" is not null)");
+
+                            t.HasCheckConstraint("ck_templates_versions_state", "\"State\" in ('draft','published','retired')");
                         });
                 });
 
@@ -1576,6 +1829,43 @@ namespace Branchyard.Host.Migrations.PostgreSql
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Branchyard.Templates.Domain.Component", b =>
+                {
+                    b.HasOne("Branchyard.Templates.Domain.TemplateVersion", null)
+                        .WithMany("Components")
+                        .HasForeignKey("TenantId", "VersionId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Branchyard.Templates.Domain.ComponentSetting", b =>
+                {
+                    b.HasOne("Branchyard.Templates.Domain.Component", null)
+                        .WithMany("Settings")
+                        .HasForeignKey("TenantId", "ComponentId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Branchyard.Templates.Domain.ComponentWait", b =>
+                {
+                    b.HasOne("Branchyard.Templates.Domain.Component", null)
+                        .WithMany("Waits")
+                        .HasForeignKey("TenantId", "ComponentId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Branchyard.Templates.Domain.Component", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "WaitsForId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Branchyard.Templates.Domain.HostName", b =>
                 {
                     b.HasOne("Branchyard.Templates.Domain.Template", null)
@@ -1586,9 +1876,31 @@ namespace Branchyard.Host.Migrations.PostgreSql
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Branchyard.Templates.Domain.TemplateVersion", b =>
+                {
+                    b.HasOne("Branchyard.Templates.Domain.Template", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "TemplateId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Branchyard.Templates.Domain.Component", b =>
+                {
+                    b.Navigation("Settings");
+
+                    b.Navigation("Waits");
+                });
+
             modelBuilder.Entity("Branchyard.Templates.Domain.Template", b =>
                 {
                     b.Navigation("HostNames");
+                });
+
+            modelBuilder.Entity("Branchyard.Templates.Domain.TemplateVersion", b =>
+                {
+                    b.Navigation("Components");
                 });
 #pragma warning restore 612, 618
         }
