@@ -72,6 +72,23 @@ public sealed class ComposeRendererTests
     }
 
     [Fact]
+    public void D4_an_environment_variable_name_with_a_dot_is_written_as_it_is()
+    {
+        var definition = new VersionDefinition("none", null, [Built("api", 0, "acme/shop-api", null, false, false, [new("ConnectionStrings__Main.Db", "x")], [])]);
+        Assert.Contains("      ConnectionStrings__Main.Db: \"x\"\n", ComposeRenderer.Render(Input(definition)), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("A.")]
+    [InlineData("A..B")]
+    [InlineData(".A")]
+    public void D4_an_environment_variable_name_with_a_stray_dot_is_refused(string name)
+    {
+        var definition = new VersionDefinition("none", null, [Built("api", 0, "acme/shop-api", null, false, false, [new(name, "x")], [])]);
+        Assert.Equal("Environments.Render.BadSetting", Assert.Throws<RenderException>(() => ComposeRenderer.Render(Input(definition))).Code);
+    }
+
+    [Fact]
     public void D5_a_secret_value_is_written_with_its_dollar_signs_doubled()
     {
         var text = ComposeRenderer.Render(Input(WebShop(), new Dictionary<string, string> { ["dbPassword"] = "a$b\"c" }));

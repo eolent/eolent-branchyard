@@ -129,6 +129,8 @@ public sealed class TemplateCheckerTests
         { "a boolean written as yes", Wrap("  a: { image: \"nginx:1.27\", once: yes }"), "components.a.once", "Templates.Checker.Boolean" },
         { "no components", "database: none\ncomponents: {}", "components", "Templates.Checker.ComponentsRequired" },
         { "an environment variable name with a hyphen", Wrap("  a: { image: \"nginx:1.27\", env: { A-B: x } }"), "components.a.env.A-B", "Templates.Checker.EnvironmentName" },
+        { "an environment variable name ending with a dot", Wrap("  a: { image: \"nginx:1.27\", env: { A.: x } }"), "components.a.env.A.", "Templates.Checker.EnvironmentName" },
+        { "an environment variable name with two dots in a row", Wrap("  a: { image: \"nginx:1.27\", env: { A..B: x } }"), "components.a.env.A..B", "Templates.Checker.EnvironmentName" },
         { "an environment value that is a list", Wrap("  a: { image: \"nginx:1.27\", env: { A: [x] } }"), "components.a.env.A", "Templates.Checker.NotText" },
     };
 
@@ -353,6 +355,15 @@ public sealed class TemplateCheckerTests
         Assert.Contains(Check(Wrap("  a: { project: \"acme/a\\n\" }")).Errors, static e => e.Code == "Templates.Checker.ProjectKey");
         Assert.Contains(Check(Wrap("  a: { image: \"nginx:1.27\\n\" }")).Errors, static e => e.Code == "Templates.Checker.Image");
         Assert.Contains(Check(Wrap("  \"api\\n\": { image: \"nginx:1.27\" }")).Errors, static e => e.Code == "Templates.Checker.ComponentName");
+    }
+
+    [Fact]
+    [Trait("requirement", "C5")]
+    public void An_environment_variable_name_may_have_single_dots_inside()
+    {
+        var result = Check(Wrap("  a: { image: \"nginx:1.27\", env: { ConnectionStrings__Main.Db: x } }"));
+        Assert.Empty(result.Errors);
+        Assert.Equal("ConnectionStrings__Main.Db", Assert.Single(Assert.Single(result.Definition!.Components).Environment).Name);
     }
 
     private static bool TemplatesLimitsHostName(string name) => Branchyard.Templates.Application.TemplateLimits.IsHostName(name);
