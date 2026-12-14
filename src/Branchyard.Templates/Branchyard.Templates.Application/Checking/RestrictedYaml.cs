@@ -221,7 +221,15 @@ internal static class RestrictedYaml
             }
             else
             {
-                Refuse(errors, path, "Templates.Checker.KeyNotText", "A key must be text.", ref failed);
+                if (parser.Current is AnchorAlias)
+                {
+                    Refuse(errors, path, "Templates.Checker.Alias", "An alias (*name) is not allowed.", ref failed);
+                }
+                else
+                {
+                    Refuse(errors, path, "Templates.Checker.KeyNotText", "A key must be text.", ref failed);
+                }
+
                 SkipNode(parser);
                 SkipNode(parser);
                 continue;

@@ -82,6 +82,8 @@ public sealed class TemplateCheckerTests
         { "C2 a cycle", Wrap("  a: { image: \"nginx:1.27\", after: b }\n  b: { image: \"nginx:1.27\", after: a }"), "components.a.after", "Templates.Checker.AfterCycle" },
         { "C2 a one-time step that is exposed", "hostNames: [aa]\n" + Wrap("  a: { image: \"nginx:1.27\", once: true, expose: true, port: 80 }"), "components.a.expose", "Templates.Checker.OnceExposed" },
         { "C3 a project that is not host/repository", Wrap("  a: { project: shop-api }"), "components.a.project", "Templates.Checker.ProjectKey" },
+        { "C3 a project with a dot segment", Wrap("  a: { project: acme/.. }"), "components.a.project", "Templates.Checker.ProjectKey" },
+        { "C3 a project with a dot host", Wrap("  a: { project: ./repo }"), "components.a.project", "Templates.Checker.ProjectKey" },
         { "C3 a project with three parts", Wrap("  a: { project: a/b/c }"), "components.a.project", "Templates.Checker.ProjectKey" },
         { "C3 neither a project nor an image", Wrap("  a: { port: 80 }"), "components.a", "Templates.Checker.BuildOrImage" },
         { "C3 both a project and an image", Wrap("  a: { project: acme/a, image: \"nginx:1.27\" }"), "components.a", "Templates.Checker.BuildOrImage" },
@@ -184,6 +186,7 @@ public sealed class TemplateCheckerTests
     {
         { "an anchor", "database: none\ncomponents:\n  a: &x { image: \"nginx:1.27\" }" },
         { "an alias", "database: none\ncomponents:\n  a: { image: \"nginx:1.27\" }\n  b: *x" },
+        { "an alias used as a key", "database: none\ncomponents:\n  a: &x { image: \"nginx:1.27\" }\n  *x : { image: \"nginx:1.28\" }" },
         { "a tag", "database: none\ncomponents:\n  a: !!str { image: \"nginx:1.27\" }" },
         { "a custom tag on a value", "database: none\ncomponents:\n  a: { image: !custom \"nginx:1.27\" }" },
         { "a merge key", "database: none\ncomponents:\n  base: &b { image: \"nginx:1.27\" }\n  a: { <<: *b }" },
@@ -215,6 +218,7 @@ public sealed class TemplateCheckerTests
     {
         Assert.Contains(Check("database: none\ncomponents:\n  a: &x { image: \"nginx:1.27\" }").Errors, static e => e.Code == "Templates.Checker.Anchor" && e.Path == "components.a");
         Assert.Contains(Check("database: none\ncomponents:\n  a: { image: \"nginx:1.27\" }\n  b: *x").Errors, static e => e.Code == "Templates.Checker.Alias" && e.Path == "components.b");
+        Assert.Contains(Check("database: none\ncomponents:\n  a: &x { image: \"nginx:1.27\" }\n  *x : { image: \"nginx:1.28\" }").Errors, static e => e.Code == "Templates.Checker.Alias");
         Assert.Contains(Check("database: none\ncomponents:\n  a: !!str { image: \"nginx:1.27\" }").Errors, static e => e.Code == "Templates.Checker.Tag");
         Assert.Contains(Check("database: none\ncomponents:\n  a: { <<: x }").Errors, static e => e.Code == "Templates.Checker.MergeKey");
         Assert.Contains(Check("database: none\ncomponents:\n  a: { image: \"nginx:1.27\", image: \"nginx:1.28\" }").Errors, static e => e.Code == "Templates.Checker.RepeatedKey" && e.Path == "components.a.image");

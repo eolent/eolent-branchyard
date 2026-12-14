@@ -337,7 +337,8 @@ public static partial class TemplateChecker
             var project = Text(body.Get("project"), $"{path}.project", "project");
             if (project is not null)
             {
-                if (project.Value.Length > TemplateLanguage.ProjectKeyLength || !ProjectKeyPattern().IsMatch(project.Value))
+                if (project.Value.Length > TemplateLanguage.ProjectKeyLength || !ProjectKeyPattern().IsMatch(project.Value)
+                    || project.Value.Split('/').Any(static part => part is "." or ".."))
                 {
                     Add($"{path}.project", "Templates.Checker.ProjectKey", "project is '<host key>/<repository key>', for example acme/shop-api.");
                 }
