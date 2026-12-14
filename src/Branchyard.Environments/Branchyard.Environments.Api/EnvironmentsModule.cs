@@ -1,8 +1,10 @@
 using System;
 using Branchyard.Environments.Application;
+using Branchyard.Environments.Application.Database;
 using Branchyard.Environments.Application.Engine;
 using Branchyard.Environments.Contracts;
 using Branchyard.Environments.Infrastructure;
+using Branchyard.Environments.Infrastructure.Database;
 using Branchyard.Environments.Infrastructure.Komodo;
 using Eolent.Kernel.Data;
 using Eolent.Kernel.Http;
@@ -36,6 +38,10 @@ public sealed class EnvironmentsModule : EolentModule
         services.TryAddScoped<IKomodoOptionsSource, SettingsKomodoOptionsSource>();
         services.AddEolentHttpClient<KomodoClient, KomodoClient>("Environments.Komodo", static options => options.CheckAddresses = false);
         services.TryAddScoped<IEnvironmentEngine, KomodoEngine>();
+
+        // The shared database server (PRD D6): Branchyard creates and drops each environment's database and login with its administrator login, kept as settings.
+        services.TryAddScoped<ISqlServerAdminSource, SettingsSqlServerAdminSource>();
+        services.TryAddScoped<IEnvironmentDatabase, SqlServerEnvironmentDatabase>();
 
         // Other modules use this one only through its Contracts project (ADR 0009).
         services.TryAddScoped<IEnvironmentLookup>(static provider => provider.GetRequiredService<EnvironmentService>());

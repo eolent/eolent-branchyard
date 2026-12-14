@@ -8,6 +8,7 @@
   <ItemGroup>
     <PackageReference Include="Eolent.Kernel.Data" />
     <PackageReference Include="Eolent.Kernel.Http" />
+    <PackageReference Include="Microsoft.Data.SqlClient" />
     <PackageReference Include="Eolent.Architecture" PrivateAssets="all" ExcludeAssets="compile;runtime" />
     <ProjectReference Include="..\Branchyard.Environments.Application\Branchyard.Environments.Application.csproj" />
     <ProjectReference Include="..\Branchyard.Environments.Contracts\Branchyard.Environments.Contracts.csproj" />

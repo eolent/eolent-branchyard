@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Branchyard.Environments.Application;
+using Branchyard.Environments.Application.Database;
 using Branchyard.Environments.Application.Engine;
 using Branchyard.Environments.Application.Rendering;
 using Branchyard.Environments.Domain;
@@ -158,6 +159,48 @@ internal sealed class Configuration : IEnvironmentsConfiguration
     public Task<ProxySettings> GetProxyAsync(CancellationToken cancellationToken) => Task.FromResult(new ProxySettings("preview.example.test", "proxy", "websecure", ""));
 
     public Task<string> GetCloneRootAsync(CancellationToken cancellationToken) => Task.FromResult("/etc/komodo/repos");
+
+    public DatabaseSettings? Database { get; set; } = new("sqlserver,1433", "branchyard-db");
+
+    public Task<DatabaseSettings?> GetDatabaseAsync(CancellationToken cancellationToken) => Task.FromResult(Database);
+
+    public Task<string> GetDatabaseCollationAsync(CancellationToken cancellationToken) => Task.FromResult("Czech_CI_AS");
+}
+
+/// <summary>The database server replaced by a record of what was asked of it (PRD D6).</summary>
+internal sealed class RecordingDatabase : IEnvironmentDatabase
+{
+    public List<DatabaseSpec> Ensured { get; } = [];
+
+    public List<(string Name, string Login)> Dropped { get; } = [];
+
+    public DatabaseAdminException? Failure { get; set; }
+
+    public List<string> Calls { get; } = [];
+
+    public Task EnsureAsync(DatabaseSpec spec, CancellationToken cancellationToken)
+    {
+        Calls.Add("db.ensure");
+        if (Failure is not null)
+        {
+            throw Failure;
+        }
+
+        Ensured.Add(spec);
+        return Task.CompletedTask;
+    }
+
+    public Task DropAsync(string name, string login, CancellationToken cancellationToken)
+    {
+        Calls.Add("db.drop");
+        if (Failure is not null)
+        {
+            throw Failure;
+        }
+
+        Dropped.Add((name, login));
+        return Task.CompletedTask;
+    }
 }
 
 /// <summary>Secrets "protected" as plain JSON: the tests check what is stored and redacted, not the encryption.</summary>
@@ -200,14 +243,19 @@ internal sealed class RecordingEngine : IEnvironmentEngine
 
     public string State { get; set; } = ObservedStates.Running;
 
+    /// <summary>Where the calls are noted in order, shared with the database fake, so a test can check what came first.</summary>
+    public List<string>? Log { get; set; }
+
     public Task<EngineOutcome> DeployAsync(EngineDeployment deployment, CancellationToken cancellationToken)
     {
+        Log?.Add("engine.deploy");
         Deployed.Add(deployment);
         return Task.FromResult(Outcome);
     }
 
     public Task DestroyAsync(string stackName, IReadOnlyList<string> cloneNames, CancellationToken cancellationToken)
     {
+        Log?.Add("engine.destroy");
         Destroyed.Add((stackName, cloneNames));
         return Task.CompletedTask;
     }
@@ -236,7 +284,11 @@ internal sealed class World
 
     public RecordingEngine Engine { get; } = new();
 
+    public RecordingDatabase Database { get; } = new();
+
+    public World() => Engine.Log = Database.Calls;
+
     public EnvironmentService Service => new(Store, Unit, new Ids(), TimeProvider.System, Templates, Templates, Sources, Sources, Sources, Configuration, Secrets, Callers, Permissions);
 
-    public EnvironmentWorker Worker => new(Store, Unit, TimeProvider.System, Engine, Configuration, Secrets);
+    public EnvironmentWorker Worker => new(Store, Unit, TimeProvider.System, Engine, Configuration, Secrets, Database);
 }
