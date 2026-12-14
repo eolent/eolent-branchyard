@@ -109,7 +109,7 @@ public sealed class CreateEnvironmentValidator : AbstractValidator<CreateEnviron
 public sealed class ExtendEnvironmentValidator : AbstractValidator<ExtendEnvironment>
 {
     /// <summary>Creates the validator.</summary>
-    public ExtendEnvironmentValidator() => RuleFor(static e => e.Workdays).InclusiveBetween(1, 100);
+    public ExtendEnvironmentValidator() => RuleFor(static e => e.Workdays).InclusiveBetween(1, 100); // a sanity cap: the longest life is the setting, checked against the total from now by the use case
 }
 
 /// <summary>The rules of a redeploy that need nothing but the request.</summary>
