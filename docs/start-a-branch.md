@@ -44,9 +44,11 @@ gone when the environment is destroyed.
 
 ## 4. Deploy new commits
 
-Pushed to the branch? Deploy the environment again to run the new head (`POST /api/v1/environments/{id}/redeploy`
-with an empty body keeps every branch and takes its newest commit; list a component to switch it to another branch or
-pull request). The database stays: only the new migrations run.
+Pushed to the branch? Deploy the environment again to run the new head. This is in the API for now:
+`POST /api/v1/environments/{id}/redeploy` with the header `If-Match` set to the environment's current `ETag` (from
+`GET /api/v1/environments/{id}`, or the last answer that changed it). An empty body (`{}`) keeps every branch and takes
+its newest commit; list a component in `components` to switch it to another branch or pull request. The database stays:
+only the new migrations run.
 
 ## 5. Destroy it when you are done
 
@@ -74,6 +76,16 @@ Idempotency-Key: <a new value per request>
 }
 ```
 
-A component that is not listed runs its repository's default branch, so `"components": []` runs the default branch
+```http
+GET /api/v1/environments/<id>                      -> ETag: "<tag>"
+
+POST /api/v1/environments/<id>/redeploy
+If-Match: "<tag>"
+Content-Type: application/json
+
+{ "components": [ { "component": "api", "pullRequestId": null, "branch": "feature/other" } ] }
+```
+
+On create, a component that is not listed runs its repository's default branch, so `"components": []` runs the default branch
 everywhere. `GET /api/v1/environment-options` lists the published versions, their components and the free host names;
 `GET /api/v1/environments/{id}/deployments` shows how a deployment is doing.
