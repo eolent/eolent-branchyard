@@ -156,6 +156,10 @@ internal sealed class Configuration : IEnvironmentsConfiguration
 
     public Task<int> GetMaxEnvironmentsAsync(CancellationToken cancellationToken) => Task.FromResult(Max);
 
+    public int MaxRunning { get; set; } = 10;
+
+    public Task<int> GetMaxRunningAsync(CancellationToken cancellationToken) => Task.FromResult(MaxRunning);
+
     public Task<ProxySettings> GetProxyAsync(CancellationToken cancellationToken) => Task.FromResult(new ProxySettings("preview.example.test", "proxy", "websecure", ""));
 
     public Task<string> GetCloneRootAsync(CancellationToken cancellationToken) => Task.FromResult("/etc/komodo/repos");
@@ -246,11 +250,41 @@ internal sealed class RecordingEngine : IEnvironmentEngine
     /// <summary>Where the calls are noted in order, shared with the database fake, so a test can check what came first.</summary>
     public List<string>? Log { get; set; }
 
-    public Task<EngineOutcome> DeployAsync(EngineDeployment deployment, CancellationToken cancellationToken)
+    /// <summary>Runs while a deployment is at the engine: a test uses it to ask for something in the middle of a build.</summary>
+    public Func<Task>? DuringDeploy { get; set; }
+
+    public async Task<EngineOutcome> DeployAsync(EngineDeployment deployment, CancellationToken cancellationToken)
     {
         Log?.Add("engine.deploy");
+        if (DuringDeploy is not null)
+        {
+            await DuringDeploy().ConfigureAwait(false);
+        }
+
         Deployed.Add(deployment);
-        return Task.FromResult(Outcome);
+        if (Outcome.Succeeded)
+        {
+            State = ObservedStates.Running;
+        }
+
+        return Outcome;
+    }
+
+    public List<string> Stopped { get; } = [];
+
+    public Exception? StopFailure { get; set; }
+
+    public Task StopAsync(string stackName, CancellationToken cancellationToken)
+    {
+        Log?.Add("engine.stop");
+        if (StopFailure is not null)
+        {
+            throw StopFailure;
+        }
+
+        Stopped.Add(stackName);
+        State = ObservedStates.Stopped;
+        return Task.CompletedTask;
     }
 
     public Task DestroyAsync(string stackName, IReadOnlyList<string> cloneNames, CancellationToken cancellationToken)

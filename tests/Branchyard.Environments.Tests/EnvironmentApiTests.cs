@@ -78,6 +78,63 @@ public sealed class EnvironmentApiTests
     }
 
     [Fact]
+    [Trait("requirement", "E6")]
+    public async Task E6_X1_an_administrator_stops_and_starts_an_environment_with_the_version_of_the_record()
+    {
+        await using var host = new EnvironmentsApiHost();
+        using var client = host.Client(EnvironmentsApiHost.AdminA, EnvironmentsApiHost.TenantA);
+        var (id, _) = await CreateAsync(host, EnvironmentsApiHost.AdminA, EnvironmentsApiHost.TenantA);
+        await host.WorkAsync(EnvironmentsApiHost.TenantA);
+        var row = new Uri($"/api/v1/environments/{id}", UriKind.Relative);
+        using (var read = await client.GetAsync(row))
+        {
+            Assert.Equal("running", (await EnvironmentsApiHost.ReadAsync(read)).GetProperty("wantedState").GetString());
+        }
+
+        async Task<(HttpStatusCode Status, System.Text.Json.JsonElement Json, string? ETag)> PostAsync(string action, string ifMatch, object? body = null)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, new Uri($"/api/v1/environments/{id}/{action}", UriKind.Relative));
+            request.Headers.TryAddWithoutValidation("If-Match", ifMatch);
+            if (body is not null)
+            {
+                request.Content = EnvironmentsApiHost.Json(body);
+            }
+
+            using var response = await client.SendAsync(request);
+            var json = response.Content.Headers.ContentLength == 0 ? default : await EnvironmentsApiHost.ReadAsync(response);
+            return (response.StatusCode, json, response.Headers.ETag?.Tag);
+        }
+
+        Assert.Equal(HttpStatusCode.PreconditionFailed, (await PostAsync("stop", "\"stale\"")).Status);
+
+        string etag;
+        using (var read = await client.GetAsync(row))
+        {
+            etag = read.Headers.ETag!.Tag;
+        }
+
+        var stop = await PostAsync("stop", etag);
+        Assert.Equal(HttpStatusCode.OK, stop.Status);
+        Assert.Equal("stopped", stop.Json.GetProperty("wantedState").GetString());
+        Assert.True(stop.Json.TryGetProperty("stoppedAt", out var stoppedAt) && stoppedAt.ValueKind != System.Text.Json.JsonValueKind.Null);
+        Assert.Equal(1, (await host.WorkAsync(EnvironmentsApiHost.TenantA)).Stopped);
+        Assert.Single(host.Engine.Stopped);
+
+        using (var read = await client.GetAsync(row))
+        {
+            var json = await EnvironmentsApiHost.ReadAsync(read);
+            Assert.Equal("stopped", json.GetProperty("observedState").GetString());
+            etag = read.Headers.ETag!.Tag;
+        }
+
+        var start = await PostAsync("start", etag, new Dictionary<string, object?>());
+        Assert.Equal(HttpStatusCode.OK, start.Status);
+        Assert.Equal("running", start.Json.GetProperty("wantedState").GetString());
+        Assert.Equal("start", start.Json.GetProperty("lastDeployment").GetProperty("reason").GetString());
+        Assert.Equal(1, (await host.WorkAsync(EnvironmentsApiHost.TenantA)).Deployed);
+    }
+
+    [Fact]
     public async Task Tenant_B_can_neither_read_list_nor_destroy_an_environment_of_tenant_A()
     {
         await using var host = new EnvironmentsApiHost();

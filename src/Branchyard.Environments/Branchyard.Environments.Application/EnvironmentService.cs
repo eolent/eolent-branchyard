@@ -173,6 +173,8 @@ public sealed partial class EnvironmentService : IEnvironmentLookup
             throw EolentException.Of("Environments.Environments.LimitReached", 409, ("max", max), ("names", string.Join(", ", living.Select(static e => e.Name))));
         }
 
+        await RequirePlaceAsync(living, null, cancellationToken).ConfigureAwait(false);
+
         var name = request.Name.Trim();
         var nameKey = ComparisonKey.Of(name);
         if (living.Any(e => e.NameKey == nameKey))
@@ -248,7 +250,7 @@ public sealed partial class EnvironmentService : IEnvironmentLookup
         var caller = await RequireChangeAsync(environment, cancellationToken).ConfigureAwait(false);
         if (environment.WantedState != WantedStates.Running)
         {
-            throw EolentException.Of("Environments.Environments.Destroyed", 409);
+            throw EolentException.Of(environment.WantedState == WantedStates.Stopped ? "Environments.Environments.Stopped" : "Environments.Environments.Destroyed", 409);
         }
 
         var deployments = await _store.DeploymentsAsync(environment.Id, cancellationToken).ConfigureAwait(false);
@@ -265,6 +267,85 @@ public sealed partial class EnvironmentService : IEnvironmentLookup
         environment.UpdatedAt = now;
         await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
         return deployment;
+    }
+
+    /// <summary>
+    /// Stops an environment (PRD E6): it is wanted stopped at once, a waiting deployment is cancelled, and the worker stops its containers; its data, database and host name stay. It keeps its place of the
+    /// running limit until the engine confirms (ERD section 5). Stopping a stopped environment changes nothing.
+    /// </summary>
+    public async Task StopAsync(Environment environment, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(environment);
+        await RequireChangeAsync(environment, cancellationToken).ConfigureAwait(false);
+        if (environment.WantedState == WantedStates.Destroyed)
+        {
+            throw EolentException.Of("Environments.Environments.Destroyed", 409);
+        }
+
+        if (environment.WantedState == WantedStates.Stopped)
+        {
+            return;
+        }
+
+        await StopNowAsync(environment, cancellationToken).ConfigureAwait(false);
+        await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>The record's side of a stop, shared with the worker's stop of a failed first deployment (PRD D3). It saves nothing.</summary>
+    public async Task StopNowAsync(Environment environment, CancellationToken cancellationToken)
+    {
+        var now = _time.GetUtcNow();
+        environment.WantedState = WantedStates.Stopped;
+        environment.StoppedAt = now;
+        environment.UpdatedAt = now;
+        foreach (var waiting in (await _store.DeploymentsAsync(environment.Id, cancellationToken).ConfigureAwait(false)).Where(static d => d.State == DeploymentStates.Queued))
+        {
+            waiting.State = DeploymentStates.Cancelled;
+            waiting.FinishedAt = now;
+            waiting.UpdatedAt = now;
+        }
+    }
+
+    /// <summary>
+    /// Starts a stopped environment (PRD E6, L5): it is wanted running and a deployment brings it back with the refs of the last one resolved anew, or with other ones. It needs a place of the running limit;
+    /// without one it is refused (the queue of PRD D7 is a later step).
+    /// </summary>
+    public async Task<Deployment> StartAsync(Environment environment, StartEnvironment request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(environment);
+        ArgumentNullException.ThrowIfNull(request);
+        new StartEnvironmentValidator().Validate(request).ThrowIfInvalid();
+        var caller = await RequireChangeAsync(environment, cancellationToken).ConfigureAwait(false);
+        if (environment.WantedState != WantedStates.Stopped)
+        {
+            throw EolentException.Of(environment.WantedState == WantedStates.Destroyed ? "Environments.Environments.Destroyed" : "Environments.Environments.NotStopped", 409);
+        }
+
+        var living = await _store.LivingAsync(cancellationToken).ConfigureAwait(false);
+        await RequirePlaceAsync(living, environment.Id, cancellationToken).ConfigureAwait(false);
+
+        var deployments = await _store.DeploymentsAsync(environment.Id, cancellationToken).ConfigureAwait(false);
+        var previous = deployments.Count > 0 ? SlotsOf(deployments[0]) : [];
+        var slots = await ResolveAsync(DefinitionOf(environment), request.Components ?? [], previous, cancellationToken).ConfigureAwait(false);
+        var now = _time.GetUtcNow();
+        var deployment = NewDeployment(environment, (deployments.Count > 0 ? deployments.Max(static d => d.Sequence) : 0) + 1, DeploymentReasons.Start, caller, slots, now);
+        _store.Add(deployment);
+        environment.WantedState = WantedStates.Running;
+        environment.StoppedAt = null;
+        environment.UpdatedAt = now;
+        await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return deployment;
+    }
+
+    // PRD D7 and the ERD's one definition of a place: the environments that hold one, the one being started excepted, must be fewer than the limit.
+    private async Task RequirePlaceAsync(IReadOnlyList<Environment> living, Guid? except, CancellationToken cancellationToken)
+    {
+        var maxRunning = await _configuration.GetMaxRunningAsync(cancellationToken).ConfigureAwait(false);
+        var holding = living.Where(e => e.HoldsPlace && e.Id != except).ToList();
+        if (holding.Count >= maxRunning)
+        {
+            throw EolentException.Of("Environments.Environments.NoPlace", 409, ("max", maxRunning), ("names", string.Join(", ", holding.Select(static e => e.Name))));
+        }
     }
 
     /// <summary>

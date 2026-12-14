@@ -51,7 +51,15 @@
     {
       "name": "Environments.MaxEnvironments",
       "displayName": "Most environments",
-      "description": "How many environments may exist (not destroyed) at once.",
+      "description": "How many environments may exist (not destroyed) at once, running or stopped.",
+      "valueType": "integer",
+      "default": 10,
+      "scope": "tenant"
+    },
+    {
+      "name": "Environments.MaxRunning",
+      "displayName": "Most running environments",
+      "description": "How many environments may run at once. A stopped environment holds no place; starting or creating one beyond this is refused until one stops.",
       "valueType": "integer",
       "default": 1,
       "scope": "tenant"
@@ -283,6 +291,24 @@
       "method": "POST",
       "path": "/api/v1/environments/{environmentId}/redeploy",
       "description": "Queue another deployment, with the refs of the last one resolved again or with other ones. Refused while one waits or after a destroy (409), or when a ref cannot be resolved (422).",
+      "permission": "Environments.Environments.ChangeOwn",
+      "tenancy": "tenantScoped",
+      "entity": "Environment"
+    },
+    {
+      "operationId": "environmentsEnvironmentsStart",
+      "method": "POST",
+      "path": "/api/v1/environments/{environmentId}/start",
+      "description": "Start a stopped environment: it is wanted running and a deployment brings it back, with the refs of the last one resolved again or with other ones. Needs a place of the running limit; refused when none is free.",
+      "permission": "Environments.Environments.ChangeOwn",
+      "tenancy": "tenantScoped",
+      "entity": "Environment"
+    },
+    {
+      "operationId": "environmentsEnvironmentsStop",
+      "method": "POST",
+      "path": "/api/v1/environments/{environmentId}/stop",
+      "description": "Stop an environment: a waiting deployment is cancelled and the worker stops its containers; its data, database and host name stay. Stopping a stopped environment changes nothing. Refused for a destroyed one.",
       "permission": "Environments.Environments.ChangeOwn",
       "tenancy": "tenantScoped",
       "entity": "Environment"

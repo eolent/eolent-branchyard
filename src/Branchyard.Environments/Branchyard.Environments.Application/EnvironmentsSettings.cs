@@ -9,8 +9,11 @@ namespace Branchyard.Environments.Application;
 /// <summary>The settings the module declares in its manifest (ERD section 3). All are tenant-scoped, read in the current tenant's context (a single deployment has one tenant, and its global values cannot be set): set them with <c>PUT /api/v1/settings/{name}</c> as an administrator.</summary>
 public static class EnvironmentsSettings
 {
-    /// <summary>The most environments that may exist (not destroyed) at once. 1 by default (PRD D7, the first build's limit).</summary>
+    /// <summary>The most environments that may exist (not destroyed) at once, running or stopped. 10 by default.</summary>
     public const string MaxEnvironments = "Environments.MaxEnvironments";
+
+    /// <summary>The most environments that may run at once (PRD D7: the places of the running limit). 1 by default.</summary>
+    public const string MaxRunning = "Environments.MaxRunning";
 
     /// <summary>The domain under which the addresses are made: <c>&lt;component&gt;-&lt;host name&gt;.&lt;root domain&gt;</c> (PRD E7).</summary>
     public const string RootDomain = "Environments.Proxy.RootDomain";
@@ -70,6 +73,9 @@ public interface IEnvironmentsConfiguration
     /// <summary>The most environments that may exist at once.</summary>
     Task<int> GetMaxEnvironmentsAsync(CancellationToken cancellationToken);
 
+    /// <summary>The most environments that may run at once (the places of PRD D7).</summary>
+    Task<int> GetMaxRunningAsync(CancellationToken cancellationToken);
+
     /// <summary>The proxy's settings.</summary>
     Task<ProxySettings> GetProxyAsync(CancellationToken cancellationToken);
 
@@ -99,6 +105,13 @@ public sealed class SettingsEnvironmentsConfiguration : IEnvironmentsConfigurati
     public async Task<int> GetMaxEnvironmentsAsync(CancellationToken cancellationToken)
     {
         var value = await _settings.GetAsync<int>(EnvironmentsSettings.MaxEnvironments, null, cancellationToken).ConfigureAwait(false);
+        return value > 0 ? value : 10;
+    }
+
+    /// <inheritdoc />
+    public async Task<int> GetMaxRunningAsync(CancellationToken cancellationToken)
+    {
+        var value = await _settings.GetAsync<int>(EnvironmentsSettings.MaxRunning, null, cancellationToken).ConfigureAwait(false);
         return value > 0 ? value : 1;
     }
 

@@ -74,7 +74,7 @@ Entries are written from what the change makes public: the merged code, the desi
   - **The module:** environments and deployments, the resolution of each built component's ref to a commit through the `sources` Contracts (default branch, a typed branch, or an open pull request that is not from a fork), the host name from the template's pool, the limit of living environments, the worker, the API (list, get, deployments, create, redeploy, destroy, and the options of the New environment form) and the Environments screen (list, New environment, detail with the last deployment, its error text and Destroy).
 - **Decisions of this build (they narrow the PRD; the PRD and ERD stay the target):**
   - No database (PRD D6): a version whose engine is not `none` is refused at deployment.
-  - No stop, start, expiry, follow, preview or capacity queue: one living environment by default (`Environments.MaxEnvironments`).
+  - No stop, start, expiry, follow, preview or capacity queue: one living environment by default (`Environments.MaxEnvironments`). (Stop and start came with Entry 16.)
   - The slots of a deployment are kept as JSON on the deployment row, not as a table.
   - The generated secrets are one protected JSON column per environment. The stored copy of each rendering has placeholders instead of the values, and the failure text is redacted (the value, base64 and hex) before it is cut and kept.
   - The work at the engine is never done inside a request: a deployment that is asked for waits at most a minute for the worker.
@@ -137,6 +137,13 @@ Caddy compressed every response, the API's included, and it changes the ETag of 
 - **What we had to write:** the port `IEnvironmentDatabase` and its SQL Server adapter (create or repeat, drop), the settings and a configuration reader that says when the server is not set up, the reserved secret `database.password`, the name and login of the environment, the connection string and the `database` network in the renderer, and the two steps in the worker: make before the engine is called, drop after it has removed the stack.
 - **A mistake the real server found:** the first statements used `QUOTENAME` inside `EXEC(...)`, which SQL Server refuses; fakes could not show it. The adapter now builds each statement in a variable. CI runs the adapter tests on a SQL Server in a container; without a connection string in `BRANCHYARD_TEST_SQLSERVER` they are skipped.
 - **Gaps:** the connection pool keeps connections made with an old password, so tests clear it; a template that wants a second database for one environment is not possible (one name per environment).
+
+## Entry 16: the environments module, stop and start
+
+- **What Eolent gave for free:** the `If-Match` precondition and the ETag of the record for both operations, the permission checks, the manifest check that the operations and the two settings are declared, the migration command (a column and two widened check constraints).
+- **What we had to write:** the wanted state `stopped` and `StoppedAt`; `HoldsPlace`, the ERD's one definition of a place of the running limit, as one property that the create and the start both use; the service's stop (wanted at once, a waiting deployment cancelled), start (a deployment of the reason `start`, with the last refs or the named ones) and the refusal `NoPlace`; the engine's `StopAsync` (Komodo `StopStack`, which keeps the data; a missing stack is not an error); the worker's step that reads a stopped environment's state every run and stops containers that run (a server restart, a stop that failed), and the system's stop of a failed first deployment (PRD D3).
+- **Decisions:** `Environments.MaxEnvironments` (default now 10) counts all environments that exist and the new `Environments.MaxRunning` (1) counts the places; a start without a free place is refused, the queue is the next step; the observed state `failed` of a failed first deployment is replaced by `stopped` once the engine confirms, and the failure stays on the deployment.
+- **Gaps:** the check of the running limit is a read and then a write: two starts at the very same moment could both take the last place (PRD X2 asks for a serialised check and a race test; it comes with the capacity queue, which needs the same lock). No expiry, extend or grace period yet (PRD E5), no queue for capacity (D7), no events, and the web screen has no Stop and Start buttons: it comes with the next regeneration of the API description.
 
 ## Fix: every environment with a one-time step showed as degraded
 

@@ -22,7 +22,7 @@ public sealed class EnvironmentModel : IModuleModel
         {
             e.ToTable("environments_environments", t =>
             {
-                t.HasCheckConstraint("ck_environments_environments_wanted", "\"WantedState\" in ('running','destroyed')");
+                t.HasCheckConstraint("ck_environments_environments_wanted", "\"WantedState\" in ('running','stopped','destroyed')");
                 t.HasCheckConstraint("ck_environments_environments_observed", "\"ObservedState\" in ('unknown','creating','running','degraded','stopped','failed','destroyed')");
                 t.HasCheckConstraint("ck_environments_environments_destroyed", "\"DestroyedAt\" is null or \"WantedState\" = 'destroyed'");
             });
@@ -55,7 +55,7 @@ public sealed class EnvironmentModel : IModuleModel
             e.ToTable("environments_deployments", t =>
             {
                 t.HasCheckConstraint("ck_environments_deployments_state", "\"State\" in ('queued','building','succeeded','failed','cancelled')");
-                t.HasCheckConstraint("ck_environments_deployments_reason", "\"Reason\" in ('create','redeploy')");
+                t.HasCheckConstraint("ck_environments_deployments_reason", "\"Reason\" in ('create','redeploy','start')");
                 t.HasCheckConstraint("ck_environments_deployments_finished", "(\"FinishedAt\" is null) = (\"State\" in ('queued','building'))");
             });
             e.HasKey(static x => x.Id);

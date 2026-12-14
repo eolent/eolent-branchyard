@@ -65,6 +65,9 @@ public interface IEnvironmentEngine
     /// <summary>Makes the clones, writes the stack and deploys it (build included), and waits until the engine says how it ended.</summary>
     Task<EngineOutcome> DeployAsync(EngineDeployment deployment, CancellationToken cancellationToken);
 
+    /// <summary>Stops the environment's containers and keeps its data (PRD E6). Stopping a stack that is stopped or not there is not an error.</summary>
+    Task StopAsync(string stackName, CancellationToken cancellationToken);
+
     /// <summary>Stops and removes the stack's containers, then the stack and the clones (PRD E6).</summary>
     Task DestroyAsync(string stackName, IReadOnlyList<string> cloneNames, CancellationToken cancellationToken);
 
