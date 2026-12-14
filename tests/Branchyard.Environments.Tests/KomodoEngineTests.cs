@@ -67,7 +67,7 @@ public sealed class KomodoEngineTests
     [
         new EngineClone("by-shopa-api", "https://git.example.test/shop/api.git", "main", "1111111111111111111111111111111111111111", "/etc/komodo/repos/by-shopa-api"),
         new EngineClone("by-shopa-web", "https://git.example.test/shop/web.git", "feature/cart", "2222222222222222222222222222222222222222", "/etc/komodo/repos/by-shopa-web"),
-    ]);
+    ], ["migrate"]);
 
     [Fact]
     public async Task Deploy_clones_each_component_at_its_commit_then_deploys_one_stack_that_builds()
@@ -108,6 +108,9 @@ public sealed class KomodoEngineTests
         Assert.Equal("by-shopa", (string?)stack["name"]);
         Assert.Equal("services: {}\n", (string?)stack["config"]!["file_contents"]);
         Assert.True((bool?)stack["config"]!["run_build"]);
+
+        // A one-time step that exited does not make the stack unhealthy.
+        Assert.Equal(["migrate"], stack["config"]!["ignore_services"]!.AsArray().Select(static n => (string?)n));
         Assert.False((bool?)stack["config"]!["files_on_host"]);
         Assert.Equal("by-shopa", (string?)Assert.Single(script.BodiesOf("/execute/DeployStack"))["stack"]);
 

@@ -17,7 +17,8 @@ public sealed record EngineClone(string Name, string CloneUrl, string Branch, st
 /// <param name="StackName">The engine's name for the environment's running files.</param>
 /// <param name="ComposeText">The rendering, with the real secret values.</param>
 /// <param name="Clones">The clones to make before the build, one per built component.</param>
-public sealed record EngineDeployment(string StackName, string ComposeText, IReadOnlyList<EngineClone> Clones);
+/// <param name="OneTimeServices">The services that run to completion (the template's one-time steps): their exited containers do not count against the environment's observed state.</param>
+public sealed record EngineDeployment(string StackName, string ComposeText, IReadOnlyList<EngineClone> Clones, IReadOnlyList<string> OneTimeServices);
 
 /// <summary>How a deployment at the engine ended.</summary>
 /// <param name="Succeeded">Whether the clones, the build and the start all succeeded.</param>

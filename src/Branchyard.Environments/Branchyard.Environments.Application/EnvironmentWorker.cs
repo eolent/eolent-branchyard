@@ -145,7 +145,7 @@ public sealed class EnvironmentWorker
             compose = ComposeRenderer.Render(input);
             deployment.ComposeText = ComposeRenderer.Render(input with { Secrets = secrets.ToDictionary(static s => s.Key, static s => GeneratedSecrets.Placeholder(s.Key), StringComparer.Ordinal) });
             deployment.ComposeDigest = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(deployment.ComposeText)));
-            request = new EngineDeployment(environment.EngineStackName, compose, clones);
+            request = new EngineDeployment(environment.EngineStackName, compose, clones, definition.Components.Where(static c => c.IsOneTime).Select(static c => c.Name).ToList());
         }
         catch (RenderException failure)
         {

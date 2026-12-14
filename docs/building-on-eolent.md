@@ -124,3 +124,7 @@ A .NET application reads a connection string named `Main.Db` from the variable `
 ## Fix: changes through the web proxy failed with 412
 
 Caddy compressed every response, the API's included, and it changes the ETag of a compressed response (`"…"` becomes `"…-gzip"` or `"…-zstd"`). The host compares `If-Match` with its own tag, so a change sent with the tag the browser received was refused as a stale version (412), on every record. `web/Caddyfile` now compresses everything but `/api/*`; tried on the running installation (a PUT with the received tag: 412 before, 200 after; the web's files are still compressed). The generated web project has the same file: reported upstream with the same fix.
+
+## Fix: every environment with a one-time step showed as degraded
+
+A one-time step (a migration, a seed) exits when it is done, and Komodo counts a stack whose containers are partly running and partly exited as unhealthy, which Branchyard shows as degraded. So every environment with such a step looked broken while it ran fine. The engine now gives Komodo the one-time steps as the stack's ignored services, which leaves them out of the stack's state; Komodo's own documentation describes exactly this case. A failed step still fails the deployment, as before. The change takes effect at an environment's next deployment.

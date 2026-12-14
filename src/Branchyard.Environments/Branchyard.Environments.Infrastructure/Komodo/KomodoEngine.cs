@@ -142,12 +142,26 @@ public sealed class KomodoEngine : IEnvironmentEngine
             ["file_contents"] = deployment.ComposeText,
             ["run_build"] = true,
             ["project_name"] = deployment.StackName,
+
+            // A one-time step has exited once it is done; Komodo counts a stack with exited and running containers as unhealthy unless the exited ones are ignored.
+            ["ignore_services"] = OneTimeServices(deployment.OneTimeServices),
         };
         await UpsertAsync(options, "Stack", deployment.StackName, stack, cancellationToken).ConfigureAwait(false);
         var deployed = await ExecuteAsync(options, "DeployStack", new JsonObject { ["stack"] = deployment.StackName }, cancellationToken).ConfigureAwait(false);
         return KomodoClient.Bool(deployed, "success") == true
             ? new EngineOutcome(true, null, null, KomodoClient.IdOf(deployed))
             : new EngineOutcome(false, "Environments.Engine.DeployFailed", "The build or the start failed: " + KomodoClient.FailureOf(deployed), KomodoClient.IdOf(deployed));
+    }
+
+    private static JsonArray OneTimeServices(IReadOnlyList<string> names)
+    {
+        var array = new JsonArray();
+        foreach (var name in names)
+        {
+            array.Add(name);
+        }
+
+        return array;
     }
 
     /// <inheritdoc />
