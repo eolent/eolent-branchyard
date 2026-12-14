@@ -116,3 +116,7 @@ The first start of the image on a server stopped at once: the module set was ref
 ## Fix: settings that a single deployment can set
 
 The first real deployment could not configure the environments module: its settings, and the sources module's, were declared `global`, and a single deployment offers no operation for global values (`/api/v1/host-settings` is for host operators, who do not exist there; `/api/v1/settings` answers 404 for a global setting). The specification says a single deployment sets global values in its configuration, but the .NET kernel of this version reads global values only from the database and the manifest's default. Every setting of both modules is now `tenant`, read in the current tenant's context (the built-in tenant here, and the bound tenant in the jobs), and an architecture test keeps it so. Lesson: a setting's scope is a promise about who can change it; check it against the deployment mode, not only against the code that reads it.
+
+## Fix: environment variable names with a dot
+
+A .NET application reads a connection string named `Main.Db` from the variable `ConnectionStrings__Main.Db`, and the container engine passes such a name as it is. The template checker and the renderer both refused every name with a dot, so a template could not configure such an application at all. Both now accept letters, digits and `_`, not starting with a digit, with single dots inside (`A.`, `.A` and `A..B` stay refused); the two rules are the same regular expression, and tests on both sides pin them.

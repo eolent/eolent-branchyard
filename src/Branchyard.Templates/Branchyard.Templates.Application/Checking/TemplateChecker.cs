@@ -50,7 +50,9 @@ public static partial class TemplateChecker
     [GeneratedRegex(@"^[^/\s]+/[^/\s]+\z", RegexOptions.CultureInvariant)]
     private static partial Regex ProjectKeyPattern();
 
-    [GeneratedRegex(@"^[A-Za-z_][A-Za-z0-9_]*\z", RegexOptions.CultureInvariant)]
+    // Letters, digits and '_', not starting with a digit, with single dots inside: .NET reads ConnectionStrings__Main.Db as
+    // ConnectionStrings:Main.Db, and the container engine passes such a name as it is.
+    [GeneratedRegex(@"^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)*\z", RegexOptions.CultureInvariant)]
     private static partial Regex EnvironmentNamePattern();
 
     [GeneratedRegex(@"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}\z", RegexOptions.CultureInvariant)]
@@ -594,7 +596,7 @@ public static partial class TemplateChecker
             {
                 if (entry.Key.Length > TemplateLanguage.EnvironmentNameLength || !EnvironmentNamePattern().IsMatch(entry.Key))
                 {
-                    Add(entry.Value.Path, "Templates.Checker.EnvironmentName", $"'{entry.Key}' is not a variable name: letters, digits and '_', not starting with a digit.");
+                    Add(entry.Value.Path, "Templates.Checker.EnvironmentName", $"'{entry.Key}' is not a variable name: letters, digits and '_', not starting with a digit, with single dots inside.");
                 }
 
                 if (entry.Value is not YamlText value)
