@@ -349,7 +349,7 @@ public sealed class PollSteps
     private static EolentException TooSoon() => EolentException.Of("Sources.Refresh.TooSoon", 429, ("seconds", (int)RefreshGap.TotalSeconds));
 
     private void Publish(string type, PullRequest row, string? headCommit)
-        => _outbox.Publish(type, new PullRequestEventData(row.Id, row.ProjectId, row.Number, headCommit), row.Id.ToString());
+        => _outbox.Publish(type, new PullRequestEventData(row.Id, row.ProjectId, row.Number, headCommit, row.IsDraft), row.Id.ToString());
 
     private sealed class BudgetExhausted : Exception
     {

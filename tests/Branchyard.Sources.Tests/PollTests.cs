@@ -161,6 +161,7 @@ public sealed class PollTests
         Assert.Equal(("New title", "bbbb"), (fixture.PullRequests[0].Title, fixture.PullRequests[0].HeadCommit));
         var updated = Assert.Single(fixture.Outbox.Pending, static e => e.Type == SourcesEvents.PullRequestUpdated);
         Assert.Equal("bbbb", updated.Data.GetProperty("headCommit").GetString());
+        Assert.Equal(System.Text.Json.JsonValueKind.Null, updated.Data.GetProperty("isDraft").ValueKind); // PRD R9 and section 7: the flag rides along, unknown here
         Assert.DoesNotContain("title", updated.Data.GetRawText(), StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("Jane", updated.Data.GetRawText(), StringComparison.Ordinal); // PRD R8
     }

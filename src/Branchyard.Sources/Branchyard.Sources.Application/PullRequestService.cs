@@ -93,7 +93,7 @@ public sealed class PullRequestService : IPullRequestLookup
         {
             if (projects.TryGetValue(pr.ProjectId, out var project))
             {
-                result.Add(new PullRequestInfo(pr.Id, pr.ProjectId, project.Name, project.CloneUrl, kinds.GetValueOrDefault(project.SourceId, string.Empty), pr.Number, pr.Title, pr.SourceBranch, pr.HeadCommit, pr.State, pr.IsFromFork));
+                result.Add(new PullRequestInfo(pr.Id, pr.ProjectId, project.Name, project.CloneUrl, kinds.GetValueOrDefault(project.SourceId, string.Empty), pr.Number, pr.Title, pr.SourceBranch, pr.HeadCommit, pr.State, pr.IsFromFork, pr.TargetBranch, pr.IsDraft));
             }
         }
 
