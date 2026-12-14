@@ -120,3 +120,7 @@ The first real deployment could not configure the environments module: its setti
 ## Fix: environment variable names with a dot
 
 A .NET application reads a connection string named `Main.Db` from the variable `ConnectionStrings__Main.Db`, and the container engine passes such a name as it is. The template checker and the renderer both refused every name with a dot, so a template could not configure such an application at all. Both now accept letters, digits and `_`, not starting with a digit, with single dots inside (`A.`, `.A` and `A..B` stay refused); the two rules are the same regular expression, and tests on both sides pin them.
+
+## Fix: changes through the web proxy failed with 412
+
+Caddy compressed every response, the API's included, and it changes the ETag of a compressed response (`"…"` becomes `"…-gzip"` or `"…-zstd"`). The host compares `If-Match` with its own tag, so a change sent with the tag the browser received was refused as a stale version (412), on every record. `web/Caddyfile` now compresses everything but `/api/*`; tried on the running installation (a PUT with the received tag: 412 before, 200 after; the web's files are still compressed). The generated web project has the same file: reported upstream with the same fix.
