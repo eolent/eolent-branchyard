@@ -80,8 +80,10 @@ public sealed class EnvironmentWorker
             stopped += await StopAsync(environment, cancellationToken).ConfigureAwait(false);
         }
 
+        await GrantPlacesAsync(living, unfinished, cancellationToken).ConfigureAwait(false);
+
         var (deployed, failed) = (0, 0);
-        foreach (var deployment in unfinished.Where(static d => d.State == DeploymentStates.Queued))
+        foreach (var deployment in unfinished.Where(static d => d.State == DeploymentStates.Queued && d.WaitingFor is null))
         {
             if (!byId.TryGetValue(deployment.EnvironmentId, out var environment) || environment.WantedState != WantedStates.Running)
             {
@@ -102,6 +104,36 @@ public sealed class EnvironmentWorker
 
         var observed = await ObserveAsync(living, cancellationToken).ConfigureAwait(false);
         return new WorkResult(destroyed, deployed, failed, observed, stopped);
+    }
+
+    // PRD D7, X2: the only place where a place is granted. The requests of a create or a start wait for capacity, oldest first; as many are let through as there are free places, after the stops of this run
+    // have been confirmed. The job runs one at a time, so two requests cannot both take the last place; a request of an environment that is no longer wanted running is cancelled.
+    private async Task GrantPlacesAsync(IReadOnlyList<Environment> living, IReadOnlyList<Deployment> unfinished, CancellationToken cancellationToken)
+    {
+        var queue = Places.Queue(unfinished);
+        if (queue.Count == 0)
+        {
+            return;
+        }
+
+        var maxRunning = await _configuration.GetMaxRunningAsync(cancellationToken).ConfigureAwait(false);
+        var free = maxRunning - Places.Holders(living, queue.Select(static d => d.EnvironmentId).ToHashSet()).Count;
+        var byId = living.ToDictionary(static e => e.Id);
+        foreach (var waiting in queue)
+        {
+            if (!byId.TryGetValue(waiting.EnvironmentId, out var environment) || environment.WantedState != WantedStates.Running)
+            {
+                Finish(waiting, DeploymentStates.Cancelled, null, null);
+            }
+            else if (free > 0)
+            {
+                waiting.WaitingFor = null;
+                waiting.UpdatedAt = _time.GetUtcNow();
+                free--;
+            }
+        }
+
+        await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
     }
 
     // PRD E5: a running environment past its expiry is stopped, and a stopped one that has stayed for the grace period (from its last stop) is destroyed; both are only wishes here, carried out by the steps
@@ -352,6 +384,7 @@ public sealed class EnvironmentWorker
     {
         var now = _time.GetUtcNow();
         deployment.State = state;
+        deployment.WaitingFor = null;
         deployment.FailureCode = code;
         deployment.FailureSummary = summary;
         deployment.FinishedAt = now;

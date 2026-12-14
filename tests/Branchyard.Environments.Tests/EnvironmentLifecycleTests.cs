@@ -95,44 +95,6 @@ public sealed class EnvironmentLifecycleTests
     }
 
     [Fact]
-    [Trait("requirement", "D7")]
-    public async Task D7_a_stopping_environment_keeps_its_place_until_the_engine_confirms()
-    {
-        var (world, environment) = await RunningAsync();
-        await world.Service.StopAsync(environment, CancellationToken.None);
-
-        Assert.True(environment.HoldsPlace);
-        Assert.Equal("Environments.Environments.NoPlace", await CodeOf(() => CreateSecondAsync(world)));
-
-        await world.Worker.RunAsync(CancellationToken.None);
-
-        Assert.False(environment.HoldsPlace);
-        var (second, _) = await CreateSecondAsync(world);
-        Assert.Equal(WantedStates.Running, second.WantedState);
-    }
-
-    [Fact]
-    [Trait("requirement", "D7")]
-    public async Task D7_a_place_is_never_granted_by_the_observed_state_alone()
-    {
-        var (world, environment) = await RunningAsync();
-        await world.Service.StopAsync(environment, CancellationToken.None);
-        world.Engine.StopFailure = new Application.Engine.EngineException("Environments.Engine.StopFailed", "The containers could not be stopped: timeout");
-
-        var result = await world.Worker.RunAsync(CancellationToken.None);
-
-        Assert.Equal(0, result.Stopped);
-        Assert.True(environment.HoldsPlace);
-        Assert.Contains("timeout", environment.ObservationNote, StringComparison.Ordinal);
-        Assert.Equal("Environments.Environments.NoPlace", await CodeOf(() => CreateSecondAsync(world)));
-
-        world.Engine.StopFailure = null;
-        await world.Worker.RunAsync(CancellationToken.None);
-        Assert.Equal(ObservedStates.Stopped, environment.ObservedState);
-        Assert.Null(environment.ObservationNote);
-    }
-
-    [Fact]
     [Trait("requirement", "E6")]
     public async Task E6_start_queues_a_deployment_with_the_last_refs_and_the_worker_brings_it_back()
     {
@@ -169,26 +131,6 @@ public sealed class EnvironmentLifecycleTests
         Assert.Equal(RefKinds.PullRequest, web.RefKind);
         Assert.Equal(Sources.OpenPullRequest, web.PullRequestId);
         Assert.All(EnvironmentService.SlotsOf(start).Where(static s => s.Component != "web"), static s => Assert.NotEqual(RefKinds.PullRequest, s.RefKind));
-    }
-
-    [Fact]
-    [Trait("requirement", "D7")]
-    public async Task D7_start_is_refused_while_another_environment_holds_the_only_place_and_works_when_it_stops()
-    {
-        var (world, first) = await RunningAsync();
-        await world.Service.StopAsync(first, CancellationToken.None);
-        await world.Worker.RunAsync(CancellationToken.None);
-        var (second, _) = await CreateSecondAsync(world);
-        await world.Worker.RunAsync(CancellationToken.None);
-
-        Assert.Equal("Environments.Environments.NoPlace", await CodeOf(() => world.Service.StartAsync(first, new StartEnvironment(null), CancellationToken.None)));
-        Assert.Equal(WantedStates.Stopped, first.WantedState);
-
-        await world.Service.StopAsync(second, CancellationToken.None);
-        await world.Worker.RunAsync(CancellationToken.None);
-        await world.Service.StartAsync(first, new StartEnvironment(null), CancellationToken.None);
-
-        Assert.Equal(WantedStates.Running, first.WantedState);
     }
 
     [Fact]

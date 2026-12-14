@@ -172,6 +172,13 @@ public static class DeploymentReasons
     public const string Start = "start";
 }
 
+/// <summary>What a queued deployment waits for (ERD Deployment.waitingFor). A queued deployment that waits for nothing is granted and runs at the worker's next step.</summary>
+public static class DeploymentWaits
+{
+    /// <summary>A place among the running environments (PRD D7): a create or a start waits for one, and is never replaced while it waits (D1).</summary>
+    public const string Capacity = "capacity";
+}
+
 /// <summary>The states of a deployment (PRD section 5).</summary>
 public static class DeploymentStates
 {
@@ -214,6 +221,9 @@ public sealed class Deployment : ITenantScoped, IVersioned
 
     /// <summary>See <see cref="DeploymentStates"/>.</summary>
     public string State { get; set; } = DeploymentStates.Queued;
+
+    /// <summary>While queued: <see cref="DeploymentWaits.Capacity"/> until the worker grants a place; null when it waits for nothing and once it has left the queue (PRD D7).</summary>
+    public string? WaitingFor { get; set; }
 
     /// <summary>When it was asked for; the queue is ordered by it.</summary>
     public DateTimeOffset RequestedAt { get; set; }

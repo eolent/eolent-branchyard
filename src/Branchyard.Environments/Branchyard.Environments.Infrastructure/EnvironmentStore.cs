@@ -57,12 +57,14 @@ public sealed class EnvironmentModel : IModuleModel
             {
                 t.HasCheckConstraint("ck_environments_deployments_state", "\"State\" in ('queued','building','succeeded','failed','cancelled')");
                 t.HasCheckConstraint("ck_environments_deployments_reason", "\"Reason\" in ('create','redeploy','start')");
+                t.HasCheckConstraint("ck_environments_deployments_waiting", "\"WaitingFor\" is null or (\"WaitingFor\" = 'capacity' and \"State\" = 'queued')");
                 t.HasCheckConstraint("ck_environments_deployments_finished", "(\"FinishedAt\" is null) = (\"State\" in ('queued','building'))");
             });
             e.HasKey(static x => x.Id);
             e.HasAlternateKey(static x => new { x.TenantId, x.Id });
             e.Property(static x => x.Id).ValueGeneratedNever();
             e.Property(static x => x.Reason).HasMaxLength(20).IsRequired();
+            e.Property(static x => x.WaitingFor).HasMaxLength(20);
             e.Property(static x => x.State).HasMaxLength(20).IsRequired();
             e.Property(static x => x.RequestedBySubject).HasMaxLength(200);
             e.Property(static x => x.FailureCode).HasMaxLength(100);

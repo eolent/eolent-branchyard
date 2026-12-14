@@ -18,10 +18,11 @@ public sealed record ComponentChoice(string Component, Guid? PullRequestId, stri
 /// <param name="ExpiryWorkdays">How many workdays it lives (PRD E5), or null for the default; at most the longest life.</param>
 public sealed record CreateEnvironment(string Name, Guid TemplateVersionId, string? HostName, IReadOnlyList<ComponentChoice>? Components, int? ExpiryWorkdays = null);
 
-/// <summary>The moment and the grace period that the times shown with an environment are computed from.</summary>
+/// <summary>The moment, the grace period and the queue that what is shown with an environment is computed from.</summary>
 /// <param name="Now">The moment.</param>
 /// <param name="Grace">The grace period in workdays.</param>
-public sealed record EnvironmentClock(DateTimeOffset Now, int Grace);
+/// <param name="Positions">The position of each environment that waits for capacity, 1 for the next.</param>
+public sealed record EnvironmentClock(DateTimeOffset Now, int Grace, IReadOnlyDictionary<Guid, int> Positions);
 
 /// <summary>What a client sends to extend an environment (PRD E5).</summary>
 /// <param name="Workdays">The workdays to add to its expiry (or to now, when it has passed).</param>

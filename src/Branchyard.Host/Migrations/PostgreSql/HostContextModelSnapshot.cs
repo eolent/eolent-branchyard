@@ -95,6 +95,10 @@ namespace Branchyard.Host.Migrations.PostgreSql
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
 
+                    b.Property<string>("WaitingFor")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.HasKey("Id");
 
                     b.HasAlternateKey("TenantId", "Id");
@@ -118,6 +122,8 @@ namespace Branchyard.Host.Migrations.PostgreSql
                             t.HasCheckConstraint("ck_environments_deployments_reason", "\"Reason\" in ('create','redeploy','start')");
 
                             t.HasCheckConstraint("ck_environments_deployments_state", "\"State\" in ('queued','building','succeeded','failed','cancelled')");
+
+                            t.HasCheckConstraint("ck_environments_deployments_waiting", "\"WaitingFor\" is null or (\"WaitingFor\" = 'capacity' and \"State\" = 'queued')");
                         });
                 });
 
