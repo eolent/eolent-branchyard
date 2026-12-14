@@ -12,6 +12,9 @@
 #   ENGINE_CIDR      Subnet of the engine's network (default 172.30.1.0/24; see 15-egress-rules.sh).
 #   CODE_HOSTS       Space-separated name=address pairs added to Periphery's /etc/hosts, for a code host reached by a
 #                    private address (for example through a tunnel). Empty: none.
+#   GIT_EXTRA_CA     A PEM file of extra CA certificates Periphery's git trusts on top of its image's own, for a code host
+#                    whose server leaves out an intermediate or chains to a root the image does not have yet. Verify them
+#                    first (openssl verify -CAfile <system roots> -untrusted <file> <the server's certificate>). Empty: none.
 #
 # Core listens on 127.0.0.1:9120 only. Reach the UI through an SSH tunnel: ssh -L 9120:127.0.0.1:9120 <admin>@<host>.
 # The first administrator is "admin"; the password is in ENGINE_DIR/admin-password (readable by root only).
@@ -24,6 +27,8 @@ KOMODO_VERSION="${KOMODO_VERSION:-2.4.0}"
 ENGINE_DIR="${ENGINE_DIR:-/srv/komodo}"
 ENGINE_CIDR="${ENGINE_CIDR:-172.30.1.0/24}"
 CODE_HOSTS="${CODE_HOSTS:-}"
+GIT_EXTRA_CA="${GIT_EXTRA_CA:-}"
+[ -z "$GIT_EXTRA_CA" ] || [ -f "$GIT_EXTRA_CA" ] || { echo "ERROR: GIT_EXTRA_CA '$GIT_EXTRA_CA' is not a file." >&2; exit 1; }
 # Komodo's compose file leaves these unpinned and asks to pin them; these are the versions tested with KOMODO_VERSION.
 POSTGRES_IMAGE="${POSTGRES_IMAGE:-ghcr.io/ferretdb/postgres-documentdb:17-0.107.0-ferretdb-2.7.0}"
 FERRETDB_IMAGE="${FERRETDB_IMAGE:-ghcr.io/ferretdb/ferretdb:2.7.0}"
@@ -86,11 +91,15 @@ echo "== Override: images pinned, Core on localhost only, the engine network, co
   echo "    ports: !override"
   echo "      - 127.0.0.1:9120:9120"
   echo "  periphery:"
+  if [ -z "$CODE_HOSTS$GIT_EXTRA_CA" ]; then echo "    {}"; fi
   if [ -n "$CODE_HOSTS" ]; then
     echo "    extra_hosts:"
     for pair in $CODE_HOSTS; do echo "      - \"${pair%%=*}:${pair#*=}\""; done
-  else
-    echo "    {}"
+  fi
+  if [ -n "$GIT_EXTRA_CA" ]; then
+    # git reads one CA file: the image's own certificates plus the extra ones, written below after the pull.
+    echo "    environment:"
+    echo "      GIT_SSL_CAINFO: $ENGINE_DIR/periphery/ca/bundle.pem"
   fi
   echo "networks:"
   echo "  default:"
@@ -102,6 +111,14 @@ echo "== Override: images pinned, Core on localhost only, the engine network, co
 
 compose=(docker compose -p komodo -f ferretdb.compose.yaml -f override.compose.yaml --env-file core.env --env-file periphery.env)
 "${compose[@]}" pull -q
+if [ -n "$GIT_EXTRA_CA" ]; then
+  echo "== git's CA bundle: the Periphery image's certificates plus $GIT_EXTRA_CA"
+  install -d -m 0755 "$ENGINE_DIR/periphery/ca"
+  { docker run --rm --entrypoint cat "ghcr.io/moghtech/komodo-periphery:$KOMODO_VERSION" /etc/ssl/certs/ca-certificates.crt
+    echo; cat "$GIT_EXTRA_CA"; } > "$ENGINE_DIR/periphery/ca/bundle.pem.new"
+  chmod 0644 "$ENGINE_DIR/periphery/ca/bundle.pem.new"
+  mv "$ENGINE_DIR/periphery/ca/bundle.pem.new" "$ENGINE_DIR/periphery/ca/bundle.pem"
+fi
 "${compose[@]}" up -d
 
 echo "== Check: Core answers"
