@@ -78,7 +78,7 @@ Entries are written from what the change makes public: the merged code, the desi
   - The generated secrets are one protected JSON column per environment. The stored copy of each rendering has placeholders instead of the values, and the failure text is redacted (the value, base64 and hex) before it is cut and kept.
   - The work at the engine is never done inside a request: a deployment that is asked for waits at most a minute for the worker.
 - **Gaps:**
-  - Published template versions come from the templates module's contract (`ITemplateVersionLookup`), which that module does not offer yet (versions and publishing are being built there). Until it does, a stand-in registers "nothing is published".
+  - Published template versions come from the templates module's contract (`ITemplateVersionLookup`), which that module did not offer yet; a stand-in registered "nothing is published". Entry 13 replaced it with the real lookup and removed the stand-in.
   - Not confirmed against a live Komodo: the HTTP status codes of its errors, and whether `UpdateStack` accepts a name for `id` (the adapter always sends the id it found).
   - Komodo clones under its periphery's repository directory; the clone root setting must match the path the periphery and the Compose build see (`/etc/komodo/repos` by default).
 
@@ -100,6 +100,13 @@ Entries are written from what the change makes public: the merged code, the desi
 - **What Eolent gave for free:** `IAuditTrail.RecordAction` for the audit entry of each clone credential handed out (committed with the unit of work, so no credential leaves without its entry), `RecordSecret` to reveal the stored password at that moment, and `eolent migrations add` for the new column.
 - **What we had to write:** the target branch and the draft flag in `PullRequestInfo` (PRD K2, R9); the draft flag read from Bitbucket Data Center 8.18 and later (`draft`), kept as unknown (null) on older servers, compared by the poll so a change of the flag alone is an `updated` event, which now carries the flag; and `ICloneCredentialLookup` (PRD K6), the one exception to K4, with its same-host rule (scheme, host and port of the clone address against the source's address, no user information) as a pure function with table tests.
 - **Gaps:** the `draft` field of the 8.19 fixture is written by hand like the rest of the fixtures (PRD question 2), not recorded from a server. The build status of a commit is still out of scope, so the reviews add-on does not wait for checks yet. Branchyard cannot tell whether a source's account can only read; the installation chooses the account.
+
+## Entry 13: the templates module, fifth part (the version lookup for other modules)
+
+- **What Eolent gave for free:** the tenant filter of the data layer, so the lookup never names a tenant and another tenant's version reads as an unknown one; the module registration through `TryAdd`, so the environments module's tests still swap in their own lookup; the manifest check, which already knew `environments` depends on `templates`.
+- **What we had to write:** `TemplateVersionLookup` in the application layer (the contract `ITemplateVersionLookup`, PRD K2, K3): one published or retired version by id, and the published versions of a template, highest number first. The definition is assembled from the rows frozen at publish (components in start order, settings in the order written, `after` as names), as the ERD says, not parsed again from the text. Two store reads without tracking, and tests named after K2: a published version is found, a draft is not offered, a retired one is not offered to new environments but can still be read, an unknown id is null, the components match the frozen text, and on PostgreSQL another tenant sees nothing.
+- **Decisions the PRD did not make:** the rows keep no written order of `after`, so the lookup gives those names in start order; the list returns at most the same 200 as the module's own list.
+- **Gaps closed:** the "nothing is published" stand-in in `environments` is gone. The environments manifest depends on `templates`, so a host with `environments` always has the real lookup.
 
 ## Fix: settings that a single deployment can set
 

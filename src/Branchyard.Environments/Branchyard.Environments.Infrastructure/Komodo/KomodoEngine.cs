@@ -76,6 +76,7 @@ public sealed class SettingsKomodoOptionsSource : IKomodoOptionsSource
             await Text(EnvironmentsSettings.KomodoGitAccount, cancellationToken).ConfigureAwait(false));
     }
 
+    // The settings are tenant-scoped (module.json; the architecture test Every_setting_of_the_modules_can_be_set_in_a_single_deployment): read in the current tenant's context, never SettingContext.Global.
     private async Task<string> Text(string name, CancellationToken cancellationToken)
         => (await _settings.GetAsync<string>(name, null, cancellationToken).ConfigureAwait(false)).Trim();
 }

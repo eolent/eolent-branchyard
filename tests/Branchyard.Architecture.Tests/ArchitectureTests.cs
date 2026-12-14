@@ -54,7 +54,7 @@ public sealed class ArchitectureTests
             foreach (var setting in settings.EnumerateArray())
             {
                 var scope = setting.TryGetProperty("scope", out var s) ? s.GetString() : null;
-                if (scope is not ("tenant" or "user"))
+                if (scope is not "tenant")
                 {
                     problems.Add($"{Path.GetRelativePath(Root, file)}: setting {setting.GetProperty("name").GetString()} has scope {scope ?? "(none)"}; use tenant");
                 }

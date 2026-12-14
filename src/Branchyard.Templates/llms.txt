@@ -6,6 +6,7 @@
 
 - [Manifest](Branchyard.Templates.Api/module.json): permissions, entities, events and operations
 - [Lookups for other modules](Branchyard.Templates.Contracts/TemplateLookup.cs): get, get many, search
+- [Version lookup for other modules](Branchyard.Templates.Contracts/TemplateVersionLookup.cs): a published or retired version by id, the published versions of a template (PRD K2)
 
 ## Docs
 
