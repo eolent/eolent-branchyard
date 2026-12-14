@@ -28,7 +28,11 @@ ENGINE_DIR="${ENGINE_DIR:-/srv/komodo}"
 ENGINE_CIDR="${ENGINE_CIDR:-172.30.1.0/24}"
 CODE_HOSTS="${CODE_HOSTS:-}"
 GIT_EXTRA_CA="${GIT_EXTRA_CA:-}"
-[ -z "$GIT_EXTRA_CA" ] || [ -f "$GIT_EXTRA_CA" ] || { echo "ERROR: GIT_EXTRA_CA '$GIT_EXTRA_CA' is not a file." >&2; exit 1; }
+if [ -n "$GIT_EXTRA_CA" ]; then
+  # Made absolute here: the bundle is built after the script changes into ENGINE_DIR.
+  [ -f "$GIT_EXTRA_CA" ] || { echo "ERROR: GIT_EXTRA_CA '$GIT_EXTRA_CA' is not a file." >&2; exit 1; }
+  GIT_EXTRA_CA="$(cd "$(dirname "$GIT_EXTRA_CA")" && pwd)/$(basename "$GIT_EXTRA_CA")"
+fi
 # Komodo's compose file leaves these unpinned and asks to pin them; these are the versions tested with KOMODO_VERSION.
 POSTGRES_IMAGE="${POSTGRES_IMAGE:-ghcr.io/ferretdb/postgres-documentdb:17-0.107.0-ferretdb-2.7.0}"
 FERRETDB_IMAGE="${FERRETDB_IMAGE:-ghcr.io/ferretdb/ferretdb:2.7.0}"
@@ -115,7 +119,8 @@ if [ -n "$GIT_EXTRA_CA" ]; then
   echo "== git's CA bundle: the Periphery image's certificates plus $GIT_EXTRA_CA"
   install -d -m 0755 "$ENGINE_DIR/periphery/ca"
   { docker run --rm --entrypoint cat "ghcr.io/moghtech/komodo-periphery:$KOMODO_VERSION" /etc/ssl/certs/ca-certificates.crt
-    echo; cat "$GIT_EXTRA_CA"; } > "$ENGINE_DIR/periphery/ca/bundle.pem.new"
+    echo; cat "$GIT_EXTRA_CA"; } > "$ENGINE_DIR/periphery/ca/bundle.pem.new" \
+    || { rm -f "$ENGINE_DIR/periphery/ca/bundle.pem.new"; echo "ERROR: could not build git's CA bundle." >&2; exit 1; }
   chmod 0644 "$ENGINE_DIR/periphery/ca/bundle.pem.new"
   mv "$ENGINE_DIR/periphery/ca/bundle.pem.new" "$ENGINE_DIR/periphery/ca/bundle.pem"
 fi
