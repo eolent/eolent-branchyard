@@ -117,6 +117,12 @@ public sealed class Environment : ITenantScoped, IVersioned
     /// </summary>
     public string? ProtectedSecret { get; set; }
 
+    /// <summary>The environment's database (PRD D6), resolved when it was created; null when the template has none.</summary>
+    public string? DatabaseName { get; set; }
+
+    /// <summary>The name of the environment's own login at the database server: an identifier, not a secret. Its password is one of the generated secrets (PRD D5).</summary>
+    public string? DatabaseLogin { get; set; }
+
     /// <summary>Set when the removal is finished (PRD E6); the name and the host name are held until then.</summary>
     public DateTimeOffset? DestroyedAt { get; set; }
 

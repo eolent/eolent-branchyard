@@ -15,6 +15,13 @@ namespace Branchyard.Environments.Application.Rendering;
 /// <param name="CertResolver">The proxy's certificate resolver, or empty when the proxy has a default certificate.</param>
 public sealed record ProxySettings(string RootDomain, string Network, string EntryPoint, string CertResolver);
 
+/// <summary>Where an environment's own database is (PRD D6), as its containers reach it. The password is the generated secret <see cref="ComposeRenderer.DatabasePasswordSecret"/>.</summary>
+/// <param name="Server">The server address of a connection string, for example <c>sqlserver,1433</c>.</param>
+/// <param name="Network">The Docker network that reaches the server; it must exist (it is <c>external</c> in the rendering).</param>
+/// <param name="Name">The database name.</param>
+/// <param name="Login">The environment's own login.</param>
+public sealed record DatabaseInput(string Server, string Network, string Name, string Login);
+
 /// <summary>Everything the renderer reads (PRD D4). It has no I/O: the same input always gives the same text.</summary>
 /// <param name="ProjectName">The Compose project of the environment (the engine's stack name); lower-case letters, digits and hyphens.</param>
 /// <param name="HostName">The environment's host name from the template's pool.</param>
@@ -23,6 +30,7 @@ public sealed record ProxySettings(string RootDomain, string Network, string Ent
 /// <param name="CloneRoot">The directory under which every clone lives; a build context outside it is refused.</param>
 /// <param name="Secrets">The values of the environment's generated secrets by name: real values for the engine, placeholders for the stored copy (PRD D5).</param>
 /// <param name="Proxy">The proxy's settings.</param>
+/// <param name="Database">The environment's database, or null when the template has none.</param>
 public sealed record RenderInput(
     string ProjectName,
     string HostName,
@@ -30,7 +38,8 @@ public sealed record RenderInput(
     IReadOnlyDictionary<string, string> CloneDirectories,
     string CloneRoot,
     IReadOnlyDictionary<string, string> Secrets,
-    ProxySettings Proxy);
+    ProxySettings Proxy,
+    DatabaseInput? Database = null);
 
 /// <summary>A rendering that cannot be made (PRD D4): the deployment fails before anything reaches the engine.</summary>
 public sealed class RenderException : Exception
@@ -73,8 +82,11 @@ public static partial class ComposeRenderer
     /// <summary>The keys of <c>build</c>.</summary>
     public static readonly IReadOnlyList<string> AllowedBuildKeys = ["context", "dockerfile"];
 
-    /// <summary>Placeholders this build supports (templates PRD C6). <c>{{database.connectionString}}</c> needs the database of PRD D6, which is not built yet, so it is refused.</summary>
+    /// <summary>The placeholder of the environment's connection string (templates PRD C6): <c>Server=...;Database=...;User ID=...;Password=...</c>, the ADO.NET form.</summary>
     public const string DatabaseConnectionPlaceholder = "database.connectionString";
+
+    /// <summary>The name under which the database login's generated password is kept among the environment's secrets (PRD D5). Template secrets cannot have it: their names have no dot.</summary>
+    public const string DatabasePasswordSecret = "database.password";
 
     /// <summary>Renders the Compose text.</summary>
     /// <exception cref="RenderException">The input asks for something the renderer does not write.</exception>
@@ -85,9 +97,14 @@ public static partial class ComposeRenderer
         CheckHostName(input.HostName);
         CheckProxy(input.Proxy);
         var definition = input.Definition;
-        if (!string.Equals(definition.DatabaseEngine, "none", StringComparison.Ordinal))
+        if (definition.DatabaseEngine is not ("none" or "sqlserver"))
         {
-            throw new RenderException("Environments.Render.DatabaseNotSupported", $"The database engine '{definition.DatabaseEngine}' is not supported by this build of Branchyard; use a template with 'database: none'.");
+            throw new RenderException("Environments.Render.DatabaseNotSupported", $"The database engine '{definition.DatabaseEngine}' is not supported by this build of Branchyard.");
+        }
+
+        if (definition.DatabaseEngine == "sqlserver")
+        {
+            CheckDatabase(input);
         }
 
         if (definition.Components.Count == 0)
@@ -104,6 +121,7 @@ public static partial class ComposeRenderer
         }
 
         var anyExposed = definition.Components.Any(static c => c.IsExposed);
+        var anyDatabase = definition.Components.Any(UsesDatabase);
         var text = new StringBuilder();
         text.Append("# Rendered by Branchyard: do not edit. Project ").Append(input.ProjectName).Append(", host name ").Append(input.HostName).Append('\n');
         text.Append("services:\n");
@@ -130,6 +148,18 @@ public static partial class ComposeRenderer
             text.Append("networks:\n");
             text.Append("  proxy:\n");
             text.Append("    name: ").Append(Quote(input.Proxy.Network)).Append('\n');
+            text.Append("    external: true\n");
+        }
+
+        if (anyDatabase)
+        {
+            if (!anyExposed)
+            {
+                text.Append("networks:\n");
+            }
+
+            text.Append("  database:\n");
+            text.Append("    name: ").Append(Quote(input.Database!.Network)).Append('\n');
             text.Append("    external: true\n");
         }
 
@@ -268,10 +298,60 @@ public static partial class ComposeRenderer
 
             labels.Add(($"traefik.http.services.{router}.loadbalancer.server.port", new Scalar(port.ToString(CultureInfo.InvariantCulture))));
             keys.Add(("labels", new Map(labels)));
-            keys.Add(("networks", new Seq([new Scalar("default", Quoted: false), new Scalar("proxy", Quoted: false)])));
+        }
+
+        var joined = new List<Node> { new Scalar("default", Quoted: false) };
+        if (component.IsExposed)
+        {
+            joined.Add(new Scalar("proxy", Quoted: false));
+        }
+
+        if (UsesDatabase(component))
+        {
+            joined.Add(new Scalar("database", Quoted: false));
+        }
+
+        if (joined.Count > 1)
+        {
+            keys.Add(("networks", new Seq(joined)));
         }
 
         return keys;
+    }
+
+    // Whether the component's command or one of its settings asks for the connection string: only such a component joins the database network.
+    private static bool UsesDatabase(VersionComponent component)
+        => (component.Command is { } command && command.Contains("{{database.connectionString}}", StringComparison.Ordinal))
+            || component.Environment.Any(static e => e.ValueTemplate.Contains("{{database.connectionString}}", StringComparison.Ordinal));
+
+    private static string ConnectionString(string component, RenderInput input)
+    {
+        if (input.Database is not { } database)
+        {
+            throw new RenderException("Environments.Render.DatabaseNotSupported", $"'{component}' uses {{{{{DatabaseConnectionPlaceholder}}}}}, but the template has no database.");
+        }
+
+        return input.Secrets.TryGetValue(DatabasePasswordSecret, out var password)
+            ? $"Server={database.Server};Database={database.Name};User ID={database.Login};Password={password};TrustServerCertificate=True;Connect Timeout=60"
+            : throw new RenderException("Environments.Render.UnknownSecret", "The environment has no password for its database login.");
+    }
+
+    private static void CheckDatabase(RenderInput input)
+    {
+        if (input.Database is not { } database)
+        {
+            throw new RenderException("Environments.Render.DatabaseNotConfigured", "The template needs a database, and the settings Environments.Database.Address and Environments.Database.Network are not both set.");
+        }
+
+        if (!DatabaseServerPattern().IsMatch(database.Server) || !TokenPattern().IsMatch(database.Network) || !DatabaseIdentifierPattern().IsMatch(database.Name) || !DatabaseIdentifierPattern().IsMatch(database.Login))
+        {
+            throw new RenderException("Environments.Render.BadDatabase", "The database server, network, name or login is not a plain name.");
+        }
+
+        if (!input.Secrets.ContainsKey(DatabasePasswordSecret))
+        {
+            throw new RenderException("Environments.Render.UnknownSecret", "The environment has no password for its database login.");
+        }
     }
 
     // Fills the placeholders of one value (templates PRD C6). Anything that is not a known placeholder is refused, never passed on.
@@ -286,7 +366,7 @@ public static partial class ComposeRenderer
 
             if (inner == DatabaseConnectionPlaceholder)
             {
-                throw new RenderException("Environments.Render.DatabaseNotSupported", $"'{component}' uses {{{{{inner}}}}}, but this build of Branchyard creates no database.");
+                return ConnectionString(component, input);
             }
 
             if (inner.StartsWith("secret.", StringComparison.Ordinal))
@@ -454,6 +534,12 @@ public static partial class ComposeRenderer
 
     [GeneratedRegex(@"^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}\z", RegexOptions.CultureInvariant)]
     private static partial Regex TokenPattern();
+
+    [GeneratedRegex(@"^[A-Za-z0-9][A-Za-z0-9.-]{0,99}(,[0-9]{1,5})?\z", RegexOptions.CultureInvariant)]
+    private static partial Regex DatabaseServerPattern();
+
+    [GeneratedRegex(@"^[A-Za-z0-9_]{1,100}\z", RegexOptions.CultureInvariant)]
+    private static partial Regex DatabaseIdentifierPattern();
 
     // The same rule as the templates checker: single dots inside are allowed (a .NET configuration key such as ConnectionStrings__Main.Db).
     [GeneratedRegex(@"^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)*\z", RegexOptions.CultureInvariant)]

@@ -56,6 +56,9 @@ public static class GeneratedSecrets
     /// <summary>A new secret: 32 letters and digits, so percent-encoding, JSON and shell escaping leave it as it is (ERD section 7).</summary>
     public static string New() => RandomNumberGenerator.GetString(Alphabet, 32);
 
+    /// <summary>A new password for an environment's database login: a prefix that satisfies the server's complexity rule (upper case, lower case and a digit) and then a generated secret, so it is still letters and digits only.</summary>
+    public static string NewDatabasePassword() => "Aa1" + New();
+
     /// <summary>What the stored copy of a rendering shows instead of the value of the secret <paramref name="name"/>.</summary>
     public static string Placeholder(string name) => "[secret:" + name + "]";
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Installs the shared SQL Server that the environments of SQL Server templates use: one server, a database and a login
-# of its own per environment (created by the environment's one-time steps). Not published on any port; containers reach
+# of its own per environment (created and dropped by Branchyard with the administrator login; see the environments PRD, D6). Not published on any port; containers reach
 # it as "sqlserver" on the network "branchyard-db". Run it as root after 10-setup-host.sh; it is safe to run again (the
 # administrator password made on the first run is kept).
 #

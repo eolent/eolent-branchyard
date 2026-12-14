@@ -42,6 +42,24 @@ public static class EnvironmentsSettings
     /// <summary>The account of that git provider in Komodo's configuration whose token clones; empty clones without one.</summary>
     public const string KomodoGitAccount = "Environments.Komodo.GitAccount";
 
+    /// <summary>The database server as Branchyard reaches it with its administrator login, for example <c>sqlserver,1433</c> (PRD D6).</summary>
+    public const string DatabaseAddress = "Environments.Database.Address";
+
+    /// <summary>The administrator login Branchyard creates databases and logins with.</summary>
+    public const string DatabaseAdminUser = "Environments.Database.AdminUser";
+
+    /// <summary>The administrator's password (a secret setting); it never reaches a rendered file.</summary>
+    public const string DatabaseAdminPassword = "Environments.Database.AdminPassword";
+
+    /// <summary>The server address inside a connection string of an environment, when it differs from <see cref="DatabaseAddress"/>; empty uses that one.</summary>
+    public const string DatabaseServerForEnvironments = "Environments.Database.ServerForEnvironments";
+
+    /// <summary>The Docker network that reaches the database server; components that use <c>{{database.connectionString}}</c> join it.</summary>
+    public const string DatabaseNetwork = "Environments.Database.Network";
+
+    /// <summary>The collation of a new database; empty takes the server's default.</summary>
+    public const string DatabaseCollation = "Environments.Database.Collation";
+
     /// <summary>The directory on the server under which Komodo clones (an absolute path Periphery can write and Docker can build from).</summary>
     public const string KomodoCloneRoot = "Environments.Komodo.CloneRoot";
 }
@@ -57,6 +75,12 @@ public interface IEnvironmentsConfiguration
 
     /// <summary>The directory on the server under which the engine clones.</summary>
     Task<string> GetCloneRootAsync(CancellationToken cancellationToken);
+
+    /// <summary>Where environments find the database server (PRD D6), or null when it is not set up.</summary>
+    Task<Database.DatabaseSettings?> GetDatabaseAsync(CancellationToken cancellationToken);
+
+    /// <summary>The collation of a new database, or empty.</summary>
+    Task<string> GetDatabaseCollationAsync(CancellationToken cancellationToken);
 }
 
 /// <summary>The settings module as the source of <see cref="IEnvironmentsConfiguration"/>.</summary>
@@ -88,6 +112,22 @@ public sealed class SettingsEnvironmentsConfiguration : IEnvironmentsConfigurati
 
     /// <inheritdoc />
     public Task<string> GetCloneRootAsync(CancellationToken cancellationToken) => Text(EnvironmentsSettings.KomodoCloneRoot, cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<Database.DatabaseSettings?> GetDatabaseAsync(CancellationToken cancellationToken)
+    {
+        var server = await Text(EnvironmentsSettings.DatabaseServerForEnvironments, cancellationToken).ConfigureAwait(false);
+        if (server.Length == 0)
+        {
+            server = await Text(EnvironmentsSettings.DatabaseAddress, cancellationToken).ConfigureAwait(false);
+        }
+
+        var network = await Text(EnvironmentsSettings.DatabaseNetwork, cancellationToken).ConfigureAwait(false);
+        return server.Length == 0 || network.Length == 0 ? null : new Database.DatabaseSettings(server, network);
+    }
+
+    /// <inheritdoc />
+    public Task<string> GetDatabaseCollationAsync(CancellationToken cancellationToken) => Text(EnvironmentsSettings.DatabaseCollation, cancellationToken);
 
     private async Task<string> Text(string name, CancellationToken cancellationToken)
         => (await _settings.GetAsync<string>(name, null, cancellationToken).ConfigureAwait(false)).Trim();
