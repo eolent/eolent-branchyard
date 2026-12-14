@@ -28,7 +28,7 @@ public sealed class ContractsTests
     [Trait("requirement", "K4")]
     public void A_version_carries_neither_its_text_nor_the_host_name_pool()
     {
-        var names = new[] { typeof(TemplateVersionInfo), typeof(VersionDefinition), typeof(VersionComponent) }.SelectMany(static t => t.GetProperties()).Select(static p => p.Name).ToList();
+        var names = Contracts.GetExportedTypes().SelectMany(static t => t.GetProperties()).Select(static p => p.Name).ToList();
         Assert.DoesNotContain(names, static n => n.Contains("HostName", StringComparison.OrdinalIgnoreCase) || n.EndsWith("Text", StringComparison.Ordinal));
     }
 }
