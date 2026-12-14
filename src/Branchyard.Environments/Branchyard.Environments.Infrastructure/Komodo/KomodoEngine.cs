@@ -144,6 +144,8 @@ public sealed class KomodoEngine : IEnvironmentEngine
             ["project_name"] = deployment.StackName,
 
             // A one-time step has exited once it is done; Komodo counts a stack with exited and running containers as unhealthy unless the exited ones are ignored.
+            // A failed step stays visible: the services that wait for it (service_completed_successfully) are never created, and a stack with a service missing is unhealthy;
+            // the deployment itself has failed already (DeployStack does not succeed).
             ["ignore_services"] = OneTimeServices(deployment.OneTimeServices),
         };
         await UpsertAsync(options, "Stack", deployment.StackName, stack, cancellationToken).ConfigureAwait(false);
