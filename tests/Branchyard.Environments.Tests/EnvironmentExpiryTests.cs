@@ -157,6 +157,19 @@ public sealed class EnvironmentExpiryTests
 
     [Fact]
     [Trait("requirement", "E5")]
+    public async Task E5_the_longest_life_is_a_moment_and_not_whole_workdays()
+    {
+        var (world, environment) = await RunningAsync(10); // expires on a Monday at 10:00, two weeks on
+        world.Time.Set(Monday.AddHours(2)); // two hours later: the longest life from now ends at 12:00 that Monday, and "10 whole workdays" ends at 12:00 too
+        var before = environment.ExpiresAt;
+
+        // One more workday is Tuesday 10:00: after the longest life (Monday 12:00), though Between() still counts 10 whole workdays.
+        Assert.Equal("Environments.Environments.ExpiryTooFar", await CodeOf(() => world.Service.ExtendAsync(environment, new ExtendEnvironment(1), CancellationToken.None)));
+        Assert.Equal(before, environment.ExpiresAt);
+    }
+
+    [Fact]
+    [Trait("requirement", "E5")]
     public async Task E5_extending_counts_from_now_when_the_expiry_has_passed_but_the_worker_has_not_yet_stopped_it()
     {
         var (world, environment) = await RunningAsync(1);

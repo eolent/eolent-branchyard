@@ -367,7 +367,7 @@ public sealed partial class EnvironmentService : IEnvironmentLookup
         var now = _time.GetUtcNow();
         var max = (await _configuration.GetExpiryAsync(cancellationToken).ConfigureAwait(false)).Max;
         var extended = Workdays.Add(environment.ExpiresAt > now ? environment.ExpiresAt : now, request.Workdays);
-        if (Workdays.Between(now, extended) > max)
+        if (extended > Workdays.Add(now, max)) // the moment itself, not whole workdays: the total from now is never more than the longest life
         {
             throw EolentException.Of("Environments.Environments.ExpiryTooFar", 422, ("max", max), ("left", Workdays.Between(now, environment.ExpiresAt)));
         }
