@@ -84,6 +84,9 @@ If-Match: "<tag>"
 Content-Type: application/json
 
 { "components": [ { "component": "api", "pullRequestId": null, "branch": "feature/other" } ] }
+
+POST /api/v1/environments/<id>/destroy
+If-Match: "<tag>"
 ```
 
 On create, a component that is not listed runs its repository's default branch, so `"components": []` runs the default branch
