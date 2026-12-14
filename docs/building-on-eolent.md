@@ -142,8 +142,8 @@ Caddy compressed every response, the API's included, and it changes the ETag of 
 
 - **What Eolent gave for free:** the `If-Match` precondition and the ETag of the record for both operations, the permission checks, the manifest check that the operations and the two settings are declared, the migration command (a column and two widened check constraints).
 - **What we had to write:** the wanted state `stopped` and `StoppedAt`; `HoldsPlace`, the ERD's one definition of a place of the running limit, as one property that the create and the start both use; the service's stop (wanted at once, a waiting deployment cancelled), start (a deployment of the reason `start`, with the last refs or the named ones) and the refusal `NoPlace`; the engine's `StopAsync` (Komodo `StopStack`, which keeps the data; a missing stack is not an error); the worker's step that reads a stopped environment's state every run and stops containers that run (a server restart, a stop that failed), and the system's stop of a failed first deployment (PRD D3).
-- **Decisions:** `Environments.MaxEnvironments` (default now 10) counts all environments that exist and the new `Environments.MaxRunning` (1) counts the places; a start without a free place is refused, the queue is the next step; the observed state `failed` of a failed first deployment is replaced by `stopped` once the engine confirms, and the failure stays on the deployment.
-- **Gaps:** the check of the running limit is a read and then a write: two starts at the very same moment could both take the last place (PRD X2 asks for a serialised check and a race test; it comes with the capacity queue, which needs the same lock). No expiry, extend or grace period yet (PRD E5), no queue for capacity (D7), no events, and the web screen has no Stop and Start buttons: it comes with the next regeneration of the API description.
+- **Decisions:** `Environments.MaxEnvironments` (default now 10) counts all environments that exist and the new `Environments.MaxRunning` (1) counts the places; a start without a free place waits in the queue (Entry 18); the observed state `failed` of a failed first deployment is replaced by `stopped` once the engine confirms, and the failure stays on the deployment.
+- **Gaps:** the check of the running limit was a read and then a write (closed by Entry 18: only the worker grants places). No expiry, extend or grace period yet (PRD E5), no events, and the web screen has no Stop and Start buttons: it comes with the next regeneration of the API description.
 
 ## Entry 17: the environments module, expiry and extend
 
@@ -152,6 +152,13 @@ Caddy compressed every response, the API's included, and it changes the ETag of 
 - **A hand edit of a generated migration:** the column default of `ExpiresAt` is the year 1, which would have stopped every existing environment at the next run, so the migration first gives them the default life from now.
 - **Decisions:** UTC workdays without holidays; an extension adds to the expiry, not to now (unless it has passed); starting an expired environment gives it the default life.
 - **Gaps:** no events (`expiring` one workday before, `extended`), no warning in the web yet, and the grace period is the same for every environment.
+
+## Entry 18: the environments module, the queue for capacity
+
+- **What Eolent gave for free:** the migration command and the check constraint support, the manifest check (no new operation: the queue shows in the responses).
+- **What we had to write:** `Deployment.WaitingFor` (`capacity`), `Places` (the holders and the queue, as pure functions), the worker's grant step, the position of each waiting environment in the response, and the removal of the `NoPlace` refusal of Entry 16: a create or a start now joins the queue.
+- **Decisions:** the race on the last place (the ReviewBot finding of #38) is closed by construction and not with a lock: a request never takes a place, only the worker does, and the job runs one at a time; the grant runs after the stops of the same run, so a stop that is confirmed lets the next one in at once; the wait for a build slot is not separate (one build at a time).
+- **Gaps:** no event when a place is granted, no limit on the length of the queue, and a second worker (another host running the same job) would need a lock around the grant.
 
 ## Fix: every environment with a one-time step showed as degraded
 

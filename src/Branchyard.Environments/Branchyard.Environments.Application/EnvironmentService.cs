@@ -173,8 +173,6 @@ public sealed partial class EnvironmentService : IEnvironmentLookup
             throw EolentException.Of("Environments.Environments.LimitReached", 409, ("max", max), ("names", string.Join(", ", living.Select(static e => e.Name))));
         }
 
-        await RequirePlaceAsync(living, null, cancellationToken).ConfigureAwait(false);
-
         var name = request.Name.Trim();
         var nameKey = ComparisonKey.Of(name);
         if (living.Any(e => e.NameKey == nameKey))
@@ -230,6 +228,7 @@ public sealed partial class EnvironmentService : IEnvironmentLookup
         }
 
         var deployment = NewDeployment(environment, 1, DeploymentReasons.Create, caller, slots, now);
+        deployment.WaitingFor = DeploymentWaits.Capacity; // PRD D7: a create takes a place only when the worker grants one
         _store.Add(environment);
         _store.Add(deployment);
         await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
@@ -309,14 +308,15 @@ public sealed partial class EnvironmentService : IEnvironmentLookup
         foreach (var waiting in (await _store.DeploymentsAsync(environment.Id, cancellationToken).ConfigureAwait(false)).Where(static d => d.State == DeploymentStates.Queued))
         {
             waiting.State = DeploymentStates.Cancelled;
+            waiting.WaitingFor = null;
             waiting.FinishedAt = now;
             waiting.UpdatedAt = now;
         }
     }
 
     /// <summary>
-    /// Starts a stopped environment (PRD E6, L5): it is wanted running and a deployment brings it back with the refs of the last one resolved anew, or with other ones. It needs a place of the running limit;
-    /// without one it is refused (the queue of PRD D7 is a later step).
+    /// Starts a stopped environment (PRD E6, L5): it is wanted running and a deployment brings it back with the refs of the last one resolved anew, or with other ones. It needs a place of the running limit:
+    /// the deployment waits for capacity until the worker grants one (PRD D7), in the order of the requests.
     /// </summary>
     public async Task<Deployment> StartAsync(Environment environment, StartEnvironment request, CancellationToken cancellationToken)
     {
@@ -329,14 +329,12 @@ public sealed partial class EnvironmentService : IEnvironmentLookup
             throw EolentException.Of(environment.WantedState == WantedStates.Destroyed ? "Environments.Environments.Destroyed" : "Environments.Environments.NotStopped", 409);
         }
 
-        var living = await _store.LivingAsync(cancellationToken).ConfigureAwait(false);
-        await RequirePlaceAsync(living, environment.Id, cancellationToken).ConfigureAwait(false);
-
         var deployments = await _store.DeploymentsAsync(environment.Id, cancellationToken).ConfigureAwait(false);
         var previous = deployments.Count > 0 ? SlotsOf(deployments[0]) : [];
         var slots = await ResolveAsync(DefinitionOf(environment), request.Components ?? [], previous, cancellationToken).ConfigureAwait(false);
         var now = _time.GetUtcNow();
         var deployment = NewDeployment(environment, (deployments.Count > 0 ? deployments.Max(static d => d.Sequence) : 0) + 1, DeploymentReasons.Start, caller, slots, now);
+        deployment.WaitingFor = DeploymentWaits.Capacity; // PRD D7: a start takes a place only when the worker grants one
         _store.Add(deployment);
         environment.WantedState = WantedStates.Running;
         environment.StoppedAt = null;
@@ -379,17 +377,6 @@ public sealed partial class EnvironmentService : IEnvironmentLookup
         await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    // PRD D7 and the ERD's one definition of a place: the environments that hold one, the one being started excepted, must be fewer than the limit.
-    private async Task RequirePlaceAsync(IReadOnlyList<Environment> living, Guid? except, CancellationToken cancellationToken)
-    {
-        var maxRunning = await _configuration.GetMaxRunningAsync(cancellationToken).ConfigureAwait(false);
-        var holding = living.Where(e => e.HoldsPlace && e.Id != except).ToList();
-        if (holding.Count >= maxRunning)
-        {
-            throw EolentException.Of("Environments.Environments.NoPlace", 409, ("max", maxRunning), ("names", string.Join(", ", holding.Select(static e => e.Name))));
-        }
-    }
-
     /// <summary>
     /// Asks for an environment to be destroyed (PRD E6): it is wanted destroyed at once, a waiting deployment is cancelled, and the worker removes its containers, stack and clones; the name and the host name are
     /// freed only when that has finished. Destroying again changes nothing.
@@ -409,6 +396,7 @@ public sealed partial class EnvironmentService : IEnvironmentLookup
         foreach (var waiting in (await _store.DeploymentsAsync(environment.Id, cancellationToken).ConfigureAwait(false)).Where(static d => d.State == DeploymentStates.Queued))
         {
             waiting.State = DeploymentStates.Cancelled;
+            waiting.WaitingFor = null;
             waiting.FinishedAt = now;
             waiting.UpdatedAt = now;
         }
@@ -416,13 +404,20 @@ public sealed partial class EnvironmentService : IEnvironmentLookup
         await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>The moment and the grace period that the times shown with an environment are computed from (PRD E5).</summary>
+    /// <summary>The moment, the grace period and the queue that what is shown with an environment is computed from (PRD E5, D7).</summary>
     public async Task<EnvironmentClock> ClockAsync(CancellationToken cancellationToken)
-        => new(_time.GetUtcNow(), (await _configuration.GetExpiryAsync(cancellationToken).ConfigureAwait(false)).Grace);
+        => new(_time.GetUtcNow(), (await _configuration.GetExpiryAsync(cancellationToken).ConfigureAwait(false)).Grace, await QueuePositionsAsync(cancellationToken).ConfigureAwait(false));
 
     /// <summary>One environment; <see cref="EolentException.NotFound"/> when there is none.</summary>
     public async Task<Environment> GetRequiredAsync(Guid id, CancellationToken cancellationToken)
         => await _store.GetAsync(id, cancellationToken).ConfigureAwait(false) ?? throw EolentException.NotFound();
+
+    /// <summary>The position of each environment that waits for capacity, 1 for the one that is next (PRD D7). An environment that does not wait is not in it.</summary>
+    public async Task<IReadOnlyDictionary<Guid, int>> QueuePositionsAsync(CancellationToken cancellationToken)
+    {
+        var queue = Places.Queue(await _store.UnfinishedAsync(cancellationToken).ConfigureAwait(false));
+        return queue.Select(static (d, i) => (d.EnvironmentId, Position: i + 1)).ToDictionary(static p => p.EnvironmentId, static p => p.Position);
+    }
 
     /// <summary>The deployments of an environment, newest first.</summary>
     public Task<IReadOnlyList<Deployment>> DeploymentsAsync(Guid environmentId, CancellationToken cancellationToken) => _store.DeploymentsAsync(environmentId, cancellationToken);

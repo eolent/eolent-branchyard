@@ -30,6 +30,7 @@ public sealed record DeploymentResponse(
     int Sequence,
     string Reason,
     string State,
+    string? WaitingFor,
     DateTimeOffset RequestedAt,
     DateTimeOffset? StartedAt,
     DateTimeOffset? FinishedAt,
@@ -53,6 +54,7 @@ public sealed record EnvironmentResponse(
     string? ObservationNote,
     DateTimeOffset ExpiresAt,
     int WorkdaysLeft,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? QueuePosition,
     DateTimeOffset? StoppedAt,
     DateTimeOffset? DestroyAt,
     DateTimeOffset? DestroyedAt,
@@ -161,11 +163,11 @@ public static class EnvironmentEndpoints
     }
 
     private static EnvironmentResponse Show(Environment e, EnvironmentClock clock, Deployment? last = null, IReadOnlyList<(string Component, string Url)>? links = null) => new(
-        e.Id, e.Name, e.HostName, e.TemplateId, e.TemplateName, e.TemplateVersionId, e.TemplateVersionNumber, e.OwnerSubject, e.WantedState, e.ObservedState, e.ObservedAt, e.ObservationNote, e.ExpiresAt, e.WantedState == WantedStates.Running ? Workdays.Between(clock.Now, e.ExpiresAt) : 0, e.StoppedAt, e.DestroyAtOf(clock.Grace), e.DestroyedAt,
+        e.Id, e.Name, e.HostName, e.TemplateId, e.TemplateName, e.TemplateVersionId, e.TemplateVersionNumber, e.OwnerSubject, e.WantedState, e.ObservedState, e.ObservedAt, e.ObservationNote, e.ExpiresAt, e.WantedState == WantedStates.Running ? Workdays.Between(clock.Now, e.ExpiresAt) : 0, clock.Positions.TryGetValue(e.Id, out var position) ? position : null, e.StoppedAt, e.DestroyAtOf(clock.Grace), e.DestroyedAt,
         last is null ? null : Show(last), links?.Select(static l => new LinkResponse(l.Component, l.Url)).ToList(), e.Version, e.CreatedAt, e.UpdatedAt);
 
     private static DeploymentResponse Show(Deployment d) => new(
-        d.Id, d.Sequence, d.Reason, d.State, d.RequestedAt, d.StartedAt, d.FinishedAt, d.FailureCode, d.FailureSummary,
+        d.Id, d.Sequence, d.Reason, d.State, d.WaitingFor, d.RequestedAt, d.StartedAt, d.FinishedAt, d.FailureCode, d.FailureSummary,
         [.. EnvironmentService.SlotsOf(d).Select(static s => new SlotResponse(s.Component, s.RefKind, s.ProjectKey, s.Branch, s.Commit, s.PullRequestId, s.PullRequestNumber, s.PullRequestTitle))]);
 
     private static async Task<IResult> ListAsync(HttpContext context, EnvironmentService service, ListCursorCodec codec)
