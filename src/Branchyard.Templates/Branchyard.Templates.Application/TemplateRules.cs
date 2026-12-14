@@ -47,7 +47,7 @@ public static partial class TemplateLimits
     /// <summary>Whether <paramref name="name"/> is lower-case letters and digits only, 1 to <see cref="HostName"/> of them (PRD C1).</summary>
     public static bool IsHostName(string? name) => name is not null && name.Length is >= 1 and <= HostName && HostNamePattern().IsMatch(name);
 
-    [GeneratedRegex("^[a-z0-9]+$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex("^[a-z0-9]+\\z", RegexOptions.CultureInvariant)]
     private static partial Regex HostNamePattern();
 }
 

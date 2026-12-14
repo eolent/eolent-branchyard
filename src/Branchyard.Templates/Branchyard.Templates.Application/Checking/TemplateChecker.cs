@@ -38,28 +38,28 @@ public static partial class TemplateChecker
     public static bool IsComponentName(string? name) =>
         name is not null && name.Length is >= 1 and <= TemplateLanguage.ComponentNameLength && ComponentNamePattern().IsMatch(name);
 
-    [GeneratedRegex("^[a-z0-9]+(-[a-z0-9]+)*$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex("^[a-z0-9]+(-[a-z0-9]+)*\\z", RegexOptions.CultureInvariant)]
     private static partial Regex ComponentNamePattern();
 
-    [GeneratedRegex(@"^([1-9][0-9]*)([mg])$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^([1-9][0-9]*)([mg])\z", RegexOptions.CultureInvariant)]
     private static partial Regex MemoryPattern();
 
-    [GeneratedRegex(@"^(0|[1-9][0-9]*)(\.[0-9]{1,2})?$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^(0|[1-9][0-9]*)(\.[0-9]{1,2})?\z", RegexOptions.CultureInvariant)]
     private static partial Regex CpuPattern();
 
-    [GeneratedRegex(@"^[^/\s]+/[^/\s]+$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^[^/\s]+/[^/\s]+\z", RegexOptions.CultureInvariant)]
     private static partial Regex ProjectKeyPattern();
 
-    [GeneratedRegex(@"^[A-Za-z_][A-Za-z0-9_]*$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^[A-Za-z_][A-Za-z0-9_]*\z", RegexOptions.CultureInvariant)]
     private static partial Regex EnvironmentNamePattern();
 
-    [GeneratedRegex(@"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}\z", RegexOptions.CultureInvariant)]
     private static partial Regex ImageTagPattern();
 
-    [GeneratedRegex(@"^sha256:[0-9a-f]{64}$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^sha256:[0-9a-f]{64}\z", RegexOptions.CultureInvariant)]
     private static partial Regex ImageDigestPattern();
 
-    [GeneratedRegex(@"^[a-z][a-z0-9_]*$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^[a-z][a-z0-9_]*\z", RegexOptions.CultureInvariant)]
     private static partial Regex SecretNamePattern();
 
     [GeneratedRegex(@"\{\{(.*?)\}\}", RegexOptions.CultureInvariant | RegexOptions.Singleline)]

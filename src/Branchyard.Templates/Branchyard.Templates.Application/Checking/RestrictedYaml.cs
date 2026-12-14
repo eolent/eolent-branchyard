@@ -103,7 +103,7 @@ internal static class RestrictedYaml
             errors.Add(new CheckError("", "Templates.Checker.Syntax", $"The text is not valid YAML (line {line.ToString(CultureInfo.InvariantCulture)}): {e.Message}"));
             return null;
         }
-        catch (InvalidOperationException)
+        catch (InvalidOperationException e) when (e.Source == "YamlDotNet")
         {
             // The scanner of the library throws this for some malformed text instead of a YamlException.
             errors.Add(new CheckError("", "Templates.Checker.Syntax", "The text is not valid YAML."));

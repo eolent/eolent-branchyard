@@ -313,6 +313,22 @@ public sealed class TemplateCheckerTests
 
     [Fact]
     [Trait("requirement", "C1")]
+    public void A_trailing_newline_is_never_part_of_a_valid_name_size_or_key()
+    {
+        Assert.False(TemplateChecker.IsComponentName("api\n"));
+        Assert.False(TemplatesLimitsHostName("aa\n"));
+        Assert.Contains(Check(Wrap("  a: { image: \"nginx:1.27\", env: { \"A\\n\": x } }")).Errors, static e => e.Code == "Templates.Checker.EnvironmentName");
+        Assert.Contains(Check(Wrap("  a: { image: \"nginx:1.27\", memory: \"1g\\n\" }")).Errors, static e => e.Code == "Templates.Checker.Memory");
+        Assert.Contains(Check(Wrap("  a: { image: \"nginx:1.27\", cpu: \"1\\n\" }")).Errors, static e => e.Code == "Templates.Checker.Cpu");
+        Assert.Contains(Check(Wrap("  a: { project: \"acme/a\\n\" }")).Errors, static e => e.Code == "Templates.Checker.ProjectKey");
+        Assert.Contains(Check(Wrap("  a: { image: \"nginx:1.27\\n\" }")).Errors, static e => e.Code == "Templates.Checker.Image");
+        Assert.Contains(Check(Wrap("  \"api\\n\": { image: \"nginx:1.27\" }")).Errors, static e => e.Code == "Templates.Checker.ComponentName");
+    }
+
+    private static bool TemplatesLimitsHostName(string name) => Branchyard.Templates.Application.TemplateLimits.IsHostName(name);
+
+    [Fact]
+    [Trait("requirement", "C1")]
     public void The_component_name_rule_is_public_for_the_other_layers()
     {
         List<(string, bool)> cases = [("api", true), ("web-2", true), ("2fa", true), ("-a", false), ("a-", false), ("A", false), ("", false), ("a_b", false)];
