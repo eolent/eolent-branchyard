@@ -25,9 +25,11 @@ public sealed class TemplatesModule : EolentModule
         services.TryAddScoped<TemplateService>();
         services.TryAddScoped<ITemplateVersionStore, EfTemplateVersionStore>();
         services.TryAddScoped<TemplateVersionService>();
+        services.TryAddScoped<TemplateVersionLookup>();
         services.TryAddSingleton(new CheckerLimits()); // the installation can register its own before the module (PRD C7).
 
         // Other modules use this one only through its Contracts project (ADR 0009).
         services.TryAddScoped<ITemplateLookup>(static provider => provider.GetRequiredService<TemplateService>());
+        services.TryAddScoped<ITemplateVersionLookup>(static provider => provider.GetRequiredService<TemplateVersionLookup>());
     }
 }

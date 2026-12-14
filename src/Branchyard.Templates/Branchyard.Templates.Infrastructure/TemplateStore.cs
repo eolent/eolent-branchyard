@@ -161,6 +161,18 @@ public sealed class EfTemplateVersionStore : ITemplateVersionStore
             .ToListAsync(cancellationToken).ConfigureAwait(false);
 
     /// <inheritdoc />
+    public Task<TemplateVersion?> FindFrozenAsync(Guid id, CancellationToken cancellationToken)
+        => WithComponents().AsNoTracking().SingleOrDefaultAsync(v => v.Id == id && v.State != VersionState.Draft, cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<TemplateVersion>> ListPublishedAsync(Guid templateId, int limit, CancellationToken cancellationToken)
+        => await WithComponents().AsNoTracking()
+            .Where(v => v.TemplateId == templateId && v.State == VersionState.Published)
+            .OrderByDescending(static v => v.Number)
+            .Take(limit)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+    /// <inheritdoc />
     public void Add(TemplateVersion version)
     {
         ArgumentNullException.ThrowIfNull(version);

@@ -37,9 +37,6 @@ public sealed class EnvironmentsModule : EolentModule
         services.AddEolentHttpClient<KomodoClient, KomodoClient>("Environments.Komodo", static options => options.CheckAddresses = false);
         services.TryAddScoped<IEnvironmentEngine, KomodoEngine>();
 
-        // Published template versions come from the templates module (its contract K2); until it offers them, none is published.
-        services.TryAddScoped<Branchyard.Templates.Contracts.ITemplateVersionLookup, NoTemplateVersions>();
-
         // Other modules use this one only through its Contracts project (ADR 0009).
         services.TryAddScoped<IEnvironmentLookup>(static provider => provider.GetRequiredService<EnvironmentService>());
 
