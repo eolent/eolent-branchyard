@@ -13,12 +13,16 @@ public sealed class ContractsTests
 
     private static readonly string[] Forbidden = ["password", "credential", "secret", "token", "authorization", "authorname", "username"];
 
+    // PRD K6: the clone credential lookup is the one exception to K4, and only its own types may name a credential.
+    private static readonly Type[] CloneCredentialTypes = [typeof(ICloneCredentialLookup), typeof(CloneCredential), typeof(CloneCredentialResult), typeof(CloneCredentialOutcome)];
+
     [Fact]
     [Trait("requirement", "K4")]
     [Trait("requirement", "S1")]
-    public void No_public_type_member_parameter_or_result_of_the_contracts_names_a_credential_or_a_person()
+    [Trait("requirement", "K6")]
+    public void No_public_type_member_parameter_or_result_of_the_contracts_names_a_credential_or_a_person_except_the_clone_credential_lookup()
     {
-        foreach (var type in Contracts.GetExportedTypes())
+        foreach (var type in Contracts.GetExportedTypes().Except(CloneCredentialTypes))
         {
             AssertClean(type.Name, type.FullName);
             foreach (var member in type.GetMembers(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly))
@@ -43,6 +47,20 @@ public sealed class ContractsTests
         {
             Assert.False(checkedName.Contains(word, StringComparison.OrdinalIgnoreCase), $"{where} names '{word}'");
         }
+    }
+
+    [Fact]
+    [Trait("requirement", "K6")]
+    public void No_other_contract_type_carries_a_clone_credential_and_the_credential_never_prints_its_password()
+    {
+        foreach (var type in Contracts.GetExportedTypes().Except(CloneCredentialTypes))
+        {
+            Assert.DoesNotContain(type.GetProperties(), p => CloneCredentialTypes.Contains(p.PropertyType));
+        }
+
+        var credential = new CloneCredential("https://forge.example.test/scm/acme/api.git", "ci", "s3cret-value");
+        Assert.DoesNotContain("s3cret-value", credential.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("s3cret-value", new CloneCredentialResult(CloneCredentialOutcome.Found, credential).ToString(), StringComparison.Ordinal);
     }
 
     [Fact]

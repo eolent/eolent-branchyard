@@ -241,9 +241,14 @@ public sealed class BitbucketServerClient : ICodeHostClient
             fromRepo,
             web,
             Time(value, "createdDate"),
-            Time(value, "updatedDate"));
+            Time(value, "updatedDate"),
+            Draft(value));
         return new HostPullRequest(observed, state);
     }
+
+    // Bitbucket Data Center 8.18 and later say whether a pull request is a draft; older servers have no drafts and no field, which is "unknown", not "no" (PRD R9).
+    private static bool? Draft(JsonElement value)
+        => value.TryGetProperty("draft", out var draft) && draft.ValueKind is JsonValueKind.True or JsonValueKind.False ? draft.GetBoolean() : null;
 
     private static DateTimeOffset? Time(JsonElement value, string name)
         => value.TryGetProperty(name, out var t) && t.ValueKind == JsonValueKind.Number ? DateTimeOffset.FromUnixTimeMilliseconds(t.GetInt64()) : null;
