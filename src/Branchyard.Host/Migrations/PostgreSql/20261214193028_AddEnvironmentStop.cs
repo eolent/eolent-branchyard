@@ -39,6 +39,11 @@ namespace Branchyard.Host.Migrations.PostgreSql
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            // Rows that only this build can write are converted before the old constraints come back, or the rollback aborts on them. A stopped environment becomes "running":
+            // the old build never starts containers except for a queued deployment, it only observes them, so this starts nothing; a start becomes a redeploy.
+            migrationBuilder.Sql("UPDATE environments_environments SET \"WantedState\" = 'running', \"StoppedAt\" = NULL WHERE \"WantedState\" = 'stopped'");
+            migrationBuilder.Sql("UPDATE environments_deployments SET \"Reason\" = 'redeploy' WHERE \"Reason\" = 'start'");
+
             migrationBuilder.DropCheckConstraint(
                 name: "ck_environments_environments_wanted",
                 table: "environments_environments");

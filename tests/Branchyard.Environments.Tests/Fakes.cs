@@ -254,16 +254,24 @@ internal sealed class RecordingEngine : IEnvironmentEngine
     /// <summary>Where the calls are noted in order, shared with the database fake, so a test can check what came first.</summary>
     public List<string>? Log { get; set; }
 
-    public Task<EngineOutcome> DeployAsync(EngineDeployment deployment, CancellationToken cancellationToken)
+    /// <summary>Runs while a deployment is at the engine: a test uses it to ask for something in the middle of a build.</summary>
+    public Func<Task>? DuringDeploy { get; set; }
+
+    public async Task<EngineOutcome> DeployAsync(EngineDeployment deployment, CancellationToken cancellationToken)
     {
         Log?.Add("engine.deploy");
+        if (DuringDeploy is not null)
+        {
+            await DuringDeploy().ConfigureAwait(false);
+        }
+
         Deployed.Add(deployment);
         if (Outcome.Succeeded)
         {
             State = ObservedStates.Running;
         }
 
-        return Task.FromResult(Outcome);
+        return Outcome;
     }
 
     public List<string> Stopped { get; } = [];
