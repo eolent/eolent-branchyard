@@ -1,0 +1,250 @@
+{
+  "manifestVersion": "0.2",
+  "name": "environments",
+  "version": "0.2.0-alpha.8",
+  "displayName": "Environments",
+  "description": "Runs copies of published template versions as environments: one Compose file per environment, rendered from the template and the chosen branches, deployed through the container engine (Komodo), and destroyed on request.",
+  "dependencies": [
+    {
+      "name": "sources"
+    },
+    {
+      "name": "templates"
+    }
+  ],
+  "permissions": [
+    {
+      "name": "Environments.Environments",
+      "displayName": "Environments"
+    },
+    {
+      "name": "Environments.Environments.Read",
+      "displayName": "Read environments and their deployments",
+      "parent": "Environments.Environments"
+    },
+    {
+      "name": "Environments.Environments.Create",
+      "displayName": "Create environments",
+      "parent": "Environments.Environments"
+    },
+    {
+      "name": "Environments.Environments.ChangeOwn",
+      "displayName": "Deploy and destroy one's own environments",
+      "parent": "Environments.Environments"
+    },
+    {
+      "name": "Environments.Environments.ChangeAny",
+      "displayName": "Deploy and destroy anyone's environments",
+      "parent": "Environments.Environments"
+    },
+    {
+      "name": "Environments.Jobs",
+      "displayName": "Jobs of the environments"
+    },
+    {
+      "name": "Environments.Jobs.Run",
+      "displayName": "Start the jobs",
+      "parent": "Environments.Jobs"
+    }
+  ],
+  "settings": [
+    {
+      "name": "Environments.MaxEnvironments",
+      "displayName": "Most environments",
+      "description": "How many environments may exist (not destroyed) at once.",
+      "valueType": "integer",
+      "default": 1,
+      "scope": "global"
+    },
+    {
+      "name": "Environments.Proxy.RootDomain",
+      "displayName": "Root domain",
+      "description": "The domain of the addresses: <component>-<host name>.<root domain>. A wildcard DNS record and certificate for it point at the proxy.",
+      "valueType": "string",
+      "default": "",
+      "scope": "global"
+    },
+    {
+      "name": "Environments.Proxy.Network",
+      "displayName": "Proxy network",
+      "description": "The Docker network of the reverse proxy; exposed components join it.",
+      "valueType": "string",
+      "default": "proxy",
+      "scope": "global"
+    },
+    {
+      "name": "Environments.Proxy.EntryPoint",
+      "displayName": "Proxy entry point",
+      "description": "The proxy's entry point of the routers of exposed components.",
+      "valueType": "string",
+      "default": "websecure",
+      "scope": "global"
+    },
+    {
+      "name": "Environments.Proxy.CertResolver",
+      "displayName": "Proxy certificate resolver",
+      "description": "The proxy's certificate resolver; empty when the proxy serves a default (wildcard) certificate.",
+      "valueType": "string",
+      "default": "",
+      "scope": "global"
+    },
+    {
+      "name": "Environments.Komodo.Address",
+      "displayName": "Komodo address",
+      "description": "The address of Komodo Core's API, for example http://127.0.0.1:9120.",
+      "valueType": "string",
+      "default": "",
+      "scope": "global"
+    },
+    {
+      "name": "Environments.Komodo.ApiKey",
+      "displayName": "Komodo API key",
+      "description": "The key of a Komodo API key.",
+      "valueType": "secret",
+      "scope": "global"
+    },
+    {
+      "name": "Environments.Komodo.ApiSecret",
+      "displayName": "Komodo API secret",
+      "description": "The secret of that Komodo API key.",
+      "valueType": "secret",
+      "scope": "global"
+    },
+    {
+      "name": "Environments.Komodo.Server",
+      "displayName": "Komodo server",
+      "description": "The name or id of the Komodo server that runs the environments.",
+      "valueType": "string",
+      "default": "",
+      "scope": "global"
+    },
+    {
+      "name": "Environments.Komodo.GitProvider",
+      "displayName": "Komodo git provider",
+      "description": "The git provider's domain as Komodo's configuration names it (it may carry a path); empty takes the host of the clone address.",
+      "valueType": "string",
+      "default": "",
+      "scope": "global"
+    },
+    {
+      "name": "Environments.Komodo.GitAccount",
+      "displayName": "Komodo git account",
+      "description": "The account of that git provider in Komodo's configuration that clones; empty clones without credentials.",
+      "valueType": "string",
+      "default": "",
+      "scope": "global"
+    },
+    {
+      "name": "Environments.Komodo.CloneRoot",
+      "displayName": "Clone directory",
+      "description": "The absolute directory on the server under which Komodo clones the branches; the builds read from it.",
+      "valueType": "string",
+      "default": "/etc/komodo/repos",
+      "scope": "global"
+    }
+  ],
+  "entities": [
+    {
+      "name": "Environment",
+      "tenancy": "tenantScoped",
+      "auditing": true,
+      "sensitiveProperties": [
+        "protectedSecret"
+      ]
+    },
+    {
+      "name": "Deployment",
+      "tenancy": "tenantScoped",
+      "auditing": true
+    }
+  ],
+  "jobs": [
+    {
+      "name": "Environments.Work",
+      "displayName": "Deploy, destroy and observe environments",
+      "schedule": {
+        "cron": "* * * * *",
+        "timeZone": "UTC"
+      },
+      "tenancy": "boundTenant",
+      "timeout": "PT30M",
+      "retry": {
+        "maxAttempts": 1,
+        "backoff": "PT1M"
+      },
+      "missedRuns": "skip",
+      "runPermission": "Environments.Jobs.Run"
+    }
+  ],
+  "operations": [
+    {
+      "operationId": "environmentsOptionsList",
+      "method": "GET",
+      "path": "/api/v1/environment-options",
+      "description": "The published template versions a new environment can be made from, with their components and free host names.",
+      "permission": "Environments.Environments.Create",
+      "tenancy": "tenantScoped",
+      "entity": "Environment"
+    },
+    {
+      "operationId": "environmentsEnvironmentsList",
+      "method": "GET",
+      "path": "/api/v1/environments",
+      "description": "The environments, destroyed ones included, newest first.",
+      "permission": "Environments.Environments.Read",
+      "tenancy": "tenantScoped",
+      "entity": "Environment"
+    },
+    {
+      "operationId": "environmentsEnvironmentsCreate",
+      "method": "POST",
+      "path": "/api/v1/environments",
+      "description": "Create an environment from a published template version, with a ref per built component, and queue its first deployment. Refused when the limit of environments is reached or no host name is free (409), or a ref cannot be resolved (422).",
+      "permission": "Environments.Environments.Create",
+      "tenancy": "tenantScoped",
+      "entity": "Environment"
+    },
+    {
+      "operationId": "environmentsEnvironmentsGet",
+      "method": "GET",
+      "path": "/api/v1/environments/{environmentId}",
+      "description": "One environment with its last deployment and its links.",
+      "permission": "Environments.Environments.Read",
+      "tenancy": "tenantScoped",
+      "entity": "Environment"
+    },
+    {
+      "operationId": "environmentsDeploymentsList",
+      "method": "GET",
+      "path": "/api/v1/environments/{environmentId}/deployments",
+      "description": "The deployments of an environment, newest first.",
+      "permission": "Environments.Environments.Read",
+      "tenancy": "tenantScoped",
+      "entity": "Deployment"
+    },
+    {
+      "operationId": "environmentsEnvironmentsDestroy",
+      "method": "POST",
+      "path": "/api/v1/environments/{environmentId}/destroy",
+      "description": "Destroy an environment: its containers, stack and clones are removed by the worker, then its name and host name are free. It cannot be undone.",
+      "permission": "Environments.Environments.ChangeOwn",
+      "tenancy": "tenantScoped",
+      "entity": "Environment"
+    },
+    {
+      "operationId": "environmentsEnvironmentsRedeploy",
+      "method": "POST",
+      "path": "/api/v1/environments/{environmentId}/redeploy",
+      "description": "Queue another deployment, with the refs of the last one resolved again or with other ones. Refused while one waits or after a destroy (409), or when a ref cannot be resolved (422).",
+      "permission": "Environments.Environments.ChangeOwn",
+      "tenancy": "tenantScoped",
+      "entity": "Environment"
+    }
+  ],
+  "localization": {
+    "defaultCulture": "en",
+    "resources": [
+      "i18n/en.json"
+    ]
+  }
+}

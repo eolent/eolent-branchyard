@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Branchyard.Environments</RootNamespace>
+    <Description>The Eolent Environments module: install this package and add EnvironmentsModule.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Branchyard.Environments.Api\Branchyard.Environments.Api.csproj" />
+    <ProjectReference Include="..\Branchyard.Environments.Application\Branchyard.Environments.Application.csproj" />
+    <ProjectReference Include="..\Branchyard.Environments.Contracts\Branchyard.Environments.Contracts.csproj" />
+    <ProjectReference Include="..\Branchyard.Environments.Domain\Branchyard.Environments.Domain.csproj" />
+    <ProjectReference Include="..\Branchyard.Environments.Infrastructure\Branchyard.Environments.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>

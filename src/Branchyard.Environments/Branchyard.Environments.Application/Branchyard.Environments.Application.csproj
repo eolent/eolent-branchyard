@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Branchyard.Environments.Application</RootNamespace>
+    <Description>Use cases of the Environments module.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Eolent.Kernel" />
+    <PackageReference Include="Eolent.Kernel.Validation" />
+    <PackageReference Include="Eolent.Architecture" PrivateAssets="all" ExcludeAssets="compile;runtime" />
+    <ProjectReference Include="..\Branchyard.Environments.Contracts\Branchyard.Environments.Contracts.csproj" />
+    <ProjectReference Include="..\Branchyard.Environments.Domain\Branchyard.Environments.Domain.csproj" />
+    <ProjectReference Include="..\..\Branchyard.Sources\Branchyard.Sources.Contracts\Branchyard.Sources.Contracts.csproj" />
+    <ProjectReference Include="..\..\Branchyard.Templates\Branchyard.Templates.Contracts\Branchyard.Templates.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>

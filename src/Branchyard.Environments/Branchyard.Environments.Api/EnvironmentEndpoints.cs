@@ -1,0 +1,228 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text.Json.Serialization;
+using System.Threading.Tasks;
+using Branchyard.Environments.Application;
+using Branchyard.Environments.Domain;
+using Eolent.Kernel.AspNetCore;
+using Eolent.Kernel.Errors;
+using Eolent.Kernel.Manifests;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+using Environment = Branchyard.Environments.Domain.Environment;
+
+namespace Branchyard.Environments.Api;
+
+/// <summary>An exposed component's address (PRD E7).</summary>
+/// <param name="Component">The component.</param>
+/// <param name="Url">Its address.</param>
+public sealed record LinkResponse(string Component, string Url);
+
+/// <summary>What one deployment used for one built component.</summary>
+public sealed record SlotResponse(string Component, string RefKind, string ProjectKey, string Branch, string Commit, Guid? PullRequestId, int? PullRequestNumber, string? PullRequestTitle);
+
+/// <summary>A deployment as the API shows it (PRD D2): the rendering is never shown here.</summary>
+public sealed record DeploymentResponse(
+    Guid Id,
+    int Sequence,
+    string Reason,
+    string State,
+    DateTimeOffset RequestedAt,
+    DateTimeOffset? StartedAt,
+    DateTimeOffset? FinishedAt,
+    string? FailureCode,
+    string? FailureSummary,
+    IReadOnlyList<SlotResponse> Slots);
+
+/// <summary>An environment as the API shows it. <c>version</c> is the concurrency token. Its secrets are never shown (PRD D5).</summary>
+public sealed record EnvironmentResponse(
+    Guid Id,
+    string Name,
+    string HostName,
+    Guid TemplateId,
+    string TemplateName,
+    Guid TemplateVersionId,
+    int TemplateVersionNumber,
+    string OwnerSubject,
+    string WantedState,
+    string ObservedState,
+    DateTimeOffset? ObservedAt,
+    string? ObservationNote,
+    DateTimeOffset? DestroyedAt,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DeploymentResponse? LastDeployment,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<LinkResponse>? Links,
+    string Version,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset UpdatedAt);
+
+/// <summary>The envelope of a list (spec/api-conventions.md section 5).</summary>
+public sealed record EnvironmentListResponse(IReadOnlyList<EnvironmentResponse> Items, string? NextCursor, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? TotalCount = null);
+
+/// <summary>The deployments of an environment, newest first.</summary>
+public sealed record DeploymentListResponse(IReadOnlyList<DeploymentResponse> Items);
+
+/// <summary>The template versions a new environment can be made from.</summary>
+public sealed record DeployOptionListResponse(IReadOnlyList<DeployOption> Items);
+
+/// <summary>The operations of the environments, each declared once with <c>EolentOperation</c>.</summary>
+public static class EnvironmentEndpoints
+{
+    private const string Module = EnvironmentsEndpoints.Module;
+    private const string CursorPurpose = "environments-environments";
+
+    private static readonly ListQuerySpec Spec = new()
+    {
+        Sortable = ["createdAt"],
+        DefaultSort = new ListSort("createdAt", Descending: true),
+    };
+
+    /// <summary>Maps the operations of the environments.</summary>
+    public static IEndpointRouteBuilder MapEnvironmentOperations(this IEndpointRouteBuilder endpoints)
+    {
+        ArgumentNullException.ThrowIfNull(endpoints);
+        endpoints.MapGet("/api/v1/environments", (Func<HttpContext, EnvironmentService, ListCursorCodec, Task<IResult>>)ListAsync)
+            .RequirePermission("Environments.Environments.Read")
+            .EolentOperation(Module, "environmentsEnvironmentsList", Tenancy.TenantScoped, "Environment", "The environments, destroyed ones included, newest first.")
+            .EolentList(Spec)
+            .Produces<EnvironmentListResponse>(StatusCodes.Status200OK);
+        endpoints.MapPost("/api/v1/environments", (Func<HttpContext, EnvironmentService, Task<IResult>>)CreateAsync)
+            .RequirePermission("Environments.Environments.Create")
+            .EolentOperation(Module, "environmentsEnvironmentsCreate", Tenancy.TenantScoped, "Environment", "Create an environment from a published template version, with a ref per built component, and queue its first deployment. Refused when the limit of environments is reached or no host name is free (409), or a ref cannot be resolved (422).")
+            .Idempotent()
+            .Accepts<CreateEnvironment>("application/json")
+            .EmitsETag()
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
+            .ProducesProblem(StatusCodes.Status502BadGateway)
+            .Produces<EnvironmentResponse>(StatusCodes.Status201Created);
+        endpoints.MapGet("/api/v1/environments/{environmentId}", (Func<string, HttpContext, EnvironmentService, Task<IResult>>)GetAsync)
+            .RequirePermission("Environments.Environments.Read")
+            .EolentOperation(Module, "environmentsEnvironmentsGet", Tenancy.TenantScoped, "Environment", "One environment with its last deployment and its links.")
+            .EmitsETag()
+            .Produces<EnvironmentResponse>(StatusCodes.Status200OK);
+        endpoints.MapGet("/api/v1/environments/{environmentId}/deployments", (Func<string, HttpContext, EnvironmentService, Task<IResult>>)DeploymentsAsync)
+            .RequirePermission("Environments.Environments.Read")
+            .EolentOperation(Module, "environmentsDeploymentsList", Tenancy.TenantScoped, "Deployment", "The deployments of an environment, newest first.")
+            .Produces<DeploymentListResponse>(StatusCodes.Status200OK);
+        endpoints.MapPost("/api/v1/environments/{environmentId}/redeploy", (Func<string, HttpContext, EnvironmentService, Task<IResult>>)RedeployAsync)
+            .RequirePermission("Environments.Environments.ChangeOwn")
+            .EolentOperation(Module, "environmentsEnvironmentsRedeploy", Tenancy.TenantScoped, "Environment", "Queue another deployment, with the refs of the last one resolved again or with other ones. Refused while one waits or after a destroy (409), or when a ref cannot be resolved (422).")
+            .Accepts<RedeployEnvironment>("application/json")
+            .RequiresIfMatch()
+            .EmitsETag()
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
+            .ProducesProblem(StatusCodes.Status502BadGateway)
+            .Produces<EnvironmentResponse>(StatusCodes.Status200OK);
+        endpoints.MapPost("/api/v1/environments/{environmentId}/destroy", (Func<string, HttpContext, EnvironmentService, Task<IResult>>)DestroyAsync)
+            .RequirePermission("Environments.Environments.ChangeOwn")
+            .EolentOperation(Module, "environmentsEnvironmentsDestroy", Tenancy.TenantScoped, "Environment", "Destroy an environment: its containers, stack and clones are removed by the worker, then its name and host name are free. It cannot be undone.")
+            .RequiresIfMatch()
+            .EmitsETag()
+            .Produces<EnvironmentResponse>(StatusCodes.Status200OK);
+        endpoints.MapGet("/api/v1/environment-options", (Func<HttpContext, EnvironmentService, Task<IResult>>)OptionsAsync)
+            .RequirePermission("Environments.Environments.Create")
+            .EolentOperation(Module, "environmentsOptionsList", Tenancy.TenantScoped, "Environment", "The published template versions a new environment can be made from, with their components and free host names.")
+            .Produces<DeployOptionListResponse>(StatusCodes.Status200OK);
+        return endpoints;
+    }
+
+    private static EnvironmentResponse Show(Environment e, Deployment? last = null, IReadOnlyList<(string Component, string Url)>? links = null) => new(
+        e.Id, e.Name, e.HostName, e.TemplateId, e.TemplateName, e.TemplateVersionId, e.TemplateVersionNumber, e.OwnerSubject, e.WantedState, e.ObservedState, e.ObservedAt, e.ObservationNote, e.DestroyedAt,
+        last is null ? null : Show(last), links?.Select(static l => new LinkResponse(l.Component, l.Url)).ToList(), e.Version, e.CreatedAt, e.UpdatedAt);
+
+    private static DeploymentResponse Show(Deployment d) => new(
+        d.Id, d.Sequence, d.Reason, d.State, d.RequestedAt, d.StartedAt, d.FinishedAt, d.FailureCode, d.FailureSummary,
+        [.. EnvironmentService.SlotsOf(d).Select(static s => new SlotResponse(s.Component, s.RefKind, s.ProjectKey, s.Branch, s.Commit, s.PullRequestId, s.PullRequestNumber, s.PullRequestTitle))]);
+
+    private static async Task<IResult> ListAsync(HttpContext context, EnvironmentService service, ListCursorCodec codec)
+    {
+        var request = ListQueryParser.Parse(context.Request, Spec);
+        var sort = request.Sort[0];
+        if (request.Sort.Count > 1 || sort.Property != "createdAt" || !sort.Descending)
+        {
+            throw new EolentValidationException([ValidationItem.InvalidParameter("sort")]);
+        }
+
+        if (request.IncludeTotal)
+        {
+            throw new EolentValidationException([ValidationItem.InvalidParameter("includeTotal")]);
+        }
+
+        EnvironmentPosition? after = null;
+        if (request.Cursor is not null)
+        {
+            var position = codec.Decode(CursorPurpose, request, request.Cursor);
+            if (position is null || position.Count != 2 || !Guid.TryParse(position[1], out var id)
+                || !DateTimeOffset.TryParse(position[0], CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var created))
+            {
+                throw new EolentValidationException([ValidationItem.InvalidParameter("cursor")]);
+            }
+
+            after = new EnvironmentPosition(created, id);
+        }
+
+        var page = await service.ListAsync(request.Limit, after, includeDestroyed: true, context.RequestAborted).ConfigureAwait(false);
+        string? next = null;
+        if (page.HasMore)
+        {
+            var last = page.Items[^1];
+            next = codec.Encode(CursorPurpose, request, [last.CreatedAt.UtcDateTime.ToString("O", CultureInfo.InvariantCulture), last.Id.ToString()]);
+        }
+
+        return Results.Json(new EnvironmentListResponse([.. page.Items.Select(e => Show(e))], next));
+    }
+
+    private static async Task<IResult> CreateAsync(HttpContext context, EnvironmentService service)
+    {
+        var request = await context.Request.ReadFromJsonAsync<CreateEnvironment>(context.RequestAborted).ConfigureAwait(false)
+            ?? throw new EolentValidationException([new ValidationItem("Eolent.Validation.Malformed")]);
+        var (environment, deployment) = await service.CreateAsync(request, context.RequestAborted).ConfigureAwait(false);
+        context.Response.SetETag(environment);
+        return Results.Created($"/api/v1/environments/{environment.Id}", Show(environment, deployment, await service.LinksAsync(environment, context.RequestAborted).ConfigureAwait(false)));
+    }
+
+    private static async Task<IResult> GetAsync(string environmentId, HttpContext context, EnvironmentService service)
+    {
+        var environment = await service.GetRequiredAsync(ParseId(environmentId), context.RequestAborted).ConfigureAwait(false);
+        var deployments = await service.DeploymentsAsync(environment.Id, context.RequestAborted).ConfigureAwait(false);
+        context.Response.SetETag(environment);
+        return Results.Ok(Show(environment, (deployments.Count > 0 ? deployments[0] : null), await service.LinksAsync(environment, context.RequestAborted).ConfigureAwait(false)));
+    }
+
+    private static async Task<IResult> DeploymentsAsync(string environmentId, HttpContext context, EnvironmentService service)
+    {
+        var environment = await service.GetRequiredAsync(ParseId(environmentId), context.RequestAborted).ConfigureAwait(false);
+        var deployments = await service.DeploymentsAsync(environment.Id, context.RequestAborted).ConfigureAwait(false);
+        return Results.Ok(new DeploymentListResponse([.. deployments.Select(Show)]));
+    }
+
+    private static async Task<IResult> RedeployAsync(string environmentId, HttpContext context, EnvironmentService service)
+    {
+        var environment = await service.GetRequiredAsync(ParseId(environmentId), context.RequestAborted).ConfigureAwait(false);
+        context.Request.CheckIfMatch(environment);
+        var request = await context.Request.ReadFromJsonAsync<RedeployEnvironment>(context.RequestAborted).ConfigureAwait(false) ?? new RedeployEnvironment(null);
+        var deployment = await service.RedeployAsync(environment, request, context.RequestAborted).ConfigureAwait(false);
+        context.Response.SetETag(environment);
+        return Results.Ok(Show(environment, deployment, await service.LinksAsync(environment, context.RequestAborted).ConfigureAwait(false)));
+    }
+
+    private static async Task<IResult> DestroyAsync(string environmentId, HttpContext context, EnvironmentService service)
+    {
+        var environment = await service.GetRequiredAsync(ParseId(environmentId), context.RequestAborted).ConfigureAwait(false);
+        context.Request.CheckIfMatch(environment);
+        await service.DestroyAsync(environment, context.RequestAborted).ConfigureAwait(false);
+        var deployments = await service.DeploymentsAsync(environment.Id, context.RequestAborted).ConfigureAwait(false);
+        context.Response.SetETag(environment);
+        return Results.Ok(Show(environment, (deployments.Count > 0 ? deployments[0] : null)));
+    }
+
+    private static async Task<IResult> OptionsAsync(HttpContext context, EnvironmentService service)
+        => Results.Ok(new DeployOptionListResponse(await service.OptionsAsync(context.RequestAborted).ConfigureAwait(false)));
+
+    // An id that is not a UUID names nothing, like an id of another tenant: the same 404.
+    private static Guid ParseId(string text) => Guid.TryParse(text, out var id) ? id : throw EolentException.NotFound();
+}
