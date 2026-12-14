@@ -94,7 +94,7 @@
       "description": "The host names the address of a code host may name, separated by spaces, commas or semicolons. Empty: no code host can be created.",
       "valueType": "string",
       "default": "",
-      "scope": "global"
+      "scope": "tenant"
     },
     {
       "name": "Sources.AllowInsecureHttp",
@@ -102,7 +102,7 @@
       "description": "Whether the address of a code host may use http instead of https.",
       "valueType": "boolean",
       "default": false,
-      "scope": "global"
+      "scope": "tenant"
     },
     {
       "name": "Sources.MaxRequestsPerPoll",
@@ -110,7 +110,7 @@
       "description": "The most requests one poll makes to one code host.",
       "valueType": "integer",
       "default": 200,
-      "scope": "global"
+      "scope": "tenant"
     }
   ],
   "entities": [

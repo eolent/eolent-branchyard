@@ -77,7 +77,7 @@ public sealed class SettingsKomodoOptionsSource : IKomodoOptionsSource
     }
 
     private async Task<string> Text(string name, CancellationToken cancellationToken)
-        => (await _settings.GetAsync<string>(name, SettingContext.Global, cancellationToken).ConfigureAwait(false)).Trim();
+        => (await _settings.GetAsync<string>(name, null, cancellationToken).ConfigureAwait(false)).Trim();
 }
 
 /// <summary>
