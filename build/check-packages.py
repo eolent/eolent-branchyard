@@ -27,8 +27,11 @@ for path in packages:
             problems.append(f"{name}: no nuspec")
             continue
         root = ET.fromstring(z.read(nuspec_name))
-        ns = {"n": root.tag.split("}")[0].strip("{")}
+        ns = {"n": root.tag.split("}")[0].strip("{") if root.tag.startswith("{") else ""}
         meta = root.find("n:metadata", ns)
+        if meta is None:
+            problems.append(f"{name}: no metadata in the nuspec")
+            continue
 
         def text(tag):
             e = meta.find(f"n:{tag}", ns)

@@ -9,7 +9,7 @@ The release workflow (`.github/workflows/release.yml`) packs, checks and attests
 1. The repository variable **`PUBLISH_ENABLED`** is `true`. Until a clearance of the name is recorded (the variable `TRADEMARK_CLEARED` is `true`), only an alpha (`X.Y.Z-alpha.N`) passes the gate of the pack job (`build/check-release-version.sh`).
 2. The **`release` environment** has a required reviewer (the maintainer). The publish job waits for their approval every time.
 
-The publish job asks nuget.org for a short-lived API key with **trusted publishing** (`NuGet/login`; the repository variable `NUGET_USER` names the nuget.org account) and pushes the package and its symbols. There is no long-lived API key.
+The publish job asks nuget.org for a short-lived API key with **trusted publishing** (`NuGet/login`; the repository variable `NUGET_USER` names the nuget.org account) and pushes the package and its symbols. There is no long-lived API key. Only a commit of the default branch whose CI run succeeded is published. The actions of GitHub (`checkout`, `setup-dotnet`, `upload-artifact`, `download-artifact`) are pinned to their version tags, as in the other workflows of this repository, and kept current by Dependabot; the two actions of other publishers (`NuGet/login`, `attest-build-provenance`) are pinned to a commit.
 
 ## One-time setup (the maintainer, on the websites)
 
