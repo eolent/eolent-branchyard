@@ -7,6 +7,8 @@
     <PackageId>Branchyard.Templates.Contracts</PackageId>
     <Version>0.1.0-alpha.1</Version>
     <Description>The types other Branchyard modules and add-ons use of the templates module: lookups of templates by id, many ids and search, the current host-name pool, and the frozen definition of a published version.</Description>
+    <Authors>The Branchyard authors</Authors>
+    <PackageProjectUrl>https://github.com/eolent/eolent-branchyard</PackageProjectUrl>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageTags>branchyard;eolent;templates</PackageTags>

@@ -9,4 +9,6 @@ The types that other [Branchyard](https://github.com/eolent/eolent-branchyard) m
 
 The package has no dependency. It carries no wire format of a code host and no credential outside `ICloneCredentialLookup`, and a test of the module checks that. A module that uses it lists `sources` under `dependencies` in its manifest and keeps only ids of this module in its own tables ([Eolent ADR 0009](https://github.com/eolent/eolent/blob/main/docs/adr/0009-cross-module-references.md)).
 
+Published on nuget.org as `Branchyard.Sources.Contracts`; how it is released: [docs/releasing.md](https://github.com/eolent/eolent-branchyard/blob/main/docs/releasing.md).
+
 Licence: Apache-2.0.
