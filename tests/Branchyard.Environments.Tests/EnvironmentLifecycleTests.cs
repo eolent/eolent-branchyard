@@ -239,6 +239,30 @@ public sealed class EnvironmentLifecycleTests
     }
 
     [Fact]
+    [Trait("requirement", "E6")]
+    public async Task E6_a_stop_asked_in_the_middle_of_a_build_is_carried_out_by_the_next_run()
+    {
+        var world = new World();
+        world.Configuration.Max = 5;
+        var (environment, _) = await world.Service.CreateAsync(new CreateEnvironment("Cart review", Templates.VersionId, null, null), CancellationToken.None);
+        world.Engine.DuringDeploy = () => world.Service.StopAsync(environment, CancellationToken.None);
+
+        await world.Worker.RunAsync(CancellationToken.None);
+
+        // The build had started: its containers run, honestly reported, and the place is still held.
+        Assert.Equal(WantedStates.Stopped, environment.WantedState);
+        Assert.Equal(ObservedStates.Running, environment.ObservedState);
+        Assert.True(environment.HoldsPlace);
+
+        world.Engine.DuringDeploy = null;
+        await world.Worker.RunAsync(CancellationToken.None);
+
+        Assert.Equal(ObservedStates.Stopped, environment.ObservedState);
+        Assert.False(environment.HoldsPlace);
+        Assert.Single(world.Engine.Stopped);
+    }
+
+    [Fact]
     [Trait("requirement", "E4")]
     public async Task E4_what_is_wanted_stopped_is_stopped_again_when_the_engine_runs_it()
     {

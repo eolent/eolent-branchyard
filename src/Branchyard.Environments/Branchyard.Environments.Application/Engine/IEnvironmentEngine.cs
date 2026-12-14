@@ -69,7 +69,6 @@ public interface IEnvironmentEngine
     Task StopAsync(string stackName, CancellationToken cancellationToken);
 
     /// <summary>Stops and removes the stack's containers, then the stack and the clones (PRD E6).</summary>
-
     Task DestroyAsync(string stackName, IReadOnlyList<string> cloneNames, CancellationToken cancellationToken);
 
     /// <summary>The engine's state of the stack, one of <see cref="Domain.ObservedStates"/>. A one-time service whose container exited with an error makes a running stack degraded.</summary>
