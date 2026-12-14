@@ -1,0 +1,92 @@
+name: Eolent update
+
+# Weekly: when a newer Eolent is on nuget.org (and its web kit on npm), raise every place that names the version in one
+# change (build/eolent-update.sh) on the branch deps/eolent-<version>.
+# A pull request opened with the workflow's own token would never run CI (GitHub does not start workflows from it), so:
+# - with the secret EOLENT_UPDATE_TOKEN (a fine-grained token or GitHub App token with contents and pull-requests
+#   write on this repository) the workflow pushes the branch and opens the pull request itself, and CI runs on it;
+# - without it, the workflow pushes the branch with its own token and opens an issue with the link that creates the
+#   pull request; a person who opens it starts CI as usual.
+
+on:
+  schedule:
+    - cron: "17 5 * * 1" # Monday 05:17 UTC
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "A given Eolent version (empty: the newest on nuget.org)"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: eolent-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          token: ${{ secrets.EOLENT_UPDATE_TOKEN || github.token }}
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+
+      - name: Raise Eolent
+        id: raise
+        env:
+          VERSION: ${{ inputs.version }}
+        run: build/eolent-update.sh $VERSION
+
+      - name: Push the branch
+        id: push
+        if: steps.raise.outputs.changed == 'true'
+        env:
+          TARGET: ${{ steps.raise.outputs.target }}
+        run: |
+          branch="deps/eolent-$TARGET"
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+          if git ls-remote --exit-code --heads origin "$branch" >/dev/null; then
+            echo "The branch $branch exists already; nothing pushed."
+            echo "pushed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git add -A Directory.Packages.props .mcp.json eolent.json web/package.json web/package-lock.json
+          git add -A -- '*packages.lock.json'
+          git commit -q -s -m "Eolent $TARGET" -m "Raised by the Eolent update workflow (build/eolent-update.sh)."
+          git push -q origin "$branch"
+          echo "pushed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Open the pull request (with EOLENT_UPDATE_TOKEN) or an issue
+        if: steps.push.outputs.pushed == 'true'
+        env:
+          HAS_TOKEN: ${{ secrets.EOLENT_UPDATE_TOKEN != '' }}
+          GH_TOKEN: ${{ secrets.EOLENT_UPDATE_TOKEN || github.token }}
+          CURRENT: ${{ steps.raise.outputs.current }}
+          TARGET: ${{ steps.raise.outputs.target }}
+          BRANCH: ${{ steps.push.outputs.branch }}
+          REPO: ${{ github.repository }}
+        run: |
+          body="Raises Eolent from \`$CURRENT\` to \`$TARGET\` in every place that names it (\`Directory.Packages.props\`, \`web/package.json\`, \`.mcp.json\`, \`eolent.json\`) and regenerates the lock files, by \`build/eolent-update.sh\`. Read the release notes of eolent-dotnet and eolent-react for \`$TARGET\` before merging: an upgrade step that the notes ask of applications is not made here."
+          if [ "$HAS_TOKEN" = "true" ]; then
+            gh pr create -R "$REPO" --base main --head "$BRANCH" --title "Eolent $TARGET" --body "$body"
+          else
+            title="Eolent $TARGET is out"
+            if [ -n "$(gh issue list -R "$REPO" --state open --search "\"$title\" in:title" --json number --jq '.[0].number')" ]; then
+              echo "An issue for $TARGET is open already."; exit 0
+            fi
+            gh issue create -R "$REPO" --title "$title" --body "$body
+
+          The branch \`$BRANCH\` holds the change. Open the pull request: https://github.com/$REPO/compare/main...$BRANCH?expand=1 (a pull request this workflow opened itself would not run CI; with the secret \`EOLENT_UPDATE_TOKEN\` it would)."
+          fi
