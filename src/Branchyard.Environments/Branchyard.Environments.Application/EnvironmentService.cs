@@ -186,6 +186,13 @@ public sealed partial class EnvironmentService : IEnvironmentLookup
         var slots = await ResolveAsync(version.Definition, request.Components ?? [], [], cancellationToken).ConfigureAwait(false);
 
         var now = _time.GetUtcNow();
+        var expiry = await _configuration.GetExpiryAsync(cancellationToken).ConfigureAwait(false);
+        var life = request.ExpiryWorkdays ?? expiry.Default;
+        if (life > expiry.Max)
+        {
+            throw EolentException.Of("Environments.Environments.ExpiryTooFar", 422, ("max", expiry.Max));
+        }
+
         var snapshot = JsonSerializer.Serialize(version.Definition, Json);
         var environment = new Environment
         {
@@ -199,6 +206,7 @@ public sealed partial class EnvironmentService : IEnvironmentLookup
             TemplateVersionNumber = version.Number,
             OwnerSubject = caller.Id.ToString(),
             WantedState = WantedStates.Running,
+            ExpiresAt = Workdays.Add(now, life),
             ObservedState = ObservedStates.Creating,
             DefinitionSnapshot = snapshot,
             DefinitionDigest = Digest(snapshot),
@@ -332,9 +340,43 @@ public sealed partial class EnvironmentService : IEnvironmentLookup
         _store.Add(deployment);
         environment.WantedState = WantedStates.Running;
         environment.StoppedAt = null;
+        if (environment.ExpiresAt <= now)
+        {
+            // An environment that expired and was stopped would be stopped again at once: it gets the default life from now.
+            environment.ExpiresAt = Workdays.Add(now, (await _configuration.GetExpiryAsync(cancellationToken).ConfigureAwait(false)).Default);
+        }
+
         environment.UpdatedAt = now;
         await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
         return deployment;
+    }
+
+    /// <summary>
+    /// Extends the life of a running environment (PRD E5): the workdays are added to its expiry, or to now when it has passed, and the total from now never goes beyond the longest life. A stopped environment
+    /// has no expiry to extend; starting it gives it a new one.
+    /// </summary>
+    public async Task ExtendAsync(Environment environment, ExtendEnvironment request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(environment);
+        ArgumentNullException.ThrowIfNull(request);
+        new ExtendEnvironmentValidator().Validate(request).ThrowIfInvalid();
+        await RequireChangeAsync(environment, cancellationToken).ConfigureAwait(false);
+        if (environment.WantedState != WantedStates.Running)
+        {
+            throw EolentException.Of(environment.WantedState == WantedStates.Stopped ? "Environments.Environments.Stopped" : "Environments.Environments.Destroyed", 409);
+        }
+
+        var now = _time.GetUtcNow();
+        var max = (await _configuration.GetExpiryAsync(cancellationToken).ConfigureAwait(false)).Max;
+        var extended = Workdays.Add(environment.ExpiresAt > now ? environment.ExpiresAt : now, request.Workdays);
+        if (Workdays.Between(now, extended) > max)
+        {
+            throw EolentException.Of("Environments.Environments.ExpiryTooFar", 422, ("max", max), ("left", Workdays.Between(now, environment.ExpiresAt)));
+        }
+
+        environment.ExpiresAt = extended;
+        environment.UpdatedAt = now;
+        await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
     }
 
     // PRD D7 and the ERD's one definition of a place: the environments that hold one, the one being started excepted, must be fewer than the limit.
@@ -373,6 +415,10 @@ public sealed partial class EnvironmentService : IEnvironmentLookup
 
         await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
     }
+
+    /// <summary>The moment and the grace period that the times shown with an environment are computed from (PRD E5).</summary>
+    public async Task<EnvironmentClock> ClockAsync(CancellationToken cancellationToken)
+        => new(_time.GetUtcNow(), (await _configuration.GetExpiryAsync(cancellationToken).ConfigureAwait(false)).Grace);
 
     /// <summary>One environment; <see cref="EolentException.NotFound"/> when there is none.</summary>
     public async Task<Environment> GetRequiredAsync(Guid id, CancellationToken cancellationToken)

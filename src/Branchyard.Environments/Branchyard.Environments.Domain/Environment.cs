@@ -126,6 +126,9 @@ public sealed class Environment : ITenantScoped, IVersioned
     /// <summary>The name of the environment's own login at the database server: an identifier, not a secret. Its password is one of the generated secrets (PRD D5).</summary>
     public string? DatabaseLogin { get; set; }
 
+    /// <summary>When a running environment is stopped by the worker (PRD E5): a moment the owner always sees. Extending moves it.</summary>
+    public DateTimeOffset ExpiresAt { get; set; }
+
     /// <summary>When it was last stopped (PRD E5, E6); null while it is wanted running.</summary>
     public DateTimeOffset? StoppedAt { get; set; }
 
@@ -145,6 +148,9 @@ public sealed class Environment : ITenantScoped, IVersioned
 
     /// <summary>Whether the environment still holds its name and host name (PRD E2, E6).</summary>
     public bool IsLiving => DestroyedAt is null;
+
+    /// <summary>When a stopped environment is destroyed (PRD E5): the grace period in workdays after its last stop; null unless it is wanted stopped.</summary>
+    public DateTimeOffset? DestroyAtOf(int graceWorkdays) => WantedState == WantedStates.Stopped && StoppedAt is { } stopped ? Workdays.Add(stopped, graceWorkdays) : null;
 
     /// <summary>
     /// Whether the environment holds a place of the running limit (ERD section 5, the one definition): it is wanted running, or it is wanted stopped or destroyed and the engine has not yet confirmed it,

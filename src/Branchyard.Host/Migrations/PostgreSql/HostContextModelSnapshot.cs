@@ -154,6 +154,9 @@ namespace Branchyard.Host.Migrations.PostgreSql
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("HostName")
                         .IsRequired()
                         .HasMaxLength(20)

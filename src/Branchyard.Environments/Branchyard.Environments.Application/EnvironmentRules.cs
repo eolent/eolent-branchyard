@@ -15,7 +15,17 @@ public sealed record ComponentChoice(string Component, Guid? PullRequestId, stri
 /// <param name="TemplateVersionId">A published version of an active template.</param>
 /// <param name="HostName">The host name asked for, or null for the first free one of the pool.</param>
 /// <param name="Components">The refs of the built components; a component that is not listed runs its repository's default branch.</param>
-public sealed record CreateEnvironment(string Name, Guid TemplateVersionId, string? HostName, IReadOnlyList<ComponentChoice>? Components);
+/// <param name="ExpiryWorkdays">How many workdays it lives (PRD E5), or null for the default; at most the longest life.</param>
+public sealed record CreateEnvironment(string Name, Guid TemplateVersionId, string? HostName, IReadOnlyList<ComponentChoice>? Components, int? ExpiryWorkdays = null);
+
+/// <summary>The moment and the grace period that the times shown with an environment are computed from.</summary>
+/// <param name="Now">The moment.</param>
+/// <param name="Grace">The grace period in workdays.</param>
+public sealed record EnvironmentClock(DateTimeOffset Now, int Grace);
+
+/// <summary>What a client sends to extend an environment (PRD E5).</summary>
+/// <param name="Workdays">The workdays to add to its expiry (or to now, when it has passed).</param>
+public sealed record ExtendEnvironment(int Workdays);
 
 /// <summary>What a client sends to deploy an environment again, with the same refs resolved anew or with other ones (PRD L5, D1).</summary>
 /// <param name="Components">The refs of the built components to change; a component that is not listed keeps the ref of the last deployment, resolved to its head now.</param>
@@ -90,7 +100,15 @@ public sealed class CreateEnvironmentValidator : AbstractValidator<CreateEnviron
         RuleFor(static e => e.TemplateVersionId).NotEmpty();
         RuleFor(static e => e.HostName).MaximumLength(EnvironmentLimits.HostName);
         RuleForEach(static e => e.Components).SetValidator(new ComponentChoiceValidator());
+        RuleFor(static e => e.ExpiryWorkdays).GreaterThan(0).When(static e => e.ExpiryWorkdays is not null);
     }
+}
+
+/// <summary>The rules of an extension that need nothing but the request.</summary>
+public sealed class ExtendEnvironmentValidator : AbstractValidator<ExtendEnvironment>
+{
+    /// <summary>Creates the validator.</summary>
+    public ExtendEnvironmentValidator() => RuleFor(static e => e.Workdays).InclusiveBetween(1, 100);
 }
 
 /// <summary>The rules of a redeploy that need nothing but the request.</summary>

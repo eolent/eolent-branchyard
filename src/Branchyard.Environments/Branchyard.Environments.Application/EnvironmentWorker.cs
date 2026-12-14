@@ -65,6 +65,9 @@ public sealed class EnvironmentWorker
 
         await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
 
+        var expiry = await _configuration.GetExpiryAsync(cancellationToken).ConfigureAwait(false);
+        await ExpireAsync(living, expiry, cancellationToken).ConfigureAwait(false);
+
         var destroyed = 0;
         foreach (var environment in living.Where(static e => e.WantedState == WantedStates.Destroyed))
         {
@@ -99,6 +102,37 @@ public sealed class EnvironmentWorker
 
         var observed = await ObserveAsync(living, cancellationToken).ConfigureAwait(false);
         return new WorkResult(destroyed, deployed, failed, observed, stopped);
+    }
+
+    // PRD E5: a running environment past its expiry is stopped, and a stopped one that has stayed for the grace period (from its last stop) is destroyed; both are only wishes here, carried out by the steps
+    // below in this same run. A stop for expiry is the stop of E6: data, database and host name stay.
+    private async Task ExpireAsync(IReadOnlyList<Environment> living, ExpirySettings expiry, CancellationToken cancellationToken)
+    {
+        var now = _time.GetUtcNow();
+        foreach (var environment in living)
+        {
+            if (environment.WantedState == WantedStates.Running && environment.ExpiresAt <= now)
+            {
+                environment.WantedState = WantedStates.Stopped;
+                environment.StoppedAt = now;
+                foreach (var waiting in (await _store.DeploymentsAsync(environment.Id, cancellationToken).ConfigureAwait(false)).Where(static d => d.State == DeploymentStates.Queued))
+                {
+                    Finish(waiting, DeploymentStates.Cancelled, null, null);
+                }
+            }
+            else if (environment.DestroyAtOf(expiry.Grace) is { } destroyAt && destroyAt <= now)
+            {
+                environment.WantedState = WantedStates.Destroyed;
+            }
+            else
+            {
+                continue;
+            }
+
+            environment.UpdatedAt = now;
+        }
+
+        await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
     }
 
     // PRD E4, E6: what is wanted stopped must not run. The engine's state is read every run; containers that run (after a server restart, or a stop that was asked for) are stopped, and the stop is

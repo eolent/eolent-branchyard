@@ -51,7 +51,10 @@ public sealed record EnvironmentResponse(
     string ObservedState,
     DateTimeOffset? ObservedAt,
     string? ObservationNote,
+    DateTimeOffset ExpiresAt,
+    int WorkdaysLeft,
     DateTimeOffset? StoppedAt,
+    DateTimeOffset? DestroyAt,
     DateTimeOffset? DestroyedAt,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DeploymentResponse? LastDeployment,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<LinkResponse>? Links,
@@ -125,6 +128,15 @@ public static class EnvironmentEndpoints
             .EmitsETag()
             .ProducesProblem(StatusCodes.Status409Conflict)
             .Produces<EnvironmentResponse>(StatusCodes.Status200OK);
+        endpoints.MapPost("/api/v1/environments/{environmentId}/extend", (Func<string, HttpContext, EnvironmentService, Task<IResult>>)ExtendAsync)
+            .RequirePermission("Environments.Environments.ChangeOwn")
+            .EolentOperation(Module, "environmentsEnvironmentsExtend", Tenancy.TenantScoped, "Environment", "Add workdays to the expiry of a running environment (or to now, when it has passed). The total from now is never more than the longest life.")
+            .Accepts<ExtendEnvironment>("application/json")
+            .RequiresIfMatch()
+            .EmitsETag()
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
+            .Produces<EnvironmentResponse>(StatusCodes.Status200OK);
         endpoints.MapPost("/api/v1/environments/{environmentId}/start", (Func<string, HttpContext, EnvironmentService, Task<IResult>>)StartAsync)
             .RequirePermission("Environments.Environments.ChangeOwn")
             .EolentOperation(Module, "environmentsEnvironmentsStart", Tenancy.TenantScoped, "Environment", "Start a stopped environment: it is wanted running and a deployment brings it back, with the refs of the last one resolved again or with other ones. Needs a place of the running limit; refused when none is free.")
@@ -148,8 +160,8 @@ public static class EnvironmentEndpoints
         return endpoints;
     }
 
-    private static EnvironmentResponse Show(Environment e, Deployment? last = null, IReadOnlyList<(string Component, string Url)>? links = null) => new(
-        e.Id, e.Name, e.HostName, e.TemplateId, e.TemplateName, e.TemplateVersionId, e.TemplateVersionNumber, e.OwnerSubject, e.WantedState, e.ObservedState, e.ObservedAt, e.ObservationNote, e.StoppedAt, e.DestroyedAt,
+    private static EnvironmentResponse Show(Environment e, EnvironmentClock clock, Deployment? last = null, IReadOnlyList<(string Component, string Url)>? links = null) => new(
+        e.Id, e.Name, e.HostName, e.TemplateId, e.TemplateName, e.TemplateVersionId, e.TemplateVersionNumber, e.OwnerSubject, e.WantedState, e.ObservedState, e.ObservedAt, e.ObservationNote, e.ExpiresAt, e.WantedState == WantedStates.Running ? Workdays.Between(clock.Now, e.ExpiresAt) : 0, e.StoppedAt, e.DestroyAtOf(clock.Grace), e.DestroyedAt,
         last is null ? null : Show(last), links?.Select(static l => new LinkResponse(l.Component, l.Url)).ToList(), e.Version, e.CreatedAt, e.UpdatedAt);
 
     private static DeploymentResponse Show(Deployment d) => new(
@@ -183,6 +195,7 @@ public static class EnvironmentEndpoints
             after = new EnvironmentPosition(created, id);
         }
 
+        var clock = await service.ClockAsync(context.RequestAborted).ConfigureAwait(false);
         var page = await service.ListAsync(request.Limit, after, includeDestroyed: true, context.RequestAborted).ConfigureAwait(false);
         string? next = null;
         if (page.HasMore)
@@ -191,7 +204,7 @@ public static class EnvironmentEndpoints
             next = codec.Encode(CursorPurpose, request, [last.CreatedAt.UtcDateTime.ToString("O", CultureInfo.InvariantCulture), last.Id.ToString()]);
         }
 
-        return Results.Json(new EnvironmentListResponse([.. page.Items.Select(e => Show(e))], next));
+        return Results.Json(new EnvironmentListResponse([.. page.Items.Select(e => Show(e, clock))], next));
     }
 
     private static async Task<IResult> CreateAsync(HttpContext context, EnvironmentService service)
@@ -200,7 +213,7 @@ public static class EnvironmentEndpoints
             ?? throw new EolentValidationException([new ValidationItem("Eolent.Validation.Malformed")]);
         var (environment, deployment) = await service.CreateAsync(request, context.RequestAborted).ConfigureAwait(false);
         context.Response.SetETag(environment);
-        return Results.Created($"/api/v1/environments/{environment.Id}", Show(environment, deployment, await service.LinksAsync(environment, context.RequestAborted).ConfigureAwait(false)));
+        return Results.Created($"/api/v1/environments/{environment.Id}", Show(environment, await service.ClockAsync(context.RequestAborted).ConfigureAwait(false), deployment, await service.LinksAsync(environment, context.RequestAborted).ConfigureAwait(false)));
     }
 
     private static async Task<IResult> GetAsync(string environmentId, HttpContext context, EnvironmentService service)
@@ -208,7 +221,7 @@ public static class EnvironmentEndpoints
         var environment = await service.GetRequiredAsync(ParseId(environmentId), context.RequestAborted).ConfigureAwait(false);
         var deployments = await service.DeploymentsAsync(environment.Id, context.RequestAborted).ConfigureAwait(false);
         context.Response.SetETag(environment);
-        return Results.Ok(Show(environment, (deployments.Count > 0 ? deployments[0] : null), await service.LinksAsync(environment, context.RequestAborted).ConfigureAwait(false)));
+        return Results.Ok(Show(environment, await service.ClockAsync(context.RequestAborted).ConfigureAwait(false), (deployments.Count > 0 ? deployments[0] : null), await service.LinksAsync(environment, context.RequestAborted).ConfigureAwait(false)));
     }
 
     private static async Task<IResult> DeploymentsAsync(string environmentId, HttpContext context, EnvironmentService service)
@@ -225,7 +238,7 @@ public static class EnvironmentEndpoints
         var request = await context.Request.ReadFromJsonAsync<RedeployEnvironment>(context.RequestAborted).ConfigureAwait(false) ?? new RedeployEnvironment(null);
         var deployment = await service.RedeployAsync(environment, request, context.RequestAborted).ConfigureAwait(false);
         context.Response.SetETag(environment);
-        return Results.Ok(Show(environment, deployment, await service.LinksAsync(environment, context.RequestAborted).ConfigureAwait(false)));
+        return Results.Ok(Show(environment, await service.ClockAsync(context.RequestAborted).ConfigureAwait(false), deployment, await service.LinksAsync(environment, context.RequestAborted).ConfigureAwait(false)));
     }
 
     private static async Task<IResult> StopAsync(string environmentId, HttpContext context, EnvironmentService service)
@@ -235,7 +248,19 @@ public static class EnvironmentEndpoints
         await service.StopAsync(environment, context.RequestAborted).ConfigureAwait(false);
         var deployments = await service.DeploymentsAsync(environment.Id, context.RequestAborted).ConfigureAwait(false);
         context.Response.SetETag(environment);
-        return Results.Ok(Show(environment, (deployments.Count > 0 ? deployments[0] : null)));
+        return Results.Ok(Show(environment, await service.ClockAsync(context.RequestAborted).ConfigureAwait(false), (deployments.Count > 0 ? deployments[0] : null)));
+    }
+
+    private static async Task<IResult> ExtendAsync(string environmentId, HttpContext context, EnvironmentService service)
+    {
+        var environment = await service.GetRequiredAsync(ParseId(environmentId), context.RequestAborted).ConfigureAwait(false);
+        context.Request.CheckIfMatch(environment);
+        var request = await context.Request.ReadFromJsonAsync<ExtendEnvironment>(context.RequestAborted).ConfigureAwait(false)
+            ?? throw new EolentValidationException([new ValidationItem("Eolent.Validation.Malformed")]);
+        await service.ExtendAsync(environment, request, context.RequestAborted).ConfigureAwait(false);
+        var deployments = await service.DeploymentsAsync(environment.Id, context.RequestAborted).ConfigureAwait(false);
+        context.Response.SetETag(environment);
+        return Results.Ok(Show(environment, await service.ClockAsync(context.RequestAborted).ConfigureAwait(false), (deployments.Count > 0 ? deployments[0] : null)));
     }
 
     private static async Task<IResult> StartAsync(string environmentId, HttpContext context, EnvironmentService service)
@@ -245,7 +270,7 @@ public static class EnvironmentEndpoints
         var request = await context.Request.ReadFromJsonAsync<StartEnvironment>(context.RequestAborted).ConfigureAwait(false) ?? new StartEnvironment(null);
         var deployment = await service.StartAsync(environment, request, context.RequestAborted).ConfigureAwait(false);
         context.Response.SetETag(environment);
-        return Results.Ok(Show(environment, deployment, await service.LinksAsync(environment, context.RequestAborted).ConfigureAwait(false)));
+        return Results.Ok(Show(environment, await service.ClockAsync(context.RequestAborted).ConfigureAwait(false), deployment, await service.LinksAsync(environment, context.RequestAborted).ConfigureAwait(false)));
     }
 
     private static async Task<IResult> DestroyAsync(string environmentId, HttpContext context, EnvironmentService service)
@@ -255,7 +280,7 @@ public static class EnvironmentEndpoints
         await service.DestroyAsync(environment, context.RequestAborted).ConfigureAwait(false);
         var deployments = await service.DeploymentsAsync(environment.Id, context.RequestAborted).ConfigureAwait(false);
         context.Response.SetETag(environment);
-        return Results.Ok(Show(environment, (deployments.Count > 0 ? deployments[0] : null)));
+        return Results.Ok(Show(environment, await service.ClockAsync(context.RequestAborted).ConfigureAwait(false), (deployments.Count > 0 ? deployments[0] : null)));
     }
 
     private static async Task<IResult> OptionsAsync(HttpContext context, EnvironmentService service)
