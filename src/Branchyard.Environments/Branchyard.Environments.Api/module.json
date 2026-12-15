@@ -54,6 +54,15 @@
       "name": "Environments.Jobs.Run",
       "displayName": "Start the jobs",
       "parent": "Environments.Jobs"
+    },
+    {
+      "name": "Environments.EngineReport",
+      "displayName": "The report on the engine"
+    },
+    {
+      "name": "Environments.EngineReport.Read",
+      "displayName": "Read the report on what the engine has and Branchyard records",
+      "parent": "Environments.EngineReport"
     }
   ],
   "settings": [
@@ -252,6 +261,11 @@
       "name": "Deployment",
       "tenancy": "tenantScoped",
       "auditing": true
+    },
+    {
+      "name": "EngineReport",
+      "tenancy": "tenantScoped",
+      "auditing": true
     }
   ],
   "jobs": [
@@ -289,6 +303,15 @@
     }
   ],
   "operations": [
+    {
+      "operationId": "environmentsEngineReportGet",
+      "method": "GET",
+      "path": "/api/v1/environment-engine-report",
+      "description": "What the engine has under Branchyard's names and Branchyard has no record of, and what Branchyard records and the engine lacks, as the daily maintenance job last found it. It only reports; nothing is deleted. ranAt is null before the first run; engineError says why the engine could not be read.",
+      "permission": "Environments.EngineReport.Read",
+      "tenancy": "tenantScoped",
+      "entity": "EngineReport"
+    },
     {
       "operationId": "environmentsOptionsList",
       "method": "GET",

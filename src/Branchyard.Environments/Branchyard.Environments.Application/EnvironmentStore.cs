@@ -47,6 +47,12 @@ public interface IEnvironmentStore
     /// <summary>One deployment of an environment, or null.</summary>
     Task<Deployment?> DeploymentAsync(Guid environmentId, Guid deploymentId, CancellationToken cancellationToken);
 
+    /// <summary>The tenant's engine report, or null before the first run (PRD M1).</summary>
+    Task<EngineReport?> EngineReportAsync(CancellationToken cancellationToken);
+
+    /// <summary>Starts tracking the first engine report; the unit of work saves it.</summary>
+    void Add(EngineReport entity);
+
     /// <summary>Starts tracking a new environment; the unit of work saves it.</summary>
     void Add(Environment entity);
 

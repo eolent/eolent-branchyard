@@ -113,6 +113,9 @@ public sealed partial class EnvironmentService : IEnvironmentLookup
         return JsonSerializer.Deserialize<VersionDefinition>(environment.DefinitionSnapshot, Json) ?? throw new InvalidOperationException("The definition snapshot of the environment cannot be read.");
     }
 
+    /// <summary>The start of every name Branchyard gives the engine (stacks and clones): what is under it is Branchyard's to report on (PRD M1).</summary>
+    public const string EngineNamePrefix = "by-";
+
     /// <summary>The engine's name of the clone of a component.</summary>
     public static string CloneName(Environment environment, string component)
     {
@@ -212,7 +215,7 @@ public sealed partial class EnvironmentService : IEnvironmentLookup
             ObservedState = ObservedStates.Creating,
             DefinitionSnapshot = snapshot,
             DefinitionDigest = Digest(snapshot),
-            EngineStackName = "by-" + hostName,
+            EngineStackName = EngineNamePrefix + hostName,
             CreatedAt = now,
             UpdatedAt = now,
         };
@@ -539,6 +542,9 @@ public sealed partial class EnvironmentService : IEnvironmentLookup
 
     /// <summary>The deployments of an environment, newest first.</summary>
     public Task<IReadOnlyList<Deployment>> DeploymentsAsync(Guid environmentId, CancellationToken cancellationToken) => _store.DeploymentsAsync(environmentId, cancellationToken);
+
+    /// <summary>The tenant's engine report, or null before the first run (PRD M1).</summary>
+    public Task<EngineReport?> EngineReportAsync(CancellationToken cancellationToken) => _store.EngineReportAsync(cancellationToken);
 
     /// <summary>One deployment of an environment, or null.</summary>
     public Task<Deployment?> DeploymentAsync(Guid environmentId, Guid deploymentId, CancellationToken cancellationToken) => _store.DeploymentAsync(environmentId, deploymentId, cancellationToken);

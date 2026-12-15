@@ -38,6 +38,15 @@ public sealed record DeploymentResponse(
     string? FailureSummary,
     IReadOnlyList<SlotResponse> Slots);
 
+/// <summary>A stack or clone the engine has and no environment owns (PRD M1). A type of its own: the same type twice in one description makes a reference the web's generator cannot resolve.</summary>
+public sealed record EngineOnlyItemResponse(string Kind, string Name);
+
+/// <summary>A stack or clone a deployed environment owns and the engine lacks (PRD M1).</summary>
+public sealed record RecordsOnlyItemResponse(string Kind, string Name, Guid EnvironmentId);
+
+/// <summary>The last comparison of the engine with the records (PRD M1); <c>RanAt</c> is null before the first run.</summary>
+public sealed record EngineReportResponse(DateTimeOffset? RanAt, string? EngineError, IReadOnlyList<EngineOnlyItemResponse> OnlyInEngine, IReadOnlyList<RecordsOnlyItemResponse> OnlyInRecords);
+
 /// <summary>The log tail of a deployment (PRD D2): the end of the engine's log, secrets replaced by their names; null once the maintenance job cleared it.</summary>
 public sealed record DeploymentLogResponse(string? LogTail, DateTimeOffset? LogTailClearedAt);
 
@@ -116,6 +125,10 @@ public static class EnvironmentEndpoints
             .EolentOperation(Module, "environmentsEnvironmentsGet", Tenancy.TenantScoped, "Environment", "One environment with its last deployment and its links.")
             .EmitsETag()
             .Produces<EnvironmentResponse>(StatusCodes.Status200OK);
+        endpoints.MapGet("/api/v1/environment-engine-report", (Func<HttpContext, EnvironmentService, Task<IResult>>)EngineReportAsync)
+            .RequirePermission("Environments.EngineReport.Read")
+            .EolentOperation(Module, "environmentsEngineReportGet", Tenancy.TenantScoped, "EngineReport", "What the engine has under Branchyard's names and Branchyard has no record of, and what Branchyard records and the engine lacks, as the daily maintenance job last found it. It only reports; nothing is deleted. ranAt is null before the first run; engineError says why the engine could not be read.")
+            .Produces<EngineReportResponse>(StatusCodes.Status200OK);
         endpoints.MapGet("/api/v1/environments/{environmentId}/deployments/{deploymentId}/log", (Func<string, string, HttpContext, EnvironmentService, Task<IResult>>)DeploymentLogAsync)
             .RequirePermission("Environments.Environments.Read")
             .EolentOperation(Module, "environmentsDeploymentsLog", Tenancy.TenantScoped, "Deployment", "The end of the engine's log of one deployment, with every secret replaced by its name. It is kept for the days of the setting Environments.LogRetentionDays after the deployment finished and then cleared (logTail is null); it stays after the environment is destroyed. Not found when the deployment is not one of the environment.")
@@ -269,6 +282,24 @@ public static class EnvironmentEndpoints
         var deployments = await service.DeploymentsAsync(environment.Id, context.RequestAborted).ConfigureAwait(false);
         context.Response.SetETag(environment);
         return Results.Ok(Show(environment, await service.ClockAsync(context.RequestAborted).ConfigureAwait(false), (deployments.Count > 0 ? deployments[0] : null)));
+    }
+
+    private static readonly System.Text.Json.JsonSerializerOptions ReportJson = new(System.Text.Json.JsonSerializerDefaults.Web);
+
+    private static async Task<IResult> EngineReportAsync(HttpContext context, EnvironmentService service)
+    {
+        var report = await service.EngineReportAsync(context.RequestAborted).ConfigureAwait(false);
+        if (report is null)
+        {
+            return Results.Ok(new EngineReportResponse(null, null, [], []));
+        }
+
+        static List<ReportItem> Items(string json) => System.Text.Json.JsonSerializer.Deserialize<List<ReportItem>>(json, ReportJson) ?? [];
+        return Results.Ok(new EngineReportResponse(
+            report.RanAt,
+            report.EngineError,
+            [.. Items(report.OnlyInEngineJson).Select(static i => new EngineOnlyItemResponse(i.Kind, i.Name))],
+            [.. Items(report.OnlyInRecordsJson).Where(static i => i.EnvironmentId is not null).Select(static i => new RecordsOnlyItemResponse(i.Kind, i.Name, i.EnvironmentId!.Value))]));
     }
 
     private static async Task<IResult> DeploymentLogAsync(string environmentId, string deploymentId, HttpContext context, EnvironmentService service)

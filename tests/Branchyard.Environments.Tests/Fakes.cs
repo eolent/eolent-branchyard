@@ -55,6 +55,12 @@ internal sealed class MemoryStore : IEnvironmentStore
     public Task<IReadOnlyList<Deployment>> UnfinishedAsync(CancellationToken cancellationToken)
         => Task.FromResult<IReadOnlyList<Deployment>>([.. Deployments.Where(static d => d.State is DeploymentStates.Queued or DeploymentStates.Building).OrderBy(static d => d.RequestedAt)]);
 
+    public EngineReport? Report { get; set; }
+
+    public Task<EngineReport?> EngineReportAsync(CancellationToken cancellationToken) => Task.FromResult(Report);
+
+    public void Add(EngineReport entity) => Report = entity;
+
     public void Add(Environment entity) => Environments.Add(entity);
 
     public void Add(Deployment entity) => Deployments.Add(entity);
@@ -292,6 +298,26 @@ internal sealed class RecordingEngine : IEnvironmentEngine
         return Outcome;
     }
 
+    /// <summary>What the engine lists under Branchyard's names (PRD M1); set by a test.</summary>
+    public EngineInventory Inventory { get; set; } = new([], []);
+
+    public EngineException? ListFailure { get; set; }
+
+    /// <summary>Runs after the listing is taken: a test uses it to change the records in the middle of a run.</summary>
+    public Action? OnList { get; set; }
+
+    public Task<EngineInventory> ListAsync(CancellationToken cancellationToken)
+    {
+        if (ListFailure is not null)
+        {
+            throw ListFailure;
+        }
+
+        var taken = Inventory;
+        OnList?.Invoke();
+        return Task.FromResult(taken);
+    }
+
     public List<string> Stopped { get; } = [];
 
     public Exception? StopFailure { get; set; }
@@ -350,7 +376,7 @@ internal sealed class World
 
     public EnvironmentService Service => new(Store, Unit, new Ids(), Time, Templates, Templates, Sources, Sources, Sources, Configuration, Secrets, Callers, Permissions, Outbox);
 
-    public EnvironmentMaintenance Maintenance => new(Store, Unit, Time, Configuration);
+    public EnvironmentMaintenance Maintenance => new(Store, Unit, Time, Configuration, Engine, new Ids());
 
     public EnvironmentWorker Worker => new(Store, Unit, Time, Engine, Configuration, Secrets, Database, Outbox, Service);
 }

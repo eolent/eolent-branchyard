@@ -53,6 +53,18 @@ public sealed class EnvironmentModel : IModuleModel
             e.HasIndex(static x => new { x.TenantId, x.CreatedAt });
         });
 
+        modelBuilder.Entity<EngineReport>(e =>
+        {
+            e.ToTable("environments_engine_reports");
+            e.HasKey(static x => x.Id);
+            e.Property(static x => x.Id).ValueGeneratedNever();
+            e.Property(static x => x.EngineError).HasMaxLength(EnvironmentLimits.FailureSummary);
+            e.Property(static x => x.OnlyInEngineJson).IsRequired();
+            e.Property(static x => x.OnlyInRecordsJson).IsRequired();
+
+            // PRD M1: the last report only, one row for the tenant.
+            e.HasIndex(static x => x.TenantId).IsUnique();
+        });
         modelBuilder.Entity<Deployment>(e =>
         {
             e.ToTable("environments_deployments", t =>
@@ -164,6 +176,17 @@ public sealed class EfEnvironmentStore : IEnvironmentStore
     /// <inheritdoc />
     public async Task<Deployment?> DeploymentAsync(Guid environmentId, Guid deploymentId, CancellationToken cancellationToken)
         => await _context.Set<Deployment>().SingleOrDefaultAsync(d => d.EnvironmentId == environmentId && d.Id == deploymentId, cancellationToken).ConfigureAwait(false);
+
+    /// <inheritdoc />
+    public Task<EngineReport?> EngineReportAsync(CancellationToken cancellationToken)
+        => _context.Set<EngineReport>().SingleOrDefaultAsync(cancellationToken);
+
+    /// <inheritdoc />
+    public void Add(EngineReport entity)
+    {
+        ArgumentNullException.ThrowIfNull(entity);
+        _context.Set<EngineReport>().Add(entity);
+    }
 
     /// <inheritdoc />
     public void Add(Environment entity)
