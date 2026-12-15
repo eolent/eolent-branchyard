@@ -8,7 +8,8 @@ namespace Branchyard.Environments.Application;
 /// <param name="Component">The component's name in the template version.</param>
 /// <param name="PullRequestId">A <c>sources</c> pull request, or null.</param>
 /// <param name="Branch">A branch by name, or null. Not together with <paramref name="PullRequestId"/>.</param>
-public sealed record ComponentChoice(string Component, Guid? PullRequestId, string? Branch);
+/// <param name="Pinned">For a pull request: true keeps the commit it has now, false (the default) follows its head (PRD L4). Null keeps what the last deployment had.</param>
+public sealed record ComponentChoice(string Component, Guid? PullRequestId, string? Branch, bool? Pinned = null);
 
 /// <summary>What a client sends to create an environment and deploy it (PRD E1, L1, L2).</summary>
 /// <param name="Name">The name, unique among the environments that are not destroyed (PRD E2).</param>
@@ -60,6 +61,7 @@ public static class RefKinds
 /// <param name="PullRequestId">The pull request, for <see cref="RefKinds.PullRequest"/>.</param>
 /// <param name="PullRequestNumber">Its number.</param>
 /// <param name="PullRequestTitle">Its title.</param>
+/// <param name="Pinned">A pull request slot that is pinned stays on its commit; one that is not follows the head of the pull request (PRD L4).</param>
 public sealed record DeploymentSlot(
     string Component,
     string RefKind,
@@ -70,11 +72,15 @@ public sealed record DeploymentSlot(
     string Commit,
     Guid? PullRequestId = null,
     int? PullRequestNumber = null,
-    string? PullRequestTitle = null);
+    string? PullRequestTitle = null,
+    bool Pinned = false);
 
 /// <summary>The limits of the columns (ERD Environment).</summary>
 public static class EnvironmentLimits
 {
+    /// <summary>The longest follow notice.</summary>
+    public const int FollowNotice = 200;
+
     /// <summary>The longest name.</summary>
     public const int Name = 100;
 

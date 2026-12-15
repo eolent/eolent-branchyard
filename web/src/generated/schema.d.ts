@@ -1238,6 +1238,7 @@ export interface operations {
                             /** Format: date-time */
                             observedAt: string | null;
                             observationNote: string | null;
+                            followNotice: string | null;
                             /** Format: date-time */
                             expiresAt: string;
                             workdaysLeft: number;
@@ -1273,6 +1274,7 @@ export interface operations {
                                     pullRequestId: string | null;
                                     pullRequestNumber: number | null;
                                     pullRequestTitle: string | null;
+                                    pinned: boolean;
                                 }[];
                             } | null;
                             links: {
@@ -1342,6 +1344,8 @@ export interface operations {
                         /** Format: uuid */
                         pullRequestId: string | null;
                         branch: string | null;
+                        /** @default null */
+                        pinned?: boolean | null;
                     }[] | null;
                     /** @default null */
                     expiryWorkdays?: number | null;
@@ -1374,6 +1378,7 @@ export interface operations {
                         /** Format: date-time */
                         observedAt: string | null;
                         observationNote: string | null;
+                        followNotice: string | null;
                         /** Format: date-time */
                         expiresAt: string;
                         workdaysLeft: number;
@@ -1409,6 +1414,7 @@ export interface operations {
                                 pullRequestId: string | null;
                                 pullRequestNumber: number | null;
                                 pullRequestTitle: string | null;
+                                pinned: boolean;
                             }[];
                         } | null;
                         links: {
@@ -1524,6 +1530,7 @@ export interface operations {
                         /** Format: date-time */
                         observedAt: string | null;
                         observationNote: string | null;
+                        followNotice: string | null;
                         /** Format: date-time */
                         expiresAt: string;
                         workdaysLeft: number;
@@ -1559,6 +1566,7 @@ export interface operations {
                                 pullRequestId: string | null;
                                 pullRequestNumber: number | null;
                                 pullRequestTitle: string | null;
+                                pinned: boolean;
                             }[];
                         } | null;
                         links: {
@@ -1654,6 +1662,7 @@ export interface operations {
                                 pullRequestId: string | null;
                                 pullRequestNumber: number | null;
                                 pullRequestTitle: string | null;
+                                pinned: boolean;
                             }[];
                         }[];
                     };
@@ -1736,6 +1745,7 @@ export interface operations {
                         /** Format: date-time */
                         observedAt: string | null;
                         observationNote: string | null;
+                        followNotice: string | null;
                         /** Format: date-time */
                         expiresAt: string;
                         workdaysLeft: number;
@@ -1771,6 +1781,7 @@ export interface operations {
                                 pullRequestId: string | null;
                                 pullRequestNumber: number | null;
                                 pullRequestTitle: string | null;
+                                pinned: boolean;
                             }[];
                         } | null;
                         links: {
@@ -1886,6 +1897,7 @@ export interface operations {
                         /** Format: date-time */
                         observedAt: string | null;
                         observationNote: string | null;
+                        followNotice: string | null;
                         /** Format: date-time */
                         expiresAt: string;
                         workdaysLeft: number;
@@ -1921,6 +1933,7 @@ export interface operations {
                                 pullRequestId: string | null;
                                 pullRequestNumber: number | null;
                                 pullRequestTitle: string | null;
+                                pinned: boolean;
                             }[];
                         } | null;
                         links: {
@@ -2029,6 +2042,8 @@ export interface operations {
                         /** Format: uuid */
                         pullRequestId: string | null;
                         branch: string | null;
+                        /** @default null */
+                        pinned?: boolean | null;
                     }[] | null;
                 };
             };
@@ -2059,6 +2074,7 @@ export interface operations {
                         /** Format: date-time */
                         observedAt: string | null;
                         observationNote: string | null;
+                        followNotice: string | null;
                         /** Format: date-time */
                         expiresAt: string;
                         workdaysLeft: number;
@@ -2094,6 +2110,7 @@ export interface operations {
                                 pullRequestId: string | null;
                                 pullRequestNumber: number | null;
                                 pullRequestTitle: string | null;
+                                pinned: boolean;
                             }[];
                         } | null;
                         links: {
@@ -2211,6 +2228,8 @@ export interface operations {
                         /** Format: uuid */
                         pullRequestId: string | null;
                         branch: string | null;
+                        /** @default null */
+                        pinned?: boolean | null;
                     }[] | null;
                 };
             };
@@ -2241,6 +2260,7 @@ export interface operations {
                         /** Format: date-time */
                         observedAt: string | null;
                         observationNote: string | null;
+                        followNotice: string | null;
                         /** Format: date-time */
                         expiresAt: string;
                         workdaysLeft: number;
@@ -2276,6 +2296,7 @@ export interface operations {
                                 pullRequestId: string | null;
                                 pullRequestNumber: number | null;
                                 pullRequestTitle: string | null;
+                                pinned: boolean;
                             }[];
                         } | null;
                         links: {
@@ -2412,6 +2433,7 @@ export interface operations {
                         /** Format: date-time */
                         observedAt: string | null;
                         observationNote: string | null;
+                        followNotice: string | null;
                         /** Format: date-time */
                         expiresAt: string;
                         workdaysLeft: number;
@@ -2447,6 +2469,7 @@ export interface operations {
                                 pullRequestId: string | null;
                                 pullRequestNumber: number | null;
                                 pullRequestTitle: string | null;
+                                pinned: boolean;
                             }[];
                         } | null;
                         links: {

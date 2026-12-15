@@ -39,10 +39,12 @@ public sealed class EnvironmentWorker
     private readonly IEnvironmentSecrets _secrets;
     private readonly IEnvironmentDatabase _database;
     private readonly IOutbox _outbox;
+    private readonly EnvironmentService _service;
 
     /// <summary>Creates the worker.</summary>
-    public EnvironmentWorker(IEnvironmentStore store, IUnitOfWork unit, TimeProvider time, IEnvironmentEngine engine, IEnvironmentsConfiguration configuration, IEnvironmentSecrets secrets, IEnvironmentDatabase database, IOutbox outbox)
+    public EnvironmentWorker(IEnvironmentStore store, IUnitOfWork unit, TimeProvider time, IEnvironmentEngine engine, IEnvironmentsConfiguration configuration, IEnvironmentSecrets secrets, IEnvironmentDatabase database, IOutbox outbox, EnvironmentService service)
     {
+        _service = service ?? throw new ArgumentNullException(nameof(service));
         _outbox = outbox ?? throw new ArgumentNullException(nameof(outbox));
         _database = database ?? throw new ArgumentNullException(nameof(database));
         _store = store ?? throw new ArgumentNullException(nameof(store));
@@ -74,6 +76,18 @@ public sealed class EnvironmentWorker
 
         var expiry = await _configuration.GetExpiryAsync(cancellationToken).ConfigureAwait(false);
         await ExpireAsync(living, expiry, cancellationToken).ConfigureAwait(false);
+
+        // PRD L4: a followed pull request that moved is a new deployment, built in this same run.
+        var followed = false;
+        foreach (var environment in living.Where(static e => e.WantedState == WantedStates.Running))
+        {
+            followed |= await _service.FollowAsync(environment, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (followed)
+        {
+            unfinished = await _store.UnfinishedAsync(cancellationToken).ConfigureAwait(false);
+        }
 
         var destroyed = 0;
         foreach (var environment in living.Where(static e => e.WantedState == WantedStates.Destroyed))

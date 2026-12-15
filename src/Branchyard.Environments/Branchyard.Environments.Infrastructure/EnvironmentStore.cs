@@ -31,6 +31,7 @@ public sealed class EnvironmentModel : IModuleModel
             e.Property(static x => x.Id).ValueGeneratedNever();
             e.Property(static x => x.ExpiresAt).IsRequired();
             e.Property(static x => x.ExpiringNoticeFor);
+            e.Property(static x => x.FollowNotice).HasMaxLength(EnvironmentLimits.FollowNotice);
             e.Property(static x => x.Name).HasMaxLength(EnvironmentLimits.Name).IsRequired();
             e.Property(static x => x.NameKey).HasMaxLength(EnvironmentLimits.Name).IsRequired();
             e.Property(static x => x.HostName).HasMaxLength(EnvironmentLimits.HostName).IsRequired();
@@ -57,7 +58,7 @@ public sealed class EnvironmentModel : IModuleModel
             e.ToTable("environments_deployments", t =>
             {
                 t.HasCheckConstraint("ck_environments_deployments_state", "\"State\" in ('queued','building','succeeded','failed','cancelled')");
-                t.HasCheckConstraint("ck_environments_deployments_reason", "\"Reason\" in ('create','redeploy','start')");
+                t.HasCheckConstraint("ck_environments_deployments_reason", "\"Reason\" in ('create','redeploy','start','follow')");
                 t.HasCheckConstraint("ck_environments_deployments_waiting", "\"WaitingFor\" is null or (\"WaitingFor\" = 'capacity' and \"State\" = 'queued')");
                 t.HasCheckConstraint("ck_environments_deployments_finished", "(\"FinishedAt\" is null) = (\"State\" in ('queued','building'))");
             });

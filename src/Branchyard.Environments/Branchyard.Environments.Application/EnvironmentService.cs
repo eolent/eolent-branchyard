@@ -231,7 +231,7 @@ public sealed partial class EnvironmentService : IEnvironmentLookup
             environment.ProtectedSecret = _secrets.Protect(environment.Id, generated);
         }
 
-        var deployment = NewDeployment(environment, 1, DeploymentReasons.Create, caller, slots, now);
+        var deployment = NewDeployment(environment, 1, DeploymentReasons.Create, caller.Id.ToString(), slots, now);
         deployment.WaitingFor = DeploymentWaits.Capacity; // PRD D7: a create takes a place only when the worker grants one
         _store.Add(environment);
         _store.Add(deployment);
@@ -274,7 +274,7 @@ public sealed partial class EnvironmentService : IEnvironmentLookup
         var previous = deployments.Count > 0 ? SlotsOf(deployments[0]) : [];
         var slots = await ResolveAsync(DefinitionOf(environment), request.Components ?? [], previous, cancellationToken).ConfigureAwait(false);
         var now = _time.GetUtcNow();
-        var deployment = NewDeployment(environment, (deployments.Count > 0 ? deployments.Max(static d => d.Sequence) : 0) + 1, DeploymentReasons.Redeploy, caller, slots, now);
+        var deployment = NewDeployment(environment, (deployments.Count > 0 ? deployments.Max(static d => d.Sequence) : 0) + 1, DeploymentReasons.Redeploy, caller.Id.ToString(), slots, now);
         _store.Add(deployment);
         environment.UpdatedAt = now;
         await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
@@ -338,7 +338,7 @@ public sealed partial class EnvironmentService : IEnvironmentLookup
         var previous = deployments.Count > 0 ? SlotsOf(deployments[0]) : [];
         var slots = await ResolveAsync(DefinitionOf(environment), request.Components ?? [], previous, cancellationToken).ConfigureAwait(false);
         var now = _time.GetUtcNow();
-        var deployment = NewDeployment(environment, (deployments.Count > 0 ? deployments.Max(static d => d.Sequence) : 0) + 1, DeploymentReasons.Start, caller, slots, now);
+        var deployment = NewDeployment(environment, (deployments.Count > 0 ? deployments.Max(static d => d.Sequence) : 0) + 1, DeploymentReasons.Start, caller.Id.ToString(), slots, now);
         deployment.WaitingFor = DeploymentWaits.Capacity; // PRD D7: a start takes a place only when the worker grants one
         _store.Add(deployment);
         environment.WantedState = WantedStates.Running;
@@ -411,6 +411,78 @@ public sealed partial class EnvironmentService : IEnvironmentLookup
         await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Follows the pull requests of a running environment (PRD L4, L5): a slot that follows a pull request whose head moved gets a new deployment with the new commit (reason <c>follow</c>, requested by the
+    /// system, never waiting for capacity: the environment holds its place). A pull request that is merged, declined or gone stops being followed; nothing is undeployed and the environment shows a notice.
+    /// An environment that is not running, or that has a deployment queued or building, is left alone (a start resolves the refs anew). Returns whether a deployment was queued. Saves what it changed.
+    /// </summary>
+    public async Task<bool> FollowAsync(Environment environment, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(environment);
+        if (environment.WantedState != WantedStates.Running)
+        {
+            return false;
+        }
+
+        var deployments = await _store.DeploymentsAsync(environment.Id, cancellationToken).ConfigureAwait(false);
+        if (deployments.Any(static d => d.State is DeploymentStates.Queued or DeploymentStates.Building))
+        {
+            return false;
+        }
+
+        var last = deployments.FirstOrDefault(static d => d.State != DeploymentStates.Cancelled);
+        if (last is null)
+        {
+            return false;
+        }
+
+        var next = new List<DeploymentSlot>();
+        var notices = new List<string>();
+        var moved = false;
+        foreach (var slot in SlotsOf(last))
+        {
+            if (slot.PullRequestId is not { } id || slot.Pinned)
+            {
+                next.Add(slot);
+                continue;
+            }
+
+            var pullRequest = await _pullRequests.GetAsync(id, cancellationToken).ConfigureAwait(false);
+            if (pullRequest is null || pullRequest.State != "open")
+            {
+                notices.Add(slot.Component + ": " + (pullRequest?.State ?? "gone"));
+                next.Add(slot);
+            }
+            else if (pullRequest.HeadCommit != slot.Commit)
+            {
+                next.Add(slot with { Commit = pullRequest.HeadCommit, Branch = pullRequest.SourceBranch, PullRequestTitle = pullRequest.Title });
+                moved = true;
+            }
+            else
+            {
+                next.Add(slot);
+            }
+        }
+
+        var now = _time.GetUtcNow();
+        var joined = string.Join("; ", notices);
+        var notice = notices.Count == 0 ? null : joined.Length <= EnvironmentLimits.FollowNotice ? joined : string.Concat(joined.AsSpan(0, EnvironmentLimits.FollowNotice - 1), "…"); // the column is as long as the limit: many components must not fail the save
+        var changed = environment.FollowNotice != notice;
+        environment.FollowNotice = notice;
+        if (moved)
+        {
+            _store.Add(NewDeployment(environment, deployments.Max(static d => d.Sequence) + 1, DeploymentReasons.Follow, null, next, now));
+        }
+
+        if (changed || moved)
+        {
+            environment.UpdatedAt = now;
+            await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        return moved;
+    }
+
     /// <summary>The moment, the grace period and the queue that what is shown with an environment is computed from (PRD E5, D7).</summary>
     public async Task<EnvironmentClock> ClockAsync(CancellationToken cancellationToken)
         => new(_time.GetUtcNow(), (await _configuration.GetExpiryAsync(cancellationToken).ConfigureAwait(false)).Grace, await QueuePositionsAsync(cancellationToken).ConfigureAwait(false));
@@ -471,13 +543,13 @@ public sealed partial class EnvironmentService : IEnvironmentLookup
 
     private static string Digest(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
 
-    private Deployment NewDeployment(Environment environment, int sequence, string reason, Caller caller, IReadOnlyList<DeploymentSlot> slots, DateTimeOffset now) => new()
+    private Deployment NewDeployment(Environment environment, int sequence, string reason, string? requestedBy, IReadOnlyList<DeploymentSlot> slots, DateTimeOffset now) => new()
     {
         Id = _ids.NewId(),
         EnvironmentId = environment.Id,
         Sequence = sequence,
         Reason = reason,
-        RequestedBySubject = caller.Id.ToString(),
+        RequestedBySubject = requestedBy,
         State = DeploymentStates.Queued,
         RequestedAt = now,
         SlotsJson = JsonSerializer.Serialize(slots, Json),
@@ -552,9 +624,22 @@ public sealed partial class EnvironmentService : IEnvironmentLookup
             var choice = choices.FirstOrDefault(c => c.Component == component.Name);
             var before = previous.FirstOrDefault(s => s.Component == component.Name);
             var pullRequestId = choice is not null ? choice.PullRequestId : before?.PullRequestId;
+            if (choice is null && before?.PullRequestId is { } inherited)
+            {
+                // A pull request slot the request does not name keeps what it had when the slot is pinned (the commit is the pin) or when its pull request is not open any more (PRD L4: nothing is undeployed, so
+                // a start or a redeploy does not fail on it); only a choice made now is refused for a pull request that is not open.
+                var current = await _pullRequests.GetAsync(inherited, cancellationToken).ConfigureAwait(false);
+                if (before.Pinned || current is null || current.State != "open")
+                {
+                    slots.Add(before);
+                    continue;
+                }
+            }
+
             if (pullRequestId is { } id)
             {
-                slots.Add(await PullRequestSlotAsync(component.Name, project, id, cancellationToken).ConfigureAwait(false));
+                var pinned = choice is not null ? choice.Pinned ?? (before?.PullRequestId == id && before.Pinned) : before?.Pinned ?? false;
+                slots.Add((await PullRequestSlotAsync(component.Name, project, id, cancellationToken).ConfigureAwait(false)) with { Pinned = pinned });
                 continue;
             }
 

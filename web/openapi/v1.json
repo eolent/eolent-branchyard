@@ -594,6 +594,12 @@
                               "null"
                             ]
                           },
+                          "followNotice": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "expiresAt": {
                             "type": "string",
                             "format": "date-time"
@@ -721,6 +727,9 @@
                                         "string",
                                         "null"
                                       ]
+                                    },
+                                    "pinned": {
+                                      "type": "boolean"
                                     }
                                   },
                                   "required": [
@@ -731,7 +740,8 @@
                                     "commit",
                                     "pullRequestId",
                                     "pullRequestNumber",
-                                    "pullRequestTitle"
+                                    "pullRequestTitle",
+                                    "pinned"
                                   ]
                                 }
                               }
@@ -796,6 +806,7 @@
                           "observedState",
                           "observedAt",
                           "observationNote",
+                          "followNotice",
                           "expiresAt",
                           "workdaysLeft",
                           "queuePosition",
@@ -933,6 +944,13 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "pinned": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ],
+                          "default": null
                         }
                       },
                       "required": [
@@ -1009,6 +1027,12 @@
                       "format": "date-time"
                     },
                     "observationNote": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "followNotice": {
                       "type": [
                         "string",
                         "null"
@@ -1141,6 +1165,9 @@
                                   "string",
                                   "null"
                                 ]
+                              },
+                              "pinned": {
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -1151,7 +1178,8 @@
                               "commit",
                               "pullRequestId",
                               "pullRequestNumber",
-                              "pullRequestTitle"
+                              "pullRequestTitle",
+                              "pinned"
                             ]
                           }
                         }
@@ -1216,6 +1244,7 @@
                     "observedState",
                     "observedAt",
                     "observationNote",
+                    "followNotice",
                     "expiresAt",
                     "workdaysLeft",
                     "queuePosition",
@@ -1391,6 +1420,12 @@
                         "null"
                       ]
                     },
+                    "followNotice": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "expiresAt": {
                       "type": "string",
                       "format": "date-time"
@@ -1518,6 +1553,9 @@
                                   "string",
                                   "null"
                                 ]
+                              },
+                              "pinned": {
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -1528,7 +1566,8 @@
                               "commit",
                               "pullRequestId",
                               "pullRequestNumber",
-                              "pullRequestTitle"
+                              "pullRequestTitle",
+                              "pinned"
                             ]
                           }
                         }
@@ -1593,6 +1632,7 @@
                     "observedState",
                     "observedAt",
                     "observationNote",
+                    "followNotice",
                     "expiresAt",
                     "workdaysLeft",
                     "queuePosition",
@@ -1784,6 +1824,9 @@
                                     "string",
                                     "null"
                                   ]
+                                },
+                                "pinned": {
+                                  "type": "boolean"
                                 }
                               },
                               "required": [
@@ -1794,7 +1837,8 @@
                                 "commit",
                                 "pullRequestId",
                                 "pullRequestNumber",
-                                "pullRequestTitle"
+                                "pullRequestTitle",
+                                "pinned"
                               ]
                             }
                           }
@@ -1952,6 +1996,12 @@
                         "null"
                       ]
                     },
+                    "followNotice": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "expiresAt": {
                       "type": "string",
                       "format": "date-time"
@@ -2079,6 +2129,9 @@
                                   "string",
                                   "null"
                                 ]
+                              },
+                              "pinned": {
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -2089,7 +2142,8 @@
                               "commit",
                               "pullRequestId",
                               "pullRequestNumber",
-                              "pullRequestTitle"
+                              "pullRequestTitle",
+                              "pinned"
                             ]
                           }
                         }
@@ -2154,6 +2208,7 @@
                     "observedState",
                     "observedAt",
                     "observationNote",
+                    "followNotice",
                     "expiresAt",
                     "workdaysLeft",
                     "queuePosition",
@@ -2346,6 +2401,12 @@
                         "null"
                       ]
                     },
+                    "followNotice": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "expiresAt": {
                       "type": "string",
                       "format": "date-time"
@@ -2473,6 +2534,9 @@
                                   "string",
                                   "null"
                                 ]
+                              },
+                              "pinned": {
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -2483,7 +2547,8 @@
                               "commit",
                               "pullRequestId",
                               "pullRequestNumber",
-                              "pullRequestTitle"
+                              "pullRequestTitle",
+                              "pinned"
                             ]
                           }
                         }
@@ -2548,6 +2613,7 @@
                     "observedState",
                     "observedAt",
                     "observationNote",
+                    "followNotice",
                     "expiresAt",
                     "workdaysLeft",
                     "queuePosition",
@@ -2718,6 +2784,13 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "pinned": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ],
+                          "default": null
                         }
                       },
                       "required": [
@@ -2784,6 +2857,12 @@
                       "format": "date-time"
                     },
                     "observationNote": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "followNotice": {
                       "type": [
                         "string",
                         "null"
@@ -2916,6 +2995,9 @@
                                   "string",
                                   "null"
                                 ]
+                              },
+                              "pinned": {
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -2926,7 +3008,8 @@
                               "commit",
                               "pullRequestId",
                               "pullRequestNumber",
-                              "pullRequestTitle"
+                              "pullRequestTitle",
+                              "pinned"
                             ]
                           }
                         }
@@ -2991,6 +3074,7 @@
                     "observedState",
                     "observedAt",
                     "observationNote",
+                    "followNotice",
                     "expiresAt",
                     "workdaysLeft",
                     "queuePosition",
@@ -3171,6 +3255,13 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "pinned": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ],
+                          "default": null
                         }
                       },
                       "required": [
@@ -3237,6 +3328,12 @@
                       "format": "date-time"
                     },
                     "observationNote": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "followNotice": {
                       "type": [
                         "string",
                         "null"
@@ -3369,6 +3466,9 @@
                                   "string",
                                   "null"
                                 ]
+                              },
+                              "pinned": {
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -3379,7 +3479,8 @@
                               "commit",
                               "pullRequestId",
                               "pullRequestNumber",
-                              "pullRequestTitle"
+                              "pullRequestTitle",
+                              "pinned"
                             ]
                           }
                         }
@@ -3444,6 +3545,7 @@
                     "observedState",
                     "observedAt",
                     "observationNote",
+                    "followNotice",
                     "expiresAt",
                     "workdaysLeft",
                     "queuePosition",
@@ -3648,6 +3750,12 @@
                         "null"
                       ]
                     },
+                    "followNotice": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "expiresAt": {
                       "type": "string",
                       "format": "date-time"
@@ -3775,6 +3883,9 @@
                                   "string",
                                   "null"
                                 ]
+                              },
+                              "pinned": {
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -3785,7 +3896,8 @@
                               "commit",
                               "pullRequestId",
                               "pullRequestNumber",
-                              "pullRequestTitle"
+                              "pullRequestTitle",
+                              "pinned"
                             ]
                           }
                         }
@@ -3850,6 +3962,7 @@
                     "observedState",
                     "observedAt",
                     "observationNote",
+                    "followNotice",
                     "expiresAt",
                     "workdaysLeft",
                     "queuePosition",
