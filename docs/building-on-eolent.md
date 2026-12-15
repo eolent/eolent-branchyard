@@ -184,7 +184,7 @@ Caddy compressed every response, the API's included, and it changes the ETag of 
 ## Entry 22: the environments module, the preview
 
 - **What Eolent gave for free:** the permission and operation declarations in the manifest (the check keeps them in step with the endpoint), the regenerated web client.
-- **What we had to write:** `EnvironmentService.PreviewAsync` (the slots resolved as a redeploy would, the renderer called with placeholders, no write), the endpoint and `PreviewResponse`, the permission `Environments.Preview.Read` (the PRD's name), the preview panel on the web detail (a Preview button for whoever holds the permission), four tests.
+- **What we had to write:** `EnvironmentService.PreviewAsync` (the slots resolved as a redeploy would, the renderer called with placeholders, no write), the endpoint and `PreviewResponse`, the permission `Environments.Preview.Read` (the PRD's name), the preview panel on the web detail (a Preview button for whoever holds the permission), five tests.
 - **Decisions:** the preview reuses the pure renderer, so it cannot drift from a deployment (a test compares them); it needs a database setting only for a template with a database, as a deployment does; a destroyed environment has nothing to preview.
 - **Gaps:** no preview with other refs than the last ones (the redeploy form is a later slice), and the grants of the tester role are in the installation, not here.
 
