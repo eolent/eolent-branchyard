@@ -83,7 +83,7 @@ export function EnvironmentsPage(): ReactNode {
       ]),
     [declared, t, date],
   );
-  // The toolbar is given before the page exists, so its Reload reads the page's own reload through a ref.
+  // The page actions are given before the page exists, so Reload reads the page's own reload through a ref.
   const reloadRef = useRef<() => void>(() => undefined);
   const newButton = (
     <Allowed permission="Environments.Environments.Create">
@@ -111,16 +111,19 @@ export function EnvironmentsPage(): ReactNode {
     columns,
     getRowId: (environment) => environment.id,
     empty: { none: t("environments.none"), action: newButton },
-    actions: newButton,
-    toolbar: (
-      <Button
-        variant="outline"
-        onClick={() => {
-          reloadRef.current();
-        }}
-      >
-        {t("environments.reload")}
-      </Button>
+    // Reload sits beside New environment: the list is not read on a timer, so a state that changed meanwhile is brought in by hand.
+    actions: (
+      <Stack direction="horizontal" align="center" gap="sm">
+        <Button
+          variant="outline"
+          onClick={() => {
+            reloadRef.current();
+          }}
+        >
+          {t("environments.reload")}
+        </Button>
+        {newButton}
+      </Stack>
     ),
     detail: (id, close, controls) => <EnvironmentDetail id={id} onChanged={controls.reload} onClose={close} />,
     dialogs: (controls) =>
@@ -258,6 +261,7 @@ function ExtendPart(props: { readonly environment: EnvironmentRecord; readonly o
     <Stack>
       <Stack direction="horizontal">
         <Select
+          maxWidth="sm"
           aria-label={t("environments.extendBy")}
           value={String(extendBy)}
           onChange={(event) => {
