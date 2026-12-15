@@ -214,7 +214,7 @@ describe("the Environments screen", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Redeploy" }));
     expect(await screen.findByText("Redeploy with these refs")).toBeTruthy();
 
-    fireEvent.click(screen.getAllByRole("button", { name: "Redeploy" }).at(-1) as HTMLElement);
+    fireEvent.click(screen.getByRole("button", { name: "Deploy" }));
     await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
     const first = calls.find((c) => c.method === "POST");
     expect(first?.path).toBe("/api/v1/environments/{environmentId}/redeploy");
@@ -228,8 +228,10 @@ describe("the Environments screen", () => {
     fireEvent.click(await screen.findByRole("link", { name: "Cart review" }));
     fireEvent.click(await screen.findByRole("button", { name: "Redeploy" }));
     fireEvent.change(await screen.findByRole("combobox", { name: "Branch of api" }), { target: { value: "branch" } });
+    expect((screen.getByRole("button", { name: "Deploy" }) as HTMLButtonElement).disabled).toBe(true); // a branch with no name is not sent
     fireEvent.change(screen.getByLabelText("Branch name of api"), { target: { value: "feature/y" } });
-    fireEvent.click(screen.getAllByRole("button", { name: "Redeploy" }).at(-1) as HTMLElement);
+    expect((screen.getByRole("button", { name: "Deploy" }) as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Deploy" }));
     await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
     expect(calls.find((c) => c.method === "POST")?.options?.body).toEqual({ components: [{ component: "api", pullRequestId: null, branch: "feature/y", pinned: null }] });
   });

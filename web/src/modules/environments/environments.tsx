@@ -118,6 +118,11 @@ interface Choice {
 
 const defaultChoice: Choice = { kind: "default", branch: "", pullRequestId: "", pinned: false };
 
+/** A branch by name that has no name yet: the request would carry an empty ref, so the form does not send it. */
+function hasBlankBranch(choice: Choice): boolean {
+  return choice.kind === "branch" && choice.branch.trim() === "";
+}
+
 /** The components of a request from the choices: a component left on its default is not listed (a redeploy then keeps its ref, a create runs the default branch). */
 function componentsOf(choices: readonly (readonly [string, Choice])[]): { component: string; pullRequestId: string | null; branch: string | null; pinned: boolean | null }[] {
   return choices
@@ -243,7 +248,7 @@ function NewEnvironment(props: { readonly onClose: () => void; readonly onCreate
             />
           ))}
           {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
-          <Button type="submit" disabled={change.pending || name.trim() === ""}>
+          <Button type="submit" disabled={change.pending || name.trim() === "" || built.some((component) => hasBlankBranch(choiceOf(component.name)))}>
             {t(change.pending ? "environments.deploying" : "environments.deploy")}
           </Button>
         </Stack>
@@ -639,8 +644,8 @@ function RedeployForm(props: {
             />
           ))}
           {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
-          <Button type="submit" disabled={change.pending}>
-            {t(change.pending ? "environments.deploying" : "environments.redeploy")}
+          <Button type="submit" disabled={change.pending || props.slots.some((slot) => hasBlankBranch(choiceOf(slot.component)))}>
+            {t(change.pending ? "environments.deploying" : "environments.deploy")}
           </Button>
         </Stack>
       </form>
