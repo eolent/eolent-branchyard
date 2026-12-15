@@ -97,4 +97,17 @@ describe("the Templates screen", () => {
     expect(screen.queryByRole("button", { name: "Save the text" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Discard the draft" })).toBeNull();
   });
+
+  it("shows Publish only with the right to publish and Retire only with the right to retire", async () => {
+    const { client } = fakeClient(answers);
+    show(client, ["Templates.Templates.Read", "Templates.Versions.Edit"]);
+    fireEvent.click(await screen.findByRole("link", { name: "web-shop" }));
+    const open = await screen.findAllByRole("button", { name: "Open" });
+    fireEvent.click(open[0] as HTMLElement);
+    await screen.findByRole("button", { name: "Save the text" });
+    expect(screen.queryByRole("button", { name: "Publish" })).toBeNull();
+    fireEvent.click(open[1] as HTMLElement);
+    await screen.findByText("A published or retired version cannot be changed.");
+    expect(screen.queryByRole("button", { name: "Retire" })).toBeNull();
+  });
 });

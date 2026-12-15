@@ -420,15 +420,17 @@ function VersionDetail(props: { readonly id: string; readonly onChanged: () => v
             >
               {t("templates.version.save")}
             </Button>
-            <Button
-              variant="outline"
-              disabled={change.pending || edited !== undefined || version.errorCount > 0}
-              onClick={() => {
-                confirm("publish", () => client.post("/api/v1/template-versions/{versionId}/publish", { path: { versionId: version.id }, headers: { "If-Match": ifMatch(version) } }), t("templates.version.published"));
-              }}
-            >
-              {t("templates.version.publish")}
-            </Button>
+            <Allowed permission="Templates.Versions.Publish">
+              <Button
+                variant="outline"
+                disabled={change.pending || edited !== undefined || version.errorCount > 0}
+                onClick={() => {
+                  confirm("publish", () => client.post("/api/v1/template-versions/{versionId}/publish", { path: { versionId: version.id }, headers: { "If-Match": ifMatch(version) } }), t("templates.version.published"));
+                }}
+              >
+                {t("templates.version.publish")}
+              </Button>
+            </Allowed>
             <Button
               variant="destructive"
               disabled={change.pending}
