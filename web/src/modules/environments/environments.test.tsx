@@ -181,6 +181,26 @@ describe("the Environments screen", () => {
     expect(calls.find((c) => c.method === "POST")?.path).toBe("/api/v1/environments/{environmentId}/start");
   });
 
+  it("starts a stopped environment with another branch for one component", async () => {
+    const stoppedEnvironment = { ...environment, wantedState: "stopped", observedState: "stopped", queuePosition: null };
+    const { client, calls } = fakeClient({
+      ...answers,
+      "GET /api/v1/environments/{environmentId}": () => stoppedEnvironment,
+      "POST /api/v1/environments/{environmentId}/start": () => stoppedEnvironment,
+    });
+    show(client, all);
+    fireEvent.click(await screen.findByRole("link", { name: "Cart review" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Start with other refs" }));
+    expect(await screen.findByText("Start with these refs")).toBeTruthy();
+    fireEvent.change(await screen.findByRole("combobox", { name: "Branch of api" }), { target: { value: "branch" } });
+    fireEvent.change(screen.getByLabelText("Branch name of api"), { target: { value: "feature/y" } });
+    fireEvent.click(screen.getByRole("button", { name: "Deploy" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
+    const post = calls.find((c) => c.method === "POST");
+    expect(post?.path).toBe("/api/v1/environments/{environmentId}/start");
+    expect(post?.options?.body).toEqual({ components: [{ component: "api", pullRequestId: null, branch: "feature/y", pinned: null }] });
+  });
+
   it("shows that a followed pull request is no longer followed", async () => {
     const { client } = fakeClient({ ...answers, "GET /api/v1/environments/{environmentId}": () => ({ ...environment, followNotice: "web: merged" }) });
     show(client, all);
