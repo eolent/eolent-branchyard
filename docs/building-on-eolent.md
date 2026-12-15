@@ -202,6 +202,13 @@ Caddy compressed every response, the API's included, and it changes the ETag of 
 - **Decisions:** redact first and cut after, as the rule for the failure summary says; the log is read with the `Read` permission since every secret is its name; a cleared tail is null and says when it was cleared.
 - **Gaps:** the web does not show the log yet, M1 (orphans) and M2 (images and disk) need engine calls that Komodo's client does not have, and a log longer than the column loses its beginning.
 
+## Entry 25: the web, the log of a deployment
+
+- **What Eolent gave for free:** the typed client for the log endpoint, `useResource`, `ProblemAlert`, `useDate`, `Spinner` of the kit.
+- **What we had to write:** `LogPanel` under the last deployment (a button that opens it; the log is read only then, so a page that nobody opens costs no log), the texts in English and Czech for the three cases (a log, a log cleared on a date, no log), and one test (read only when opened, the path ids, the cleared message).
+- **Decisions:** the log is shown as plain text in a scrollable block, with the secrets already as their names (the server did that, PRD D5); the panel reloads when the deployment finishes, not on a timer.
+- **Gaps:** the log of an older deployment (the list of deployments is not on the page), a search or download of the log, and following a log while a deployment builds.
+
 ## Fix: every environment with a one-time step showed as degraded
 
 A one-time step (a migration, a seed) exits when it is done, and Komodo counts a stack whose containers are partly running and partly exited as unhealthy, which Branchyard shows as degraded. So every environment with such a step looked broken while it ran fine. The engine now gives Komodo the one-time steps as the stack's ignored services, which leaves them out of the stack's state; Komodo's own documentation describes exactly this case. Ignoring them must not hide a step that failed, and one that nothing waits for would leave the rest running; so when Komodo says running, the engine also reads the containers of the one-time steps and reports degraded if one exited with a code other than 0. The change takes effect at an environment's next deployment.

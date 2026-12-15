@@ -207,6 +207,25 @@ describe("the Environments screen", () => {
     expect(calls.some((c) => c.path === "/api/v1/environments/{environmentId}/preview")).toBe(true);
   });
 
+  it("shows the log of the last deployment when opened, and says when it was cleared", async () => {
+    let answer: { logTail: string | null; logTailClearedAt: string | null } = { logTail: "== Deploy Stack ==\nall services up", logTailClearedAt: null };
+    const { client, calls } = fakeClient({ ...answers, "GET /api/v1/environments/{environmentId}/deployments/{deploymentId}/log": () => answer });
+    show(client, all);
+    fireEvent.click(await screen.findByRole("link", { name: "Cart review" }));
+    await screen.findByText("web-shop v3");
+    expect(calls.some((c) => c.path.endsWith("/log"))).toBe(false); // read only when opened
+    fireEvent.click(await screen.findByRole("button", { name: "Log of this deployment" }));
+    expect((await screen.findByLabelText("Log of this deployment")).textContent).toContain("all services up");
+    expect(calls.find((c) => c.path.endsWith("/log"))?.options?.path).toEqual({ environmentId: "e1", deploymentId: "d1" });
+    cleanup();
+
+    answer = { logTail: null, logTailClearedAt: "2026-12-22T05:00:00Z" };
+    show(client, all);
+    fireEvent.click(await screen.findByRole("link", { name: "Cart review" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Log of this deployment" }));
+    expect(await screen.findByText(/The log was cleared on/)).toBeTruthy();
+  });
+
   it("redeploys with the last refs resolved again, and with a pull request chosen and followed", async () => {
     const { client, calls } = fakeClient({ ...answers, "POST /api/v1/environments/{environmentId}/redeploy": () => environment });
     show(client, all);

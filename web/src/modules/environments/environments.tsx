@@ -558,6 +558,7 @@ function EnvironmentDetail(props: { readonly id: string; readonly onChanged: () 
               </li>
             ))}
           </ul>
+          <LogPanel environmentId={environment.id} deploymentId={last.id} version={last.finishedAt ?? last.state} />
           {last.failureSummary === null || last.failureSummary === undefined ? null : (
             <div role="alert">
               <strong>{last.failureCode ?? ""}</strong>
@@ -567,6 +568,45 @@ function EnvironmentDetail(props: { readonly id: string; readonly onChanged: () 
         </Section>
       )}
     </Section>
+  );
+}
+
+/** The log of a deployment (PRD D2): the end of what the engine said, secrets shown by their names. Read when opened; it is gone after the retention days (PRD M3). */
+function LogPanel(props: { readonly environmentId: string; readonly deploymentId: string; readonly version: string }): ReactNode {
+  const t = useT();
+  const date = useDate();
+  const [open, setOpen] = useState(false);
+  return (
+    <div>
+      <Button variant="outline" size="sm" onClick={() => setOpen(!open)}>
+        {t(open ? "environments.log.hide" : "environments.log")}
+      </Button>
+      {open ? <LogText {...props} date={date} /> : null}
+    </div>
+  );
+}
+
+function LogText(props: { readonly environmentId: string; readonly deploymentId: string; readonly version: string; readonly date: (value: string | null | undefined) => string }): ReactNode {
+  const t = useT();
+  const client = useAppClient();
+  const { result, reload } = useResource(
+    (signal) => client.get("/api/v1/environments/{environmentId}/deployments/{deploymentId}/log", { path: { environmentId: props.environmentId, deploymentId: props.deploymentId }, signal }),
+    [client, props.environmentId, props.deploymentId, props.version],
+  );
+  if (result.state === "loading") {
+    return <Spinner label={t("shell.loading")} />;
+  }
+  if (result.state === "failed") {
+    return <ProblemAlert problem={result.problem} onRetry={reload} />;
+  }
+  const log = result.value;
+  if (log.logTail === null || log.logTail === undefined) {
+    return <p>{log.logTailClearedAt === null || log.logTailClearedAt === undefined ? t("environments.log.none") : t("environments.log.cleared", { date: props.date(log.logTailClearedAt) })}</p>;
+  }
+  return (
+    <pre aria-label={t("environments.log")} style={{ whiteSpace: "pre-wrap", maxHeight: "24rem", overflow: "auto" }}>
+      {log.logTail}
+    </pre>
   );
 }
 
