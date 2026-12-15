@@ -181,6 +181,13 @@ Caddy compressed every response, the API's included, and it changes the ETag of 
 - **Decisions:** a slot follows unless pinned; a head that failed is not retried until it moves again; a closed pull request is a notice and not an undeploy; stopped or waiting environments are left alone.
 - **Gaps:** the create form has no pin choice yet (the API has), a waiting request keeps the commits it was made with (the PRD's "as they are when it runs" is not built), and the poll of `sources` decides how soon a move is seen.
 
+## Entry 22: the environments module, the preview
+
+- **What Eolent gave for free:** the permission and operation declarations in the manifest (the check keeps them in step with the endpoint), the regenerated web client.
+- **What we had to write:** `EnvironmentService.PreviewAsync` (the slots resolved as a redeploy would, the renderer called with placeholders, no write), the endpoint and `PreviewResponse`, the permission `Environments.Preview.Read` (the PRD's name), the preview panel on the web detail (a Preview button for whoever holds the permission), five tests.
+- **Decisions:** the preview reuses the pure renderer, so it cannot drift from a deployment (a test compares them); it needs a database setting only for a template with a database, as a deployment does; a destroyed environment has nothing to preview.
+- **Gaps:** no preview with other refs than the last ones (the redeploy form is a later slice), and the grants of the tester role are in the installation, not here.
+
 ## Fix: every environment with a one-time step showed as degraded
 
 A one-time step (a migration, a seed) exits when it is done, and Komodo counts a stack whose containers are partly running and partly exited as unhealthy, which Branchyard shows as degraded. So every environment with such a step looked broken while it ran fine. The engine now gives Komodo the one-time steps as the stack's ignored services, which leaves them out of the stack's state; Komodo's own documentation describes exactly this case. Ignoring them must not hide a step that failed, and one that nothing waits for would leave the rest running; so when Komodo says running, the engine also reads the containers of the one-time steps and reports degraded if one exited with a code other than 0. The change takes effect at an environment's next deployment.

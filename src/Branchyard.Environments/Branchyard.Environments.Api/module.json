@@ -38,6 +38,15 @@
       "parent": "Environments.Environments"
     },
     {
+      "name": "Environments.Preview",
+      "displayName": "Previews of the environments"
+    },
+    {
+      "name": "Environments.Preview.Read",
+      "displayName": "Read the rendering an environment would get",
+      "parent": "Environments.Preview"
+    },
+    {
       "name": "Environments.Jobs",
       "displayName": "Jobs of the environments"
     },
@@ -316,6 +325,15 @@
       "path": "/api/v1/environments/{environmentId}/extend",
       "description": "Add workdays to the expiry of a running environment (or to now, when it has passed). The total from now is never more than the longest life.",
       "permission": "Environments.Environments.ChangeOwn",
+      "tenancy": "tenantScoped",
+      "entity": "Environment"
+    },
+    {
+      "operationId": "environmentsEnvironmentsPreview",
+      "method": "GET",
+      "path": "/api/v1/environments/{environmentId}/preview",
+      "description": "The rendering the environment would get if it were deployed now, with the refs resolved again and every secret as a placeholder. Changes nothing. Refused for a destroyed environment (409), when the rendering cannot be made or a ref cannot be resolved (422), or when the code host cannot tell the head of a branch (502).",
+      "permission": "Environments.Preview.Read",
       "tenancy": "tenantScoped",
       "entity": "Environment"
     },

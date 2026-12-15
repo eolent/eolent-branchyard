@@ -11,5 +11,7 @@
   "Environments.Environments.PullRequestNotOpen.Detail": "Pull request {number} chosen for the component {component} is not open.",
   "Environments.Environments.PullRequestFromFork.Detail": "Pull request {number} chosen for the component {component} comes from a fork, whose code is not deployed.",
   "Environments.Environments.DeploymentWaiting.Detail": "A deployment of this environment waits already.",
+  "Environments.Database.NotConfigured.Detail": "The template needs a database: set the settings Environments.Database.Address and Environments.Database.Network.",
+  "Environments.Environments.PreviewFailed.Detail": "The rendering cannot be made now: {detail} ({reason}).",
   "Environments.Environments.Destroyed.Detail": "The environment is destroyed or being destroyed."
 }
