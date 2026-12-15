@@ -138,4 +138,39 @@ public sealed class EnvironmentFollowTests
         Assert.Equal(DeploymentWaits.Capacity, (await world.Store.DeploymentsAsync(second.Id, CancellationToken.None))[0].WaitingFor);
         Assert.Equal(ObservedStates.Running, first.ObservedState);
     }
+
+    [Fact]
+    [Trait("requirement", "L4")]
+    public async Task L4_a_start_after_the_pull_request_was_merged_while_stopped_keeps_the_slot_and_does_not_fail()
+    {
+        var (world, environment) = await RunningOnPullRequestAsync();
+        var before = await WebSlotOfLastAsync(world, environment);
+        await world.Service.StopAsync(environment, CancellationToken.None);
+        await world.Worker.RunAsync(CancellationToken.None);
+        world.Sources.SetState("merged");
+        world.Sources.Move(NewHead);
+
+        await world.Service.StartAsync(environment, new StartEnvironment(null), CancellationToken.None);
+        await world.Worker.RunAsync(CancellationToken.None);
+
+        var after = await WebSlotOfLastAsync(world, environment);
+        Assert.Equal(before.Commit, after.Commit);
+        Assert.Equal(DeploymentStates.Succeeded, (await world.Store.DeploymentsAsync(environment.Id, CancellationToken.None))[0].State);
+    }
+
+    [Fact]
+    [Trait("requirement", "L4")]
+    public async Task L4_a_start_keeps_a_pinned_slot_on_its_commit_though_the_head_moved()
+    {
+        var (world, environment) = await RunningOnPullRequestAsync(pinned: true);
+        var before = await WebSlotOfLastAsync(world, environment);
+        await world.Service.StopAsync(environment, CancellationToken.None);
+        await world.Worker.RunAsync(CancellationToken.None);
+        world.Sources.Move(NewHead);
+
+        await world.Service.StartAsync(environment, new StartEnvironment(null), CancellationToken.None);
+        await world.Worker.RunAsync(CancellationToken.None);
+
+        Assert.Equal(before.Commit, (await WebSlotOfLastAsync(world, environment)).Commit);
+    }
 }

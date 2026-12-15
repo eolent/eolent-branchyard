@@ -623,6 +623,18 @@ public sealed partial class EnvironmentService : IEnvironmentLookup
             var choice = choices.FirstOrDefault(c => c.Component == component.Name);
             var before = previous.FirstOrDefault(s => s.Component == component.Name);
             var pullRequestId = choice is not null ? choice.PullRequestId : before?.PullRequestId;
+            if (choice is null && before?.PullRequestId is { } inherited)
+            {
+                // A pull request slot the request does not name keeps what it had when the slot is pinned (the commit is the pin) or when its pull request is not open any more (PRD L4: nothing is undeployed, so
+                // a start or a redeploy does not fail on it); only a choice made now is refused for a pull request that is not open.
+                var current = await _pullRequests.GetAsync(inherited, cancellationToken).ConfigureAwait(false);
+                if (before.Pinned || current is null || current.State != "open")
+                {
+                    slots.Add(before);
+                    continue;
+                }
+            }
+
             if (pullRequestId is { } id)
             {
                 var pinned = choice is not null ? choice.Pinned ?? (before?.PullRequestId == id && before.Pinned) : before?.Pinned ?? false;
