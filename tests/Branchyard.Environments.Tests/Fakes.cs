@@ -46,8 +46,11 @@ internal sealed class MemoryStore : IEnvironmentStore
     public Task<IReadOnlyList<Deployment>> DeploymentsAsync(Guid environmentId, CancellationToken cancellationToken)
         => Task.FromResult<IReadOnlyList<Deployment>>([.. Deployments.Where(d => d.EnvironmentId == environmentId).OrderByDescending(static d => d.Sequence)]);
 
-    public Task<IReadOnlyList<Deployment>> WithLogTailFinishedBeforeAsync(DateTimeOffset cutoff, CancellationToken cancellationToken)
-        => Task.FromResult<IReadOnlyList<Deployment>>([.. Deployments.Where(d => d.LogTail is not null && d.FinishedAt < cutoff)]);
+    public Task<IReadOnlyList<Deployment>> WithLogTailFinishedBeforeAsync(DateTimeOffset cutoff, int limit, CancellationToken cancellationToken)
+        => Task.FromResult<IReadOnlyList<Deployment>>([.. Deployments.Where(d => d.LogTail is not null && d.FinishedAt < cutoff).OrderBy(static d => d.FinishedAt).Take(limit)]);
+
+    public Task<Deployment?> DeploymentAsync(Guid environmentId, Guid deploymentId, CancellationToken cancellationToken)
+        => Task.FromResult(Deployments.SingleOrDefault(d => d.EnvironmentId == environmentId && d.Id == deploymentId));
 
     public Task<IReadOnlyList<Deployment>> UnfinishedAsync(CancellationToken cancellationToken)
         => Task.FromResult<IReadOnlyList<Deployment>>([.. Deployments.Where(static d => d.State is DeploymentStates.Queued or DeploymentStates.Building).OrderBy(static d => d.RequestedAt)]);

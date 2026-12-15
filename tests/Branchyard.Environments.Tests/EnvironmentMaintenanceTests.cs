@@ -102,4 +102,18 @@ public sealed class EnvironmentMaintenanceTests
         Assert.Equal(0, await world.Maintenance.ClearLogTailsAsync(CancellationToken.None));
         Assert.Single(world.Store.Deployments, static d => d.LogTailClearedAt is not null);
     }
+
+    [Fact]
+    [Trait("requirement", "M3")]
+    public async Task M3_a_long_gap_is_worked_off_in_pages_and_every_old_tail_is_cleared()
+    {
+        var world = new World();
+        for (var n = 0; n < (EnvironmentMaintenance.PageSize * 2) + 7; n++)
+        {
+            world.Store.Deployments.Add(new Deployment { Id = Guid.NewGuid(), EnvironmentId = Guid.NewGuid(), LogTail = "old", FinishedAt = world.Time.GetUtcNow().AddDays(-30) });
+        }
+
+        Assert.Equal((EnvironmentMaintenance.PageSize * 2) + 7, await world.Maintenance.ClearLogTailsAsync(CancellationToken.None));
+        Assert.All(world.Store.Deployments, static d => Assert.Null(d.LogTail));
+    }
 }

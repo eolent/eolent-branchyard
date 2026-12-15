@@ -23,25 +23,33 @@ public sealed class EnvironmentMaintenance
         _configuration = configuration ?? throw new ArgumentNullException(nameof(configuration));
     }
 
-    /// <summary>Clears the log tails that are past their retention. Safe to run again: a cleared tail is not found again. Returns how many were cleared.</summary>
+    /// <summary>The most tails cleared in one commit: a long gap is worked off page by page, so one run never holds them all in memory.</summary>
+    public const int PageSize = 50;
+
+    /// <summary>Clears the log tails that are past their retention, a page at a time. Safe to run again: a cleared tail is not found again. Returns how many were cleared.</summary>
     public async Task<int> ClearLogTailsAsync(CancellationToken cancellationToken)
     {
         var now = _time.GetUtcNow();
         var cutoff = now.AddDays(-await _configuration.GetLogRetentionDaysAsync(cancellationToken).ConfigureAwait(false));
-        var old = await _store.WithLogTailFinishedBeforeAsync(cutoff, cancellationToken).ConfigureAwait(false);
-        foreach (var deployment in old)
+        var total = 0;
+        while (true)
         {
-            deployment.LogTail = null;
-            deployment.LogTailClearedAt = now;
-            deployment.UpdatedAt = now;
-        }
+            var page = await _store.WithLogTailFinishedBeforeAsync(cutoff, PageSize, cancellationToken).ConfigureAwait(false);
+            foreach (var deployment in page)
+            {
+                deployment.LogTail = null;
+                deployment.LogTailClearedAt = now;
+                deployment.UpdatedAt = now;
+            }
 
-        if (old.Count > 0)
-        {
+            if (page.Count == 0)
+            {
+                return total;
+            }
+
             await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+            total += page.Count;
         }
-
-        return old.Count;
     }
 }
 

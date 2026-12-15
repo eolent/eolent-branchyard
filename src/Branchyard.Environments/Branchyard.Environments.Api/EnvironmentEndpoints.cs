@@ -273,8 +273,7 @@ public static class EnvironmentEndpoints
 
     private static async Task<IResult> DeploymentLogAsync(string environmentId, string deploymentId, HttpContext context, EnvironmentService service)
     {
-        var deployments = await service.DeploymentsAsync(ParseId(environmentId), context.RequestAborted).ConfigureAwait(false);
-        var deployment = deployments.FirstOrDefault(d => d.Id == ParseId(deploymentId)) ?? throw EolentException.NotFound();
+        var deployment = await service.DeploymentAsync(ParseId(environmentId), ParseId(deploymentId), context.RequestAborted).ConfigureAwait(false) ?? throw EolentException.NotFound();
         return Results.Ok(new DeploymentLogResponse(deployment.LogTail, deployment.LogTailClearedAt));
     }
 

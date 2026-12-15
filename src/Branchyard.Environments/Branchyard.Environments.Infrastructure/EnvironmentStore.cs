@@ -158,8 +158,12 @@ public sealed class EfEnvironmentStore : IEnvironmentStore
         => await _context.Set<Deployment>().Where(static d => d.State == DeploymentStates.Queued || d.State == DeploymentStates.Building).OrderBy(static d => d.RequestedAt).ThenBy(static d => d.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<Deployment>> WithLogTailFinishedBeforeAsync(DateTimeOffset cutoff, CancellationToken cancellationToken)
-        => await _context.Set<Deployment>().Where(d => d.LogTail != null && d.FinishedAt != null && d.FinishedAt < cutoff).ToListAsync(cancellationToken).ConfigureAwait(false);
+    public async Task<IReadOnlyList<Deployment>> WithLogTailFinishedBeforeAsync(DateTimeOffset cutoff, int limit, CancellationToken cancellationToken)
+        => await _context.Set<Deployment>().Where(d => d.LogTail != null && d.FinishedAt != null && d.FinishedAt < cutoff).OrderBy(static d => d.FinishedAt).Take(limit).ToListAsync(cancellationToken).ConfigureAwait(false);
+
+    /// <inheritdoc />
+    public async Task<Deployment?> DeploymentAsync(Guid environmentId, Guid deploymentId, CancellationToken cancellationToken)
+        => await _context.Set<Deployment>().SingleOrDefaultAsync(d => d.EnvironmentId == environmentId && d.Id == deploymentId, cancellationToken).ConfigureAwait(false);
 
     /// <inheritdoc />
     public void Add(Environment entity)
