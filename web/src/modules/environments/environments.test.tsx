@@ -314,7 +314,7 @@ describe("the Environments screen", () => {
 
     report = { ...report, prunedAt: "2026-12-15T05:00:00Z", disk: { mount: "/", usedGb: 42.5, totalGb: 100, percent: 42.5, warning: false } };
     showReport();
-    expect(await screen.findByText(/Data disk \/: 43 % full \(43 of 100 GB\)\./)).toBeTruthy();
+    expect(await screen.findByText(/Data disk \/: 42\.5 % full \(43 of 100 GB\)\./)).toBeTruthy();
     expect(screen.queryByText(/Warning: the data disk/)).toBeNull();
     cleanup();
 

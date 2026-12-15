@@ -175,7 +175,7 @@ function EngineCleaning(props: {
       )}
       {disk === null || disk === undefined ? null : (
         <p role={disk.warning ? "alert" : undefined}>
-          {t(disk.warning ? "environments.engineReport.diskWarning" : "environments.engineReport.disk", { mount: disk.mount, percent: Math.round(disk.percent), used: Math.round(disk.usedGb), total: Math.round(disk.totalGb) })}
+          {t(disk.warning ? "environments.engineReport.diskWarning" : "environments.engineReport.disk", { mount: disk.mount, percent: Math.round(disk.percent * 10) / 10, used: Math.round(disk.usedGb), total: Math.round(disk.totalGb) })}
         </p>
       )}
       {diskError === null || diskError === undefined ? null : (

@@ -219,6 +219,16 @@ public sealed class KomodoEngineTests
     }
 
     [Fact]
+    public async Task M2_a_disk_without_a_size_is_an_engine_error_and_not_a_disk_at_zero_percent()
+    {
+        var script = new KomodoScript().Answer("/read/GetSystemStats", "GetServer"); // an object with no disks list
+
+        var failure = await Assert.ThrowsAsync<EngineException>(() => Engine(script).DisksAsync(CancellationToken.None));
+
+        Assert.Equal("Environments.Engine.UnsupportedAnswer", failure.Code);
+    }
+
+    [Fact]
     public async Task Destroy_removes_the_containers_then_the_stack_and_the_clones()
     {
         var script = new KomodoScript()

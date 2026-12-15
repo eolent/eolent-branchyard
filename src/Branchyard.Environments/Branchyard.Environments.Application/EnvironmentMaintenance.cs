@@ -78,7 +78,7 @@ public sealed partial class EnvironmentMaintenance
             var disks = await _engine.DisksAsync(cancellationToken).ConfigureAwait(false);
             var mount = await _configuration.GetDataMountAsync(cancellationToken).ConfigureAwait(false);
             disk = disks.FirstOrDefault(d => string.Equals(d.Mount, mount, StringComparison.Ordinal)) ?? disks.OrderByDescending(static d => d.TotalGb).FirstOrDefault();
-            diskError = disk is null ? "The engine's server reports no disk." : null;
+            diskError = disk is null ? "The engine's server reports no disk." : disk.TotalGb > 0 ? null : "The engine's server reports a disk without a size.";
         }
         catch (EngineException failure)
         {
@@ -94,9 +94,10 @@ public sealed partial class EnvironmentMaintenance
 
         report.PruneError = pruneError;
         report.DiskError = diskError;
-        report.DiskMount = disk?.Mount;
-        report.DiskUsedGb = disk?.UsedGb;
-        report.DiskTotalGb = disk?.TotalGb;
+        var measured = diskError is null ? disk : null;
+        report.DiskMount = measured?.Mount;
+        report.DiskUsedGb = measured?.UsedGb;
+        report.DiskTotalGb = measured?.TotalGb;
         await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
         return report;
     }

@@ -188,7 +188,10 @@ public sealed class KomodoEngine : IEnvironmentEngine
             throw new EngineException("Environments.Engine.UnsupportedAnswer", "Komodo's system stats name no disks.");
         }
 
-        return [.. disks.OfType<JsonObject>().Select(static d => new EngineDisk(KomodoClient.Text(d, "mount") ?? string.Empty, KomodoClient.Number(d, "used_gb"), KomodoClient.Number(d, "total_gb")))];
+        var result = disks.OfType<JsonObject>().Select(static d => new EngineDisk(KomodoClient.Text(d, "mount") ?? string.Empty, KomodoClient.Number(d, "used_gb"), KomodoClient.Number(d, "total_gb"))).ToList();
+
+        // A disk without a size cannot be measured: that is an answer this code does not understand, not a disk at 0 %.
+        return result.Any(static d => d.TotalGb <= 0) ? throw new EngineException("Environments.Engine.UnsupportedAnswer", "Komodo's system stats name a disk without a size.") : result;
     }
 
     private static List<string> NamesUnderPrefix(JsonNode? list, string what)

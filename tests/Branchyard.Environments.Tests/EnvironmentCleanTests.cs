@@ -112,4 +112,19 @@ public sealed class EnvironmentCleanTests
         Assert.Equal("no list", world.Store.Report!.EngineError);
         Assert.Equal(1, world.Engine.Pruned);
     }
+
+    [Fact]
+    [Trait("requirement", "M2")]
+    public async Task M2_a_disk_the_engine_reports_without_a_size_is_a_failed_measure_and_not_a_clean_one()
+    {
+        var world = new World();
+        world.Engine.Disks.Clear();
+        world.Engine.Disks.Add(new EngineDisk("/", 0, 0));
+
+        var report = await world.Maintenance.CleanEngineAsync(CancellationToken.None);
+
+        Assert.Equal("The engine's server reports a disk without a size.", report.DiskError);
+        Assert.Null(report.DiskTotalGb);
+        Assert.Null(report.DiskPercent);
+    }
 }
