@@ -153,6 +153,8 @@ public sealed class KomodoEngineTests
         Assert.False(outcome.Succeeded);
         Assert.Equal("Environments.Engine.DeployFailed", outcome.FailureCode);
         Assert.Contains("did not complete successfully", outcome.FailureText, StringComparison.Ordinal);
+        Assert.NotNull(outcome.LogTail); // PRD D2: the engine's log of the run, every stage, for diagnosis
+        Assert.Contains("(failed)", outcome.LogTail, StringComparison.Ordinal);
         Assert.Equal("6750a1b2c3d4e5f6012345c1", (string?)Assert.Single(script.BodiesOf("/write/UpdateStack"))["id"]);
     }
 

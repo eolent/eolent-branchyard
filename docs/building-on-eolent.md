@@ -195,6 +195,13 @@ Caddy compressed every response, the API's included, and it changes the ETag of 
 - **Decisions:** a redeploy names only what the person changed, so it keeps the others as the API does; the form reuses the create form's `ComponentRef`, so the rules of what can be chosen are in one place; Start still sends no refs.
 - **Gaps:** Start with other refs, moving a component that is on a pull request back to the default branch from the redeploy form (type the default branch by name), and the replacement of a waiting deployment (the API refuses a redeploy behind a waiting one, and the form shows that refusal).
 
+## Entry 24: the environments module, the log tail and the first maintenance job
+
+- **What Eolent gave for free:** the job registration and its manifest entry, the settings module (`Environments.LogRetentionDays`), the migration command and the manifest check.
+- **What we had to write:** `EngineOutcome.LogTail` and `KomodoClient.LogOf` (every stage of the update with its output), the worker storing it redacted and cut (success and failure), `Deployment.LogTail` and `LogTailClearedAt` with their migration, `EnvironmentMaintenance` and the job `Environments.Maintenance` (weekdays 05:00 UTC), the setting, the endpoint that reads a log, and eight tests (the redaction, the cut, the failed case, the clearing by age and by the setting, running again, the tail kept after a destroy, the endpoint with another tenant, the Komodo log).
+- **Decisions:** redact first and cut after, as the rule for the failure summary says; the log is read with the `Read` permission since every secret is its name; a cleared tail is null and says when it was cleared.
+- **Gaps:** the web does not show the log yet, M1 (orphans) and M2 (images and disk) need engine calls that Komodo's client does not have, and a log longer than the column loses its beginning.
+
 ## Fix: every environment with a one-time step showed as degraded
 
 A one-time step (a migration, a seed) exits when it is done, and Komodo counts a stack whose containers are partly running and partly exited as unhealthy, which Branchyard shows as degraded. So every environment with such a step looked broken while it ran fine. The engine now gives Komodo the one-time steps as the stack's ignored services, which leaves them out of the stack's state; Komodo's own documentation describes exactly this case. Ignoring them must not hide a step that failed, and one that nothing waits for would leave the rest running; so when Komodo says running, the engine also reads the containers of the one-time steps and reports degraded if one exited with a code other than 0. The change takes effect at an environment's next deployment.

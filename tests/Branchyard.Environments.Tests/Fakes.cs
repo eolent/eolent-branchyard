@@ -46,6 +46,9 @@ internal sealed class MemoryStore : IEnvironmentStore
     public Task<IReadOnlyList<Deployment>> DeploymentsAsync(Guid environmentId, CancellationToken cancellationToken)
         => Task.FromResult<IReadOnlyList<Deployment>>([.. Deployments.Where(d => d.EnvironmentId == environmentId).OrderByDescending(static d => d.Sequence)]);
 
+    public Task<IReadOnlyList<Deployment>> WithLogTailFinishedBeforeAsync(DateTimeOffset cutoff, CancellationToken cancellationToken)
+        => Task.FromResult<IReadOnlyList<Deployment>>([.. Deployments.Where(d => d.LogTail is not null && d.FinishedAt < cutoff)]);
+
     public Task<IReadOnlyList<Deployment>> UnfinishedAsync(CancellationToken cancellationToken)
         => Task.FromResult<IReadOnlyList<Deployment>>([.. Deployments.Where(static d => d.State is DeploymentStates.Queued or DeploymentStates.Building).OrderBy(static d => d.RequestedAt)]);
 
@@ -163,6 +166,10 @@ internal sealed class Configuration : IEnvironmentsConfiguration
     public int Max { get; set; } = 1;
 
     public Task<int> GetMaxEnvironmentsAsync(CancellationToken cancellationToken) => Task.FromResult(Max);
+
+    public int LogRetentionDays { get; set; } = 7;
+
+    public Task<int> GetLogRetentionDaysAsync(CancellationToken cancellationToken) => Task.FromResult(LogRetentionDays);
 
     public ExpirySettings Expiry { get; set; } = new(3, 10, 3);
 
@@ -339,6 +346,8 @@ internal sealed class World
     public World() => Engine.Log = Database.Calls;
 
     public EnvironmentService Service => new(Store, Unit, new Ids(), Time, Templates, Templates, Sources, Sources, Sources, Configuration, Secrets, Callers, Permissions, Outbox);
+
+    public EnvironmentMaintenance Maintenance => new(Store, Unit, Time, Configuration);
 
     public EnvironmentWorker Worker => new(Store, Unit, Time, Engine, Configuration, Secrets, Database, Outbox, Service);
 }

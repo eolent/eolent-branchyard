@@ -78,6 +78,9 @@ public sealed record DeploymentSlot(
 /// <summary>The limits of the columns (ERD Environment).</summary>
 public static class EnvironmentLimits
 {
+    /// <summary>The longest log tail of a deployment (ERD Deployment.logTail).</summary>
+    public const int LogTail = 64000;
+
     /// <summary>The longest follow notice.</summary>
     public const int FollowNotice = 200;
 

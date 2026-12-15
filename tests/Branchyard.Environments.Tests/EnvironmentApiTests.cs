@@ -175,6 +175,36 @@ public sealed class EnvironmentApiTests
     }
 
     [Fact]
+    public async Task D2_the_log_of_a_deployment_is_read_with_the_read_permission_and_is_not_found_for_another_tenant_or_another_deployment()
+    {
+        await using var host = new EnvironmentsApiHost();
+        var (id, _) = await CreateAsync(host, EnvironmentsApiHost.AdminA, EnvironmentsApiHost.TenantA);
+        await host.WorkAsync(EnvironmentsApiHost.TenantA);
+        using var a = host.Client(EnvironmentsApiHost.AdminA, EnvironmentsApiHost.TenantA);
+        Guid deploymentId;
+        using (var deployments = await a.GetAsync(new Uri($"/api/v1/environments/{id}/deployments", UriKind.Relative)))
+        {
+            deploymentId = (await EnvironmentsApiHost.ReadAsync(deployments)).GetProperty("items")[0].GetProperty("id").GetGuid();
+        }
+
+        var log = new Uri($"/api/v1/environments/{id}/deployments/{deploymentId}/log", UriKind.Relative);
+        using (var read = await a.GetAsync(log))
+        {
+            Assert.Equal(HttpStatusCode.OK, read.StatusCode);
+            Assert.True((await EnvironmentsApiHost.ReadAsync(read)).TryGetProperty("logTail", out _));
+        }
+
+        using (var other = await a.GetAsync(new Uri($"/api/v1/environments/{id}/deployments/{Guid.NewGuid()}/log", UriKind.Relative)))
+        {
+            Assert.Equal(HttpStatusCode.NotFound, other.StatusCode);
+        }
+
+        using var b = host.Client(EnvironmentsApiHost.AdminB, EnvironmentsApiHost.TenantB);
+        using var foreign = await b.GetAsync(log);
+        Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
+    }
+
+    [Fact]
     public async Task Tenant_B_can_neither_read_list_nor_destroy_an_environment_of_tenant_A()
     {
         await using var host = new EnvironmentsApiHost();

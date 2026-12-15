@@ -41,6 +41,9 @@ public interface IEnvironmentStore
     /// <summary>The deployments of all environments that are queued or building, oldest request first, tracked (the queue of PRD D1, D8).</summary>
     Task<IReadOnlyList<Deployment>> UnfinishedAsync(CancellationToken cancellationToken);
 
+    /// <summary>The deployments that still hold a log tail and finished before <paramref name="cutoff"/> (PRD M3).</summary>
+    Task<IReadOnlyList<Deployment>> WithLogTailFinishedBeforeAsync(DateTimeOffset cutoff, CancellationToken cancellationToken);
+
     /// <summary>Starts tracking a new environment; the unit of work saves it.</summary>
     void Add(Environment entity);
 

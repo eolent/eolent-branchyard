@@ -249,6 +249,12 @@ public sealed class Deployment : ITenantScoped, IVersioned
     /// <summary>The engine's error text, secret values replaced by their names (PRD D5).</summary>
     public string? FailureSummary { get; set; }
 
+    /// <summary>The end of the engine's log of this deployment, with every secret value replaced by its name before it was stored (PRD D2, D5); null until it finished, and after <see cref="LogTailClearedAt"/>.</summary>
+    public string? LogTail { get; set; }
+
+    /// <summary>When the maintenance job cleared <see cref="LogTail"/> (PRD M3).</summary>
+    public DateTimeOffset? LogTailClearedAt { get; set; }
+
     /// <summary>The engine's record of the run.</summary>
     public string? EngineUpdateId { get; set; }
 

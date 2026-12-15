@@ -351,6 +351,7 @@ public sealed class EnvironmentWorker
         }
 
         deployment.EngineUpdateId = outcome.EngineUpdateId;
+        deployment.LogTail = outcome.LogTail is { Length: > 0 } log ? GeneratedSecrets.Redact(log, secrets, EnvironmentLimits.LogTail) : null; // PRD D5: redacted before it is stored, then cut to its end
         if (!outcome.Succeeded)
         {
             return await FailAsync(environment, deployment, outcome.FailureCode ?? "Environments.Engine.Failed", outcome.FailureText ?? "The engine reported a failure.", secrets, cancellationToken).ConfigureAwait(false);

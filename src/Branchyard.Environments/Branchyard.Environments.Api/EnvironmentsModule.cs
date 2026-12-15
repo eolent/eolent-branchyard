@@ -32,6 +32,7 @@ public sealed class EnvironmentsModule : EolentModule
         services.TryAddScoped<IEnvironmentSecrets, RecordEnvironmentSecrets>();
         services.TryAddScoped<EnvironmentService>();
         services.TryAddScoped<EnvironmentWorker>();
+        services.TryAddScoped<EnvironmentMaintenance>();
 
         // The engine (module map section 5): Komodo Core over HTTP. Its address is a setting, its key two secret settings. Komodo runs on the same machine or the private network, so the
         // address check of outside services is off: the address is set by an administrator, not by a user.
@@ -49,5 +50,6 @@ public sealed class EnvironmentsModule : EolentModule
         // Secrets of records: the re-encryption jobs walk this column, and the host keeps its key ring (ADR 0026).
         services.AddEolentSecretColumn(EnvironmentSecretColumns.Generated);
         services.AddEolentJob<WorkJob>(WorkJob.Name);
+        services.AddEolentJob<MaintenanceJob>(MaintenanceJob.Name);
     }
 }
