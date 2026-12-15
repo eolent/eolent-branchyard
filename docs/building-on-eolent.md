@@ -193,7 +193,7 @@ Caddy compressed every response, the API's included, and it changes the ETag of 
 - **What Eolent gave for free:** the typed client regenerated from the host's description, `Checkbox` of the kit, `useChange` and `ifMatch` as in the other buttons.
 - **What we had to write:** a pin choice (a checkbox for a pull request, in the create form and the redeploy form), `componentsOf` (one place that turns the choices into the request's components: a component left on its default is not named), the Redeploy form on the detail of a running environment (a row per component of the last deployment, with "keep the current ref, resolved again" as its default, a branch by name, or a pull request), `projectId` in the API's slot so the form can list the open pull requests of each repository, texts in English and Czech, two tests more and the create test extended.
 - **Decisions:** a redeploy names only what the person changed, so it keeps the others as the API does; the form reuses the create form's `ComponentRef`, so the rules of what can be chosen are in one place; Start still sends no refs.
-- **Gaps:** Start with other refs, and the replacement of a waiting deployment (the API refuses a redeploy behind a waiting one, and the form shows that refusal).
+- **Gaps:** Start with other refs, moving a component that is on a pull request back to the default branch from the redeploy form (type the default branch by name), and the replacement of a waiting deployment (the API refuses a redeploy behind a waiting one, and the form shows that refusal).
 
 ## Fix: every environment with a one-time step showed as degraded
 
