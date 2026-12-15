@@ -151,7 +151,7 @@ public sealed class EnvironmentCleanTests
         var report = await world.Maintenance.CleanEngineAsync(CancellationToken.None);
 
         Assert.Equal(0, world.Engine.Pruned);
-        Assert.Equal("Skipped: a deployment was building.", report.PruneError);
+        Assert.Null(report.PruneError); // a deliberate wait is not a failure
         Assert.Null(report.PrunedAt);
         Assert.NotNull(report.DiskUsedGb);
     }

@@ -65,8 +65,8 @@ public sealed partial class EnvironmentMaintenance
         var building = (await _store.UnfinishedAsync(cancellationToken).ConfigureAwait(false)).Any(static d => d.State == DeploymentStates.Building);
         if (building)
         {
-            // The cache a build is using must not be removed under it: the cleaning of the day waits for the next one.
-            pruneError = "Skipped: a deployment was building.";
+            // The cache a build is using must not be removed under it: the cleaning of the day waits for the next one. It is not a failure, so no error is kept: prunedAt keeps the date of the last cleaning.
+            // The check is best effort (a build may start a moment after it; the worst case is that it fetches layers again, since Docker does not remove cache that a running build holds).
         }
         else
         {
