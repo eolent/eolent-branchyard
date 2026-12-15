@@ -131,7 +131,7 @@ public sealed class KomodoEngine : IEnvironmentEngine
             var cloned = await ExecuteAsync(options, "CloneRepo", new JsonObject { ["repo"] = clone.Name }, cancellationToken).ConfigureAwait(false);
             if (KomodoClient.Bool(cloned, "success") != true)
             {
-                return new EngineOutcome(false, "Environments.Engine.CloneFailed", $"The clone of {clone.Name} at {clone.Commit} failed: " + KomodoClient.FailureOf(cloned), KomodoClient.IdOf(cloned));
+                return new EngineOutcome(false, "Environments.Engine.CloneFailed", $"The clone of {clone.Name} at {clone.Commit} failed: " + KomodoClient.FailureOf(cloned), KomodoClient.IdOf(cloned), KomodoClient.LogOf(cloned));
             }
         }
 
@@ -150,8 +150,8 @@ public sealed class KomodoEngine : IEnvironmentEngine
         await UpsertAsync(options, "Stack", deployment.StackName, stack, cancellationToken).ConfigureAwait(false);
         var deployed = await ExecuteAsync(options, "DeployStack", new JsonObject { ["stack"] = deployment.StackName }, cancellationToken).ConfigureAwait(false);
         return KomodoClient.Bool(deployed, "success") == true
-            ? new EngineOutcome(true, null, null, KomodoClient.IdOf(deployed))
-            : new EngineOutcome(false, "Environments.Engine.DeployFailed", "The build or the start failed: " + KomodoClient.FailureOf(deployed), KomodoClient.IdOf(deployed));
+            ? new EngineOutcome(true, null, null, KomodoClient.IdOf(deployed), KomodoClient.LogOf(deployed))
+            : new EngineOutcome(false, "Environments.Engine.DeployFailed", "The build or the start failed: " + KomodoClient.FailureOf(deployed), KomodoClient.IdOf(deployed), KomodoClient.LogOf(deployed));
     }
 
     private static JsonArray OneTimeServices(IReadOnlyList<string> names)

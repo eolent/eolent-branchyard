@@ -229,6 +229,14 @@
       "valueType": "string",
       "scope": "tenant",
       "default": ""
+    },
+    {
+      "name": "Environments.LogRetentionDays",
+      "displayName": "Days a log tail is kept",
+      "description": "How many days after a deployment finished its log tail is kept before the maintenance job clears it. The rest of the deployment stays.",
+      "valueType": "integer",
+      "default": 7,
+      "scope": "tenant"
     }
   ],
   "entities": [
@@ -256,6 +264,22 @@
       },
       "tenancy": "boundTenant",
       "timeout": "PT30M",
+      "retry": {
+        "maxAttempts": 1,
+        "backoff": "PT1M"
+      },
+      "missedRuns": "skip",
+      "runPermission": "Environments.Jobs.Run"
+    },
+    {
+      "name": "Environments.Maintenance",
+      "displayName": "Clear old log tails of deployments",
+      "schedule": {
+        "cron": "0 5 * * 1-5",
+        "timeZone": "UTC"
+      },
+      "tenancy": "boundTenant",
+      "timeout": "PT10M",
       "retry": {
         "maxAttempts": 1,
         "backoff": "PT1M"
@@ -306,6 +330,15 @@
       "method": "GET",
       "path": "/api/v1/environments/{environmentId}/deployments",
       "description": "The deployments of an environment, newest first.",
+      "permission": "Environments.Environments.Read",
+      "tenancy": "tenantScoped",
+      "entity": "Deployment"
+    },
+    {
+      "operationId": "environmentsDeploymentsLog",
+      "method": "GET",
+      "path": "/api/v1/environments/{environmentId}/deployments/{deploymentId}/log",
+      "description": "The end of the engine's log of one deployment, with every secret replaced by its name. It is kept for the days of the setting Environments.LogRetentionDays after the deployment finished and then cleared (logTail is null); it stays after the environment is destroyed. Not found when the deployment is not one of the environment.",
       "permission": "Environments.Environments.Read",
       "tenancy": "tenantScoped",
       "entity": "Deployment"

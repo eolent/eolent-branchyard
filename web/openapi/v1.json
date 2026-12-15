@@ -1929,6 +1929,111 @@
         }
       }
     },
+    "/api/v1/environments/{environmentId}/deployments/{deploymentId}/log": {
+      "get": {
+        "operationId": "environmentsDeploymentsLog",
+        "tags": [
+          "environments"
+        ],
+        "summary": "The end of the engine\u0027s log of one deployment, with every secret replaced by its name. It is kept for the days of the setting Environments.LogRetentionDays after the deployment finished and then cleared (logTail is null); it stays after the environment is destroyed. Not found when the deployment is not one of the environment.",
+        "x-eolent-permission": "Environments.Environments.Read",
+        "x-eolent-tenancy": "tenantScoped",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "environmentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "deploymentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The end of the engine\u0027s log of one deployment, with every secret replaced by its name. It is kept for the days of the setting Environments.LogRetentionDays after the deployment finished and then cleared (logTail is null); it stays after the environment is destroyed. Not found when the deployment is not one of the environment.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "logTail": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "logTailClearedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "logTail",
+                    "logTailClearedAt"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is malformed or fails validation, or a tenant is required.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired credentials.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller lacks the permission, the feature is off, or the tenant is suspended or does not match.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist or is not visible to the caller.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/environments/{environmentId}/destroy": {
       "post": {
         "operationId": "environmentsEnvironmentsDestroy",

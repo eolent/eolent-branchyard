@@ -118,6 +118,30 @@ public sealed class KomodoClient
     public static bool? Bool(JsonNode? node, string property)
         => node is JsonObject item && item[property] is JsonValue value && value.TryGetValue<bool>(out var flag) ? flag : null;
 
+    /// <summary>The log of an update, every stage with its output, in order (PRD D2): what the engine said, for diagnosis. The caller redacts and cuts it.</summary>
+    public static string? LogOf(JsonNode? update)
+    {
+        if (update is not JsonObject item || item["logs"] is not JsonArray logs)
+        {
+            return null;
+        }
+
+        var text = new StringBuilder();
+        foreach (var log in logs.OfType<JsonObject>())
+        {
+            text.Append("== ").Append(Text(log, "stage") ?? "step").Append(Bool(log, "success") == false ? " (failed)" : string.Empty).Append(" ==\n");
+            foreach (var part in new[] { Text(log, "stdout"), Text(log, "stderr") })
+            {
+                if (!string.IsNullOrWhiteSpace(part))
+                {
+                    text.Append(part.TrimEnd()).Append('\n');
+                }
+            }
+        }
+
+        return text.Length == 0 ? null : text.ToString();
+    }
+
     /// <summary>What an update's logs say about a failure: the stages that failed, with their error output, at most <paramref name="maxLength"/> characters.</summary>
     public static string FailureOf(JsonNode? update, int maxLength = 4000)
     {

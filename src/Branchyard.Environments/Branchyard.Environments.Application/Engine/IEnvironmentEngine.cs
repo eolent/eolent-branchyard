@@ -25,7 +25,8 @@ public sealed record EngineDeployment(string StackName, string ComposeText, IRea
 /// <param name="FailureCode">A stable code when it failed.</param>
 /// <param name="FailureText">The engine's error text when it failed (redacted by the caller before it is stored).</param>
 /// <param name="EngineUpdateId">The engine's record of the run that ended it.</param>
-public sealed record EngineOutcome(bool Succeeded, string? FailureCode, string? FailureText, string? EngineUpdateId);
+/// <param name="LogTail">The end of the engine's log of the run (every stage, its output), as the engine gave it; the caller redacts the secrets and cuts it before it is stored (PRD D2, D5).</param>
+public sealed record EngineOutcome(bool Succeeded, string? FailureCode, string? FailureText, string? EngineUpdateId, string? LogTail = null);
 
 /// <summary>A failure to talk to the engine (unreachable, refused, not configured, an answer that cannot be read). The message is for the record; it never holds a credential.</summary>
 public sealed class EngineException : Exception

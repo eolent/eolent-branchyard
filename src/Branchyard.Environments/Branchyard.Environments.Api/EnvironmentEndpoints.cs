@@ -38,6 +38,9 @@ public sealed record DeploymentResponse(
     string? FailureSummary,
     IReadOnlyList<SlotResponse> Slots);
 
+/// <summary>The log tail of a deployment (PRD D2): the end of the engine's log, secrets replaced by their names; null once the maintenance job cleared it.</summary>
+public sealed record DeploymentLogResponse(string? LogTail, DateTimeOffset? LogTailClearedAt);
+
 /// <summary>The preview of an environment (PRD D9). Its secrets are placeholders.</summary>
 public sealed record PreviewResponse(string Compose, string Digest, IReadOnlyList<SlotResponse> Slots);
 
@@ -113,6 +116,10 @@ public static class EnvironmentEndpoints
             .EolentOperation(Module, "environmentsEnvironmentsGet", Tenancy.TenantScoped, "Environment", "One environment with its last deployment and its links.")
             .EmitsETag()
             .Produces<EnvironmentResponse>(StatusCodes.Status200OK);
+        endpoints.MapGet("/api/v1/environments/{environmentId}/deployments/{deploymentId}/log", (Func<string, string, HttpContext, EnvironmentService, Task<IResult>>)DeploymentLogAsync)
+            .RequirePermission("Environments.Environments.Read")
+            .EolentOperation(Module, "environmentsDeploymentsLog", Tenancy.TenantScoped, "Deployment", "The end of the engine's log of one deployment, with every secret replaced by its name. It is kept for the days of the setting Environments.LogRetentionDays after the deployment finished and then cleared (logTail is null); it stays after the environment is destroyed. Not found when the deployment is not one of the environment.")
+            .Produces<DeploymentLogResponse>(StatusCodes.Status200OK);
         endpoints.MapGet("/api/v1/environments/{environmentId}/preview", (Func<string, HttpContext, EnvironmentService, Task<IResult>>)PreviewAsync)
             .RequirePermission("Environments.Preview.Read")
             .EolentOperation(Module, "environmentsEnvironmentsPreview", Tenancy.TenantScoped, "Environment", "The rendering the environment would get if it were deployed now, with the refs resolved again and every secret as a placeholder. Changes nothing. Refused for a destroyed environment (409), when the rendering cannot be made or a ref cannot be resolved (422), or when the code host cannot tell the head of a branch (502).")
@@ -262,6 +269,12 @@ public static class EnvironmentEndpoints
         var deployments = await service.DeploymentsAsync(environment.Id, context.RequestAborted).ConfigureAwait(false);
         context.Response.SetETag(environment);
         return Results.Ok(Show(environment, await service.ClockAsync(context.RequestAborted).ConfigureAwait(false), (deployments.Count > 0 ? deployments[0] : null)));
+    }
+
+    private static async Task<IResult> DeploymentLogAsync(string environmentId, string deploymentId, HttpContext context, EnvironmentService service)
+    {
+        var deployment = await service.DeploymentAsync(ParseId(environmentId), ParseId(deploymentId), context.RequestAborted).ConfigureAwait(false) ?? throw EolentException.NotFound();
+        return Results.Ok(new DeploymentLogResponse(deployment.LogTail, deployment.LogTailClearedAt));
     }
 
     private static async Task<IResult> PreviewAsync(string environmentId, HttpContext context, EnvironmentService service)

@@ -540,6 +540,9 @@ public sealed partial class EnvironmentService : IEnvironmentLookup
     /// <summary>The deployments of an environment, newest first.</summary>
     public Task<IReadOnlyList<Deployment>> DeploymentsAsync(Guid environmentId, CancellationToken cancellationToken) => _store.DeploymentsAsync(environmentId, cancellationToken);
 
+    /// <summary>One deployment of an environment, or null.</summary>
+    public Task<Deployment?> DeploymentAsync(Guid environmentId, Guid deploymentId, CancellationToken cancellationToken) => _store.DeploymentAsync(environmentId, deploymentId, cancellationToken);
+
     /// <summary>A page of environments, newest first.</summary>
     public Task<EnvironmentPage> ListAsync(int limit, EnvironmentPosition? after, bool includeDestroyed, CancellationToken cancellationToken)
         => _store.ListAsync(limit, after, includeDestroyed, cancellationToken);

@@ -21,6 +21,9 @@ public static class EnvironmentsSettings
     /// <summary>The workdays a stopped environment stays before it is destroyed, counted from its last stop (PRD E5). 3 by default.</summary>
     public const string DestroyGraceWorkdays = "Environments.DestroyGraceWorkdays";
 
+    /// <summary>The days a deployment keeps its log tail after it finished (PRD M3). 7 by default.</summary>
+    public const string LogRetentionDays = "Environments.LogRetentionDays";
+
     /// <summary>The most environments that may run at once (PRD D7: the places of the running limit). 1 by default.</summary>
     public const string MaxRunning = "Environments.MaxRunning";
 
@@ -88,6 +91,9 @@ public interface IEnvironmentsConfiguration
     /// <summary>The most environments that may exist at once.</summary>
     Task<int> GetMaxEnvironmentsAsync(CancellationToken cancellationToken);
 
+    /// <summary>The days a deployment keeps its log tail after it finished (PRD M3).</summary>
+    Task<int> GetLogRetentionDaysAsync(CancellationToken cancellationToken);
+
     /// <summary>The most environments that may run at once (the places of PRD D7).</summary>
     Task<int> GetMaxRunningAsync(CancellationToken cancellationToken);
 
@@ -139,6 +145,9 @@ public sealed class SettingsEnvironmentsConfiguration : IEnvironmentsConfigurati
         var value = await _settings.GetAsync<int>(name, null, cancellationToken).ConfigureAwait(false);
         return value > 0 ? value : fallback;
     }
+
+    /// <inheritdoc />
+    public Task<int> GetLogRetentionDaysAsync(CancellationToken cancellationToken) => Positive(EnvironmentsSettings.LogRetentionDays, 7, cancellationToken);
 
     /// <inheritdoc />
     public async Task<int> GetMaxRunningAsync(CancellationToken cancellationToken)
