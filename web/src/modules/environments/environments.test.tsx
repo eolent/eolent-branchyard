@@ -282,7 +282,7 @@ describe("the Environments screen", () => {
         </Providers>,
       );
     showReport();
-    expect(await screen.findByText("The report has not been made yet. It is made every workday morning.")).toBeTruthy();
+    expect(await screen.findByText("The report has not been made yet. It is made once a day, on workdays.")).toBeTruthy();
     cleanup();
 
     report = { ranAt: "2026-12-15T05:00:00Z", engineError: null, onlyInEngine: [{ kind: "stack", name: "by-ghost" }], onlyInRecords: [{ kind: "clone", name: "by-shopa-web", environmentId: "e1" }] };
