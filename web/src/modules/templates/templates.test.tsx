@@ -47,7 +47,7 @@ describe("the Templates screen", () => {
     show(client, all);
     fireEvent.click(await screen.findByRole("button", { name: "New template" }));
     fireEvent.change(await screen.findByLabelText("Name"), { target: { value: " web-shop " } });
-    fireEvent.change(screen.getByLabelText("Host names (one per line)"), { target: { value: "shopa\n\n shopb \n" } });
+    fireEvent.change(screen.getByLabelText("Host names (one per line)"), { target: { value: "ShopA\n\n shopb \n" } });
     fireEvent.click(screen.getByRole("button", { name: "Create the template" }));
     await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
     expect(calls.find((c) => c.method === "POST")?.options?.body).toEqual({ name: "web-shop", description: null, hostNames: ["shopa", "shopb"] });
@@ -109,5 +109,23 @@ describe("the Templates screen", () => {
     fireEvent.click(open[1] as HTMLElement);
     await screen.findByText("A published or retired version cannot be changed.");
     expect(screen.queryByRole("button", { name: "Retire" })).toBeNull();
+  });
+
+  it("offers no new draft on a deactivated template", async () => {
+    const { client } = fakeClient({ ...answers, "GET /api/v1/templates/{templateId}": () => ({ ...template, status: "inactive" }), "GET /api/v1/templates/{templateId}/versions": () => ({ items: [published] }) });
+    show(client, all);
+    fireEvent.click(await screen.findByRole("link", { name: "web-shop" }));
+    await screen.findByText("Version 1 (Published, 0 errors)");
+    expect(screen.queryByRole("button", { name: "Start a draft" })).toBeNull();
+  });
+
+  it("shows the selected template when one is chosen while the create form is open", async () => {
+    const { client } = fakeClient(answers);
+    show(client, all);
+    fireEvent.click(await screen.findByRole("button", { name: "New template" }));
+    await screen.findByLabelText("Host names (one per line)");
+    fireEvent.click(await screen.findByRole("link", { name: "web-shop" }));
+    expect(await screen.findByText("The shop")).toBeTruthy();
+    expect(screen.queryByLabelText("Host names (one per line)")).toBeNull();
   });
 });

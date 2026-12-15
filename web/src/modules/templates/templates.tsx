@@ -35,6 +35,7 @@ export function TemplatesPage(): ReactNode {
           variant="ghost"
           size="sm"
           onSelect={() => {
+            setCreating(false);
             setSelected(template.id);
           }}
         >
@@ -103,7 +104,7 @@ export function TemplatesPage(): ReactNode {
 const linesOf = (text: string): string[] =>
   text
     .split("\n")
-    .map((line) => line.trim())
+    .map((line) => line.trim().toLowerCase()) // a pool holds lower-case names (PRD C1)
     .filter((line) => line !== "");
 
 function NewTemplate(props: { readonly onClose: () => void; readonly onCreated: (id: string) => void }): ReactNode {
@@ -272,7 +273,7 @@ function TemplateDetail(props: { readonly id: string; readonly onChanged: () => 
             );
           })}
         </ul>
-        {items.some((version) => version.state === "draft") ? null : (
+        {!active || items.some((version) => version.state === "draft") ? null : (
           <Allowed permission="Templates.Versions.Edit">
             <StartDraft templateId={row.id} versions={items} onDone={reloadAll} onOpen={setOpenVersion} />
           </Allowed>
@@ -384,7 +385,11 @@ function VersionDetail(props: { readonly id: string; readonly onChanged: () => v
     ask({ title: t(`templates.version.${key}`), detail: t(`templates.confirm.${key}`), confirmLabel: t(`templates.version.${key}`), cancelLabel: t("templates.close"), destructive: key !== "publish" }, () => {
       void change.run(run, { success }).then((ok) => {
         if (ok === undefined) return;
-        if (key === "discard") props.onGone();
+        if (key === "discard") {
+          props.onGone();
+          props.onChanged();
+          return;
+        }
         done();
       });
     });
