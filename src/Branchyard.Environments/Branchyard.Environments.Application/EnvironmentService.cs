@@ -418,9 +418,16 @@ public sealed partial class EnvironmentService : IEnvironmentLookup
     /// The preview of PRD D9: the rendering an environment would get if it were deployed now (its slots resolved anew as a redeploy would, the settings as they are), with every secret as a placeholder, so
     /// it can be read by whoever holds the permission. It changes nothing: no deployment, no database, no clone, no write.
     /// </summary>
-    public async Task<EnvironmentPreview> PreviewAsync(Environment environment, CancellationToken cancellationToken)
+    public Task<EnvironmentPreview> PreviewAsync(Environment environment, CancellationToken cancellationToken) => PreviewAsync(environment, null, cancellationToken);
+
+    /// <summary>
+    /// The preview with other refs (PRD D9, L5): as <see cref="PreviewAsync(Environment, CancellationToken)"/>, but the components named in <paramref name="components"/> take the ref asked for (a branch, or a pull request that follows or is pinned),
+    /// exactly as a redeploy would resolve them, so a person sees the rendering before deploying it. Nothing is stored.
+    /// </summary>
+    public async Task<EnvironmentPreview> PreviewAsync(Environment environment, IReadOnlyList<ComponentChoice>? components, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(environment);
+        new RedeployEnvironmentValidator().Validate(new RedeployEnvironment(components)).ThrowIfInvalid();
         if (environment.WantedState == WantedStates.Destroyed)
         {
             throw EolentException.Of("Environments.Environments.Destroyed", 409);
@@ -428,7 +435,7 @@ public sealed partial class EnvironmentService : IEnvironmentLookup
 
         var definition = DefinitionOf(environment);
         var deployments = await _store.DeploymentsAsync(environment.Id, cancellationToken).ConfigureAwait(false);
-        var slots = await ResolveAsync(definition, [], deployments.Count > 0 ? SlotsOf(deployments[0]) : [], cancellationToken).ConfigureAwait(false);
+        var slots = await ResolveAsync(definition, components ?? [], deployments.Count > 0 ? SlotsOf(deployments[0]) : [], cancellationToken).ConfigureAwait(false);
         var proxy = await _configuration.GetProxyAsync(cancellationToken).ConfigureAwait(false);
         var cloneRoot = (await _configuration.GetCloneRootAsync(cancellationToken).ConfigureAwait(false)).TrimEnd('/');
         var directories = slots.ToDictionary(static s => s.Component, s => cloneRoot + "/" + CloneName(environment, s.Component), StringComparer.Ordinal);

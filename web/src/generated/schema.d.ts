@@ -181,7 +181,8 @@ export interface paths {
         /** The rendering the environment would get if it were deployed now, with the refs resolved again and every secret as a placeholder. Changes nothing. Refused for a destroyed environment (409), when the rendering cannot be made or a ref cannot be resolved (422), or when the code host cannot tell the head of a branch (502). */
         get: operations["environmentsEnvironmentsPreview"];
         put?: never;
-        post?: never;
+        /** The rendering the environment would get if it were redeployed with these refs (a branch, or a pull request that follows or is pinned; a component that is not listed keeps the ref of the last deployment, resolved again), with every secret as a placeholder. A POST because it takes a body; it changes nothing and stores nothing. Refused for a destroyed environment (409), when the rendering cannot be made or a ref cannot be resolved (422), or when the code host cannot tell the head of a branch (502). */
+        post: operations["environmentsEnvironmentsPreviewWith"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2312,6 +2313,121 @@ export interface operations {
                 };
             };
             /** @description The rendering the environment would get if it were deployed now, with the refs resolved again and every secret as a placeholder. Changes nothing. Refused for a destroyed environment (409), when the rendering cannot be made or a ref cannot be resolved (422), or when the code host cannot tell the head of a branch (502). */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    environmentsEnvironmentsPreviewWith: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    components: {
+                        component: string;
+                        /** Format: uuid */
+                        pullRequestId: string | null;
+                        branch: string | null;
+                        /** @default null */
+                        pinned?: boolean | null;
+                    }[] | null;
+                };
+            };
+        };
+        responses: {
+            /** @description The rendering the environment would get if it were redeployed with these refs (a branch, or a pull request that follows or is pinned; a component that is not listed keeps the ref of the last deployment, resolved again), with every secret as a placeholder. A POST because it takes a body; it changes nothing and stores nothing. Refused for a destroyed environment (409), when the rendering cannot be made or a ref cannot be resolved (422), or when the code host cannot tell the head of a branch (502). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        compose: string;
+                        digest: string;
+                        slots: {
+                            component: string;
+                            refKind: string;
+                            projectKey: string;
+                            branch: string;
+                            commit: string;
+                            /** Format: uuid */
+                            pullRequestId: string | null;
+                            pullRequestNumber: number | null;
+                            pullRequestTitle: string | null;
+                            pinned: boolean;
+                            /** Format: uuid */
+                            projectId: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description The request is malformed or fails validation, or a tenant is required. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Missing, invalid or expired credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller lacks the permission, the feature is off, or the tenant is suspended or does not match. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The resource does not exist or is not visible to the caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The rendering the environment would get if it were redeployed with these refs (a branch, or a pull request that follows or is pinned; a component that is not listed keeps the ref of the last deployment, resolved again), with every secret as a placeholder. A POST because it takes a body; it changes nothing and stores nothing. Refused for a destroyed environment (409), when the rendering cannot be made or a ref cannot be resolved (422), or when the code host cannot tell the head of a branch (502). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The rendering the environment would get if it were redeployed with these refs (a branch, or a pull request that follows or is pinned; a component that is not listed keeps the ref of the last deployment, resolved again), with every secret as a placeholder. A POST because it takes a body; it changes nothing and stores nothing. Refused for a destroyed environment (409), when the rendering cannot be made or a ref cannot be resolved (422), or when the code host cannot tell the head of a branch (502). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The rendering the environment would get if it were redeployed with these refs (a branch, or a pull request that follows or is pinned; a component that is not listed keeps the ref of the last deployment, resolved again), with every secret as a placeholder. A POST because it takes a body; it changes nothing and stores nothing. Refused for a destroyed environment (409), when the rendering cannot be made or a ref cannot be resolved (422), or when the code host cannot tell the head of a branch (502). */
             502: {
                 headers: {
                     [name: string]: unknown;

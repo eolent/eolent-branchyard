@@ -235,7 +235,14 @@ Caddy compressed every response, the API's included, and it changes the ETag of 
 - **What Eolent gave for free:** the Start operation already took a list of components (follow mode, entry 21), and the typed client had it.
 - **What we had to write:** the redeploy form became `RefsForm` with a mode (`redeploy` or `start`), a second button "Start with other refs" on a stopped environment that opens it, the title and the success text of each mode, texts in English and Czech, and one test (the path and the body).
 - **Decisions:** the plain Start stays as it was (one click, the refs of the last deployment resolved again); the form is the same as the redeploy's, so the rules of what can be chosen, the pin and the blank-branch guard are in one place.
-- **Gaps:** the preview does not take other refs, and a start that waits for a place shows its refs only after the deployment is stored.
+- **Gaps:** a start that waits for a place shows its refs only after the deployment is stored.
+
+## Entry 30: the preview with other refs
+
+- **What Eolent gave for free:** the redeploy request type and its validator, the typed client, the form of entry 23.
+- **What we had to write:** `EnvironmentService.PreviewAsync` with the components of a redeploy (the same validator and the same `ResolveAsync` as a redeploy, so the preview is what would be deployed), `POST /api/v1/environments/{id}/preview` (a read with a body: permission `Environments.Preview.Read`, nothing stored), the third mode `preview` of `RefsForm` that hands the chosen refs to the preview instead of a deployment, a button to go back to the preview of now, texts in English and Czech, and tests (a branch previewed equals the redeploy that follows, an invalid choice refused, the endpoint with another tenant and without the permission, the page).
+- **Decisions:** the existing `GET` stays for the preview of now; the new operation is a `POST` only because it takes a body.
+- **Gaps:** a preview is of a running or stopped environment's last refs only, and the page does not show what differs from the deployed rendering.
 
 ## Fix: every environment with a one-time step showed as degraded
 

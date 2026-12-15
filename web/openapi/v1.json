@@ -3209,6 +3209,240 @@
             }
           }
         }
+      },
+      "post": {
+        "operationId": "environmentsEnvironmentsPreviewWith",
+        "tags": [
+          "environments"
+        ],
+        "summary": "The rendering the environment would get if it were redeployed with these refs (a branch, or a pull request that follows or is pinned; a component that is not listed keeps the ref of the last deployment, resolved again), with every secret as a placeholder. A POST because it takes a body; it changes nothing and stores nothing. Refused for a destroyed environment (409), when the rendering cannot be made or a ref cannot be resolved (422), or when the code host cannot tell the head of a branch (502).",
+        "x-eolent-permission": "Environments.Preview.Read",
+        "x-eolent-tenancy": "tenantScoped",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "environmentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "components": {
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "component": {
+                          "type": "string"
+                        },
+                        "pullRequestId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uuid"
+                        },
+                        "branch": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "pinned": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ],
+                          "default": null
+                        }
+                      },
+                      "required": [
+                        "component",
+                        "pullRequestId",
+                        "branch"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "components"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The rendering the environment would get if it were redeployed with these refs (a branch, or a pull request that follows or is pinned; a component that is not listed keeps the ref of the last deployment, resolved again), with every secret as a placeholder. A POST because it takes a body; it changes nothing and stores nothing. Refused for a destroyed environment (409), when the rendering cannot be made or a ref cannot be resolved (422), or when the code host cannot tell the head of a branch (502).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "compose": {
+                      "type": "string"
+                    },
+                    "digest": {
+                      "type": "string"
+                    },
+                    "slots": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "component": {
+                            "type": "string"
+                          },
+                          "refKind": {
+                            "type": "string"
+                          },
+                          "projectKey": {
+                            "type": "string"
+                          },
+                          "branch": {
+                            "type": "string"
+                          },
+                          "commit": {
+                            "type": "string"
+                          },
+                          "pullRequestId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "uuid"
+                          },
+                          "pullRequestNumber": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "pullRequestTitle": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "pinned": {
+                            "type": "boolean"
+                          },
+                          "projectId": {
+                            "type": "string",
+                            "format": "uuid"
+                          }
+                        },
+                        "required": [
+                          "component",
+                          "refKind",
+                          "projectKey",
+                          "branch",
+                          "commit",
+                          "pullRequestId",
+                          "pullRequestNumber",
+                          "pullRequestTitle",
+                          "pinned",
+                          "projectId"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "compose",
+                    "digest",
+                    "slots"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is malformed or fails validation, or a tenant is required.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired credentials.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller lacks the permission, the feature is off, or the tenant is suspended or does not match.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist or is not visible to the caller.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The rendering the environment would get if it were redeployed with these refs (a branch, or a pull request that follows or is pinned; a component that is not listed keeps the ref of the last deployment, resolved again), with every secret as a placeholder. A POST because it takes a body; it changes nothing and stores nothing. Refused for a destroyed environment (409), when the rendering cannot be made or a ref cannot be resolved (422), or when the code host cannot tell the head of a branch (502).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The rendering the environment would get if it were redeployed with these refs (a branch, or a pull request that follows or is pinned; a component that is not listed keeps the ref of the last deployment, resolved again), with every secret as a placeholder. A POST because it takes a body; it changes nothing and stores nothing. Refused for a destroyed environment (409), when the rendering cannot be made or a ref cannot be resolved (422), or when the code host cannot tell the head of a branch (502).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The rendering the environment would get if it were redeployed with these refs (a branch, or a pull request that follows or is pinned; a component that is not listed keeps the ref of the last deployment, resolved again), with every secret as a placeholder. A POST because it takes a body; it changes nothing and stores nothing. Refused for a destroyed environment (409), when the rendering cannot be made or a ref cannot be resolved (422), or when the code host cannot tell the head of a branch (502).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/environments/{environmentId}/redeploy": {

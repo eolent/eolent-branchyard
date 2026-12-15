@@ -181,6 +181,31 @@ describe("the Environments screen", () => {
     expect(calls.find((c) => c.method === "POST")?.path).toBe("/api/v1/environments/{environmentId}/start");
   });
 
+  it("previews with another branch for one component, without deploying, and goes back to the preview of now", async () => {
+    const { client, calls } = fakeClient({
+      ...answers,
+      "GET /api/v1/environments/{environmentId}/preview": () => ({ compose: "services:\n  now: {}", digest: "d".repeat(64), slots: deployment.slots }),
+      "POST /api/v1/environments/{environmentId}/preview": () => ({ compose: "services:\n  other: {}", digest: "e".repeat(64), slots: deployment.slots }),
+    });
+    show(client, all);
+    fireEvent.click(await screen.findByRole("link", { name: "Cart review" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Preview" }));
+    expect((await screen.findByLabelText("Rendered Compose file")).textContent).toContain("now");
+
+    fireEvent.click(screen.getByRole("button", { name: "Preview with other refs" }));
+    fireEvent.change(await screen.findByRole("combobox", { name: "Branch of api" }), { target: { value: "branch" } });
+    fireEvent.change(screen.getByLabelText("Branch name of api"), { target: { value: "feature/y" } });
+    fireEvent.click(screen.getByRole("button", { name: "Show the preview" }));
+    await waitFor(() => expect((screen.getByLabelText("Rendered Compose file").textContent ?? "").includes("other")).toBe(true));
+    const post = calls.find((c) => c.method === "POST");
+    expect(post?.path).toBe("/api/v1/environments/{environmentId}/preview");
+    expect(post?.options?.body).toEqual({ components: [{ component: "api", pullRequestId: null, branch: "feature/y", pinned: null }] });
+    expect(calls.filter((c) => c.method === "POST")).toHaveLength(1); // nothing was deployed
+
+    fireEvent.click(screen.getByRole("button", { name: "Preview of now" }));
+    await waitFor(() => expect((screen.getByLabelText("Rendered Compose file").textContent ?? "").includes("now")).toBe(true));
+  });
+
   it("starts a stopped environment with another branch for one component", async () => {
     const stoppedEnvironment = { ...environment, wantedState: "stopped", observedState: "stopped", queuePosition: null };
     const { client, calls } = fakeClient({

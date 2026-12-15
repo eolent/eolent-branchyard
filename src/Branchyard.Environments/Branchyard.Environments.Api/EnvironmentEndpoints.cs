@@ -155,6 +155,14 @@ public static class EnvironmentEndpoints
             .RequirePermission("Environments.Environments.Read")
             .EolentOperation(Module, "environmentsDeploymentsList", Tenancy.TenantScoped, "Deployment", "The deployments of an environment, newest first.")
             .Produces<DeploymentListResponse>(StatusCodes.Status200OK);
+        endpoints.MapPost("/api/v1/environments/{environmentId}/preview", (Func<string, HttpContext, EnvironmentService, Task<IResult>>)PreviewWithAsync)
+            .RequirePermission("Environments.Preview.Read")
+            .EolentOperation(Module, "environmentsEnvironmentsPreviewWith", Tenancy.TenantScoped, "Environment", "The rendering the environment would get if it were redeployed with these refs (a branch, or a pull request that follows or is pinned; a component that is not listed keeps the ref of the last deployment, resolved again), with every secret as a placeholder. A POST because it takes a body; it changes nothing and stores nothing. Refused for a destroyed environment (409), when the rendering cannot be made or a ref cannot be resolved (422), or when the code host cannot tell the head of a branch (502).")
+            .Accepts<RedeployEnvironment>("application/json")
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
+            .ProducesProblem(StatusCodes.Status502BadGateway)
+            .Produces<PreviewResponse>(StatusCodes.Status200OK);
         endpoints.MapPost("/api/v1/environments/{environmentId}/redeploy", (Func<string, HttpContext, EnvironmentService, Task<IResult>>)RedeployAsync)
             .RequirePermission("Environments.Environments.ChangeOwn")
             .EolentOperation(Module, "environmentsEnvironmentsRedeploy", Tenancy.TenantScoped, "Environment", "Queue another deployment, with the refs of the last one resolved again or with other ones. Refused while one waits or after a destroy (409), or when a ref cannot be resolved (422).")
@@ -327,6 +335,14 @@ public static class EnvironmentEndpoints
     {
         var environment = await service.GetRequiredAsync(ParseId(environmentId), context.RequestAborted).ConfigureAwait(false);
         var preview = await service.PreviewAsync(environment, context.RequestAborted).ConfigureAwait(false);
+        return Results.Ok(new PreviewResponse(preview.Compose, preview.Digest, [.. preview.Slots.Select(static s => new SlotResponse(s.Component, s.RefKind, s.ProjectKey, s.Branch, s.Commit, s.PullRequestId, s.PullRequestNumber, s.PullRequestTitle, s.Pinned, s.ProjectId))]));
+    }
+
+    private static async Task<IResult> PreviewWithAsync(string environmentId, HttpContext context, EnvironmentService service)
+    {
+        var environment = await service.GetRequiredAsync(ParseId(environmentId), context.RequestAborted).ConfigureAwait(false);
+        var request = await context.Request.ReadFromJsonAsync<RedeployEnvironment>(context.RequestAborted).ConfigureAwait(false) ?? new RedeployEnvironment(null);
+        var preview = await service.PreviewAsync(environment, request.Components, context.RequestAborted).ConfigureAwait(false);
         return Results.Ok(new PreviewResponse(preview.Compose, preview.Digest, [.. preview.Slots.Select(static s => new SlotResponse(s.Component, s.RefKind, s.ProjectKey, s.Branch, s.Commit, s.PullRequestId, s.PullRequestNumber, s.PullRequestTitle, s.Pinned, s.ProjectId))]));
     }
 
