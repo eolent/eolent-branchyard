@@ -128,4 +128,34 @@ describe("the Templates screen", () => {
     expect(await screen.findByText("The shop")).toBeTruthy();
     expect(screen.queryByLabelText("Host names (one per line)")).toBeNull();
   });
+
+  it("deactivates the open template with its version, and offers Reactivate on an inactive one", async () => {
+    const { client, calls } = fakeClient({ ...answers, "POST /api/v1/templates/{templateId}/deactivate": () => ({ ...template, status: "inactive" }) });
+    show(client, all);
+    fireEvent.click(await screen.findByRole("link", { name: "web-shop" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Deactivate" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
+    const post = calls.find((c) => c.method === "POST");
+    expect(post?.path).toBe("/api/v1/templates/{templateId}/deactivate");
+    expect((post?.options?.headers as Record<string, string>)["If-Match"]).toBe('"v2"');
+    cleanup();
+    const inactive = fakeClient({ ...answers, "GET /api/v1/templates/{templateId}": () => ({ ...template, status: "inactive" }) });
+    show(inactive.client, all);
+    fireEvent.click(await screen.findByRole("link", { name: "web-shop" }));
+    expect(await screen.findByRole("button", { name: "Reactivate" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Deactivate" })).toBeNull();
+  });
+
+  it("publishes a draft without errors after asking", async () => {
+    const clean = { ...draftVersion, errorCount: 0, errors: [] };
+    const { client, calls } = fakeClient({ ...answers, "GET /api/v1/template-versions/{versionId}": () => clean, "POST /api/v1/template-versions/{versionId}/publish": () => publishedVersion });
+    show(client, all);
+    fireEvent.click(await screen.findByRole("link", { name: "web-shop" }));
+    const open = await screen.findAllByRole("button", { name: "Open" });
+    fireEvent.click(open[0] as HTMLElement);
+    fireEvent.click(await screen.findByRole("button", { name: "Publish" }));
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Publish" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
+    expect(calls.find((c) => c.method === "POST")?.path).toBe("/api/v1/template-versions/{versionId}/publish");
+  });
 });

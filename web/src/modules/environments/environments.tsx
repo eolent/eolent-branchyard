@@ -1,110 +1,442 @@
-// The Environments screen: the list of environments, the form that deploys a new one from a published template version (a branch or an open pull request per built component), and the detail of one
-// with its state, its last deployment, the error text of a failure and Destroy.
-import { useState } from "react";
+// The Environments screen: the list of environments (a list page of the kit), the form that deploys a new one from a published template version (a branch or an open pull request per built component),
+// and the open environment as a record section with its state, last deployment, error text of a failure, Destroy, links, log, preview, redeploy, stop, start and extend. The report on the engine is its own page.
+import { useCallback, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { ifMatch } from "@eolent/api-client";
 import { Allowed } from "@eolent/core/react";
-import { ProblemAlert, RecordLink, useAsk, useCreateRequest, useDate, useGridLabels, useSelectedRecord, useT } from "@eolent/shell";
-import { useChange, useList, useResource } from "@eolent/shell/data";
-import { Badge, Button, Checkbox, DataGrid, Detail, DetailList, EmptyState, FormField, Input, LoadMore, Page, Section, Select, Spinner, Stack, Toolbar } from "@eolent/ui";
-import type { GridColumn } from "@eolent/ui";
+import type { RecordAction, RelatedPart } from "@eolent/shell";
+import { ProblemAlert, RecordLink, RecordSection, declaredColumns, useCreateRequest, useDate, useListPage, useT } from "@eolent/shell";
+import type { FieldSpec } from "@eolent/shell/forms";
+import { useChange, useResource } from "@eolent/shell/data";
+import { Badge, Button, Detail, DetailList, Dialog, EmptyState, Link, Page, Section, Select, Spinner, Stack, Text, Toolbar } from "@eolent/ui";
 import { useAppClient } from "../../client-context.tsx";
-import { Preformatted } from "../preformatted.tsx";
+import type { operations } from "../../generated/schema.d.ts";
+import { lists } from "../../generated/lists.ts";
+import { NewEnvironment, RefsForm } from "./environments-forms.tsx";
+import type { PreviewComponents } from "./environments-forms.tsx";
+import { EngineCleaning, EngineReportLists, ErrorText, LogPanel, PreviewPanel, RefsList } from "./environments-panels.tsx";
+
+type Row = operations["environmentsEnvironmentsList"]["responses"][200]["content"]["application/json"]["items"][number];
+type Environment = operations["environmentsEnvironmentsGet"]["responses"][200]["content"]["application/json"];
+/** The environment as the screen shows it: what the API sent and the texts that are made of several of its properties. */
+type EnvironmentRecord = Environment & {
+  readonly templateLabel: string;
+  readonly expiresLabel: string;
+  readonly queueLabel: string;
+  readonly followLabel: string;
+};
 
 /** The states the API uses; an unknown one is shown as it is. */
-const knownStates = new Set(["unknown", "creating", "running", "degraded", "stopped", "failed", "destroyed", "queued", "building", "succeeded", "cancelled"]);
+const knownStates = ["unknown", "creating", "running", "degraded", "stopped", "failed", "destroyed", "queued", "building", "succeeded", "cancelled"] as const;
+const knownStateSet: ReadonlySet<string> = new Set(knownStates);
 
 function stateLabel(t: (key: string) => string, state: string): string {
-  return knownStates.has(state) ? t(`environments.state.${state}`) : state;
+  return knownStateSet.has(state) ? t(`environments.state.${state}`) : state;
 }
 
-/** The environments: a list, the New environment form, and the detail of the selected one (`/environments/<id>`). */
+/** Whether the environment is on its way to a state (a deployment in progress, a stop, a start or a destroy that has not finished): it is then read again on a timer. */
+function isMoving(environment: Environment): boolean {
+  const last = environment.lastDeployment;
+  return (
+    environment.observedState === "creating" ||
+    (last !== undefined && last !== null && (last.state === "queued" || last.state === "building")) ||
+    (environment.wantedState === "stopped" && environment.observedState !== "stopped") ||
+    (environment.wantedState === "destroyed" && environment.observedState !== "destroyed")
+  );
+}
+
+/** The environments: a list, the New environment form, and the open environment (`/environments/<id>`). */
 export function EnvironmentsPage(): ReactNode {
   const t = useT();
   const client = useAppClient();
   const date = useDate();
-  const labels = useGridLabels();
-  const [selected, setSelected] = useSelectedRecord("/environments");
   const [creating, setCreating] = useState(false);
   useCreateRequest(() => {
     setCreating(true);
   });
-  const list = useList((cursor, signal) => client.get("/api/v1/environments", { query: { limit: 25, ...(cursor === undefined ? {} : { cursor }) }, signal }), [client]);
-  type Row = (typeof list.items)[number];
-  const columns: GridColumn<Row>[] = [
-    {
-      id: "name",
-      header: t("environments.field.name"),
-      hideable: false,
-      cell: (environment) => (
-        <RecordLink
-          base="/environments"
-          id={environment.id}
-          variant="ghost"
-          size="sm"
-          onSelect={() => {
-            setSelected(environment.id);
+  const declared = lists["/api/v1/environments"];
+  const columns = useCallback(
+    (open: (id: string) => void) =>
+      declaredColumns<Row>(declared, [
+        {
+          id: "name",
+          header: t("environments.field.name"),
+          hideable: false,
+          cell: (environment) => (
+            <RecordLink
+              base="/environments"
+              id={environment.id}
+              variant="ghost"
+              size="sm"
+              onSelect={() => {
+                open(environment.id);
+              }}
+            >
+              {environment.name}
+            </RecordLink>
+          ),
+        },
+        { id: "hostName", header: t("environments.field.hostName"), cell: (environment) => environment.hostName },
+        { id: "template", header: t("environments.field.template"), cell: (environment) => `${environment.templateName} v${String(environment.templateVersionNumber)}` },
+        { id: "state", header: t("environments.field.state"), cell: (environment) => <Badge>{stateLabel(t, environment.observedState)}</Badge> },
+        { id: "createdAt", header: t("environments.field.created"), cell: (environment) => date(environment.createdAt) },
+      ]),
+    [declared, t, date],
+  );
+  // The toolbar is given before the page exists, so its Reload reads the page's own reload through a ref.
+  const reloadRef = useRef<() => void>(() => undefined);
+  const newButton = (
+    <Allowed permission="Environments.Environments.Create">
+      <Button
+        onClick={() => {
+          setCreating(true);
+        }}
+      >
+        {t("environments.new")}
+      </Button>
+    </Allowed>
+  );
+  const page = useListPage<Row, (typeof declared.sortable)[number], (typeof declared.filterable)[number]>({
+    title: t("environments.title"),
+    sortable: declared.sortable,
+    filterable: declared.filterable,
+    base: "/environments",
+    deps: [client],
+    load: (query, signal) =>
+      client.get("/api/v1/environments", {
+        query: { limit: 25, ...(query.cursor === undefined ? {} : { cursor: query.cursor }) },
+        sort: query.sort,
+        signal,
+      }),
+    columns,
+    getRowId: (environment) => environment.id,
+    empty: { none: t("environments.none"), action: newButton },
+    actions: newButton,
+    toolbar: (
+      <Button
+        variant="outline"
+        onClick={() => {
+          reloadRef.current();
+        }}
+      >
+        {t("environments.reload")}
+      </Button>
+    ),
+    detail: (id, close, controls) => <EnvironmentDetail id={id} onChanged={controls.reload} onClose={close} />,
+    dialogs: (controls) =>
+      creating ? (
+        <Dialog
+          open
+          title={t("environments.new")}
+          onClose={() => {
+            setCreating(false);
           }}
         >
-          {environment.name}
-        </RecordLink>
-      ),
+          <NewEnvironment
+            onCreated={(id) => {
+              setCreating(false);
+              controls.setSelected(id);
+              controls.reload();
+            }}
+          />
+        </Dialog>
+      ) : null,
+  });
+  reloadRef.current = page.reload;
+  return page.element;
+}
+
+/** The fields of the read view: the state is the badge beside the name. */
+function useEnvironmentFields(): readonly FieldSpec[] {
+  const t = useT();
+  return useMemo(
+    () => [
+      {
+        name: "observedState",
+        label: t("environments.field.state"),
+        readOnly: true,
+        display: "badge",
+        options: knownStates.map((state) => ({ value: state, label: t(`environments.state.${state}`) })),
+        tones: { running: "success", failed: "destructive", degraded: "destructive" },
+      },
+      { name: "hostName", label: t("environments.field.hostName"), readOnly: true },
+      { name: "templateLabel", label: t("environments.field.template"), readOnly: true },
+      { name: "expiresLabel", label: t("environments.field.expires"), readOnly: true },
+      { name: "destroyAt", label: t("environments.field.destroyAt"), readOnly: true, display: "date" },
+      { name: "queueLabel", label: t("environments.field.queue"), readOnly: true },
+      { name: "observedAt", label: t("environments.field.observedAt"), readOnly: true, display: "date" },
+      { name: "observationNote", label: t("environments.field.note"), readOnly: true },
+      { name: "followLabel", label: t("environments.field.followNotice"), readOnly: true, wide: true },
+      { name: "createdAt", label: t("environments.field.created"), readOnly: true, display: "date" },
+      { name: "destroyedAt", label: t("environments.field.destroyed"), readOnly: true, display: "date" },
+    ],
+    [t],
+  );
+}
+
+/** One environment: its state, links, last deployment with the error text of a failure, and its actions. */
+function EnvironmentDetail(props: { readonly id: string; readonly onChanged: () => void; readonly onClose: () => void }): ReactNode {
+  const t = useT();
+  const client = useAppClient();
+  const date = useDate();
+  const fields = useEnvironmentFields();
+  const load = (signal: AbortSignal): Promise<EnvironmentRecord> =>
+    client.get("/api/v1/environments/{environmentId}", { path: { environmentId: props.id }, signal }).then((environment) => ({
+      ...environment,
+      templateLabel: `${environment.templateName} v${String(environment.templateVersionNumber)}`,
+      expiresLabel: environment.wantedState === "running" ? `${date(environment.expiresAt)} (${t("environments.workdaysLeft", { count: environment.workdaysLeft })})` : "",
+      queueLabel: environment.queuePosition === null || environment.queuePosition === undefined ? "" : t("environments.queuePosition", { position: environment.queuePosition }),
+      followLabel: environment.followNotice === null || environment.followNotice === undefined ? "" : t("environments.followNotice", { notice: environment.followNotice }),
+    }));
+  const lifecycle = (path: "stop" | "start", body: Record<string, unknown> | undefined, success: string): RecordAction<EnvironmentRecord> => ({
+    id: path,
+    label: t(`environments.${path}`),
+    permission: "Environments.Environments.ChangeOwn",
+    shown: (environment) => environment.wantedState === (path === "stop" ? "running" : "stopped"),
+    success,
+    run: (environment) =>
+      client.post(`/api/v1/environments/{environmentId}/${path}` as "/api/v1/environments/{environmentId}/stop", {
+        path: { environmentId: environment.id },
+        headers: { "If-Match": ifMatch(environment) },
+        ...(body === undefined ? {} : { body }),
+      } as never),
+  });
+  const actions: readonly RecordAction<EnvironmentRecord>[] = [
+    lifecycle("stop", undefined, t("environments.stopRequested")),
+    lifecycle("start", {}, t("environments.startRequested")),
+    {
+      id: "destroy",
+      label: t("environments.destroy"),
+      permission: "Environments.Environments.ChangeOwn",
+      shown: (environment) => environment.wantedState !== "destroyed",
+      success: t("environments.destroyRequested"),
+      ask: (environment) => ({ title: t("environments.destroy.title", { name: environment.name }), detail: t("environments.destroy.detail"), confirmLabel: t("environments.destroy") }),
+      run: (environment) =>
+        client.post("/api/v1/environments/{environmentId}/destroy", {
+          path: { environmentId: environment.id },
+          headers: { "If-Match": ifMatch(environment) },
+        }),
     },
-    { id: "hostName", header: t("environments.field.hostName"), cell: (environment) => environment.hostName },
-    { id: "template", header: t("environments.field.template"), cell: (environment) => `${environment.templateName} v${String(environment.templateVersionNumber)}` },
-    { id: "state", header: t("environments.field.state"), cell: (environment) => <Badge>{stateLabel(t, environment.observedState)}</Badge> },
-    { id: "created", header: t("environments.field.created"), cell: (environment) => date(environment.createdAt) },
   ];
-  const detail = creating ? (
-    <NewEnvironment
-      onClose={() => {
-        setCreating(false);
-      }}
-      onCreated={(id) => {
-        setCreating(false);
-        list.reload();
-        setSelected(id);
-      }}
-    />
-  ) : selected === undefined ? null : (
-    <EnvironmentDetail
-      key={selected}
-      id={selected}
-      onChanged={list.reload}
-      onClose={() => {
-        setSelected(undefined);
-      }}
+  const related: readonly RelatedPart<EnvironmentRecord>[] = [
+    { id: "extend", permission: "Environments.Environments.ChangeOwn", render: (environment, changed) => (environment.wantedState === "running" ? <ExtendPart environment={environment} onChanged={changed} /> : null) },
+    { id: "refs", permission: "Environments.Environments.ChangeOwn", render: (environment, changed) => <RefsPart environment={environment} onChanged={changed} /> },
+    { id: "preview", permission: "Environments.Preview.Read", render: (environment) => (environment.wantedState === "destroyed" ? null : <PreviewPart environment={environment} />) },
+    { id: "links", permission: "Environments.Environments.Read", render: (environment) => <LinksPart environment={environment} /> },
+    { id: "lastDeployment", permission: "Environments.Environments.Read", render: (environment) => <LastDeployment environment={environment} /> },
+  ];
+  return (
+    <RecordSection<EnvironmentRecord>
+      load={load}
+      title={(environment) => environment.name}
+      fields={fields}
+      stateField="observedState"
+      actions={actions}
+      related={related}
+      moving={isMoving}
+      onChanged={props.onChanged}
+      onClose={props.onClose}
     />
   );
+}
+
+/** Extend the environment by 1, 2, 3 or 5 workdays. */
+function ExtendPart(props: { readonly environment: EnvironmentRecord; readonly onChanged: () => void }): ReactNode {
+  const t = useT();
+  const client = useAppClient();
+  const change = useChange();
+  const [extendBy, setExtendBy] = useState(3);
   return (
-    <Page title={t("environments.title")} detail={detail}>
-      <Toolbar>
-        <Allowed permission="Environments.Environments.Create">
+    <Stack>
+      <Stack direction="horizontal">
+        <Select
+          aria-label={t("environments.extendBy")}
+          value={String(extendBy)}
+          onChange={(event) => {
+            setExtendBy(Number(event.target.value));
+          }}
+        >
+          {[1, 2, 3, 5].map((days) => (
+            <option key={days} value={String(days)}>
+              {t("environments.workdays", { count: days })}
+            </option>
+          ))}
+        </Select>
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={change.pending}
+          onClick={() => {
+            void change
+              .run(
+                () =>
+                  client.post("/api/v1/environments/{environmentId}/extend", {
+                    path: { environmentId: props.environment.id },
+                    headers: { "If-Match": ifMatch(props.environment) },
+                    body: { workdays: extendBy },
+                  }),
+                { success: t("environments.extended") },
+              )
+              .then((done) => {
+                if (done !== undefined) props.onChanged();
+              });
+          }}
+        >
+          {t("environments.extend")}
+        </Button>
+      </Stack>
+      {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
+    </Stack>
+  );
+}
+
+/** Redeploy (a running environment) or Start (a stopped one) with other refs. */
+function RefsPart(props: { readonly environment: EnvironmentRecord; readonly onChanged: () => void }): ReactNode {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const environment = props.environment;
+  const last = environment.lastDeployment;
+  const mode = environment.wantedState === "running" ? "redeploy" : environment.wantedState === "stopped" ? "start" : undefined;
+  if (mode === undefined || last === undefined || last === null) {
+    return null;
+  }
+  return (
+    <Stack>
+      <Stack direction="horizontal">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            setOpen(!open);
+          }}
+        >
+          {t(mode === "redeploy" ? "environments.redeploy" : "environments.startWith")}
+        </Button>
+      </Stack>
+      {open ? (
+        <RefsForm
+          mode={mode}
+          environment={environment}
+          slots={last.slots}
+          onDone={() => {
+            setOpen(false);
+            props.onChanged();
+          }}
+        />
+      ) : null}
+    </Stack>
+  );
+}
+
+/** The preview of what the environment would get now, and with other refs (a person who may change the environment). */
+function PreviewPart(props: { readonly environment: EnvironmentRecord }): ReactNode {
+  const t = useT();
+  const [previewing, setPreviewing] = useState(false);
+  const [choosingRefs, setChoosingRefs] = useState(false);
+  const [previewRefs, setPreviewRefs] = useState<PreviewComponents | null>(null);
+  const environment = props.environment;
+  const last = environment.lastDeployment;
+  return (
+    <Stack>
+      <Stack direction="horizontal">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            setPreviewing(!previewing);
+            setPreviewRefs(null); // a preview that is opened again is the one of now, never a stale one with other refs
+            setChoosingRefs(false);
+          }}
+        >
+          {t(previewing ? "environments.preview.hide" : "environments.preview")}
+        </Button>
+        {previewing && last !== undefined && last !== null ? (
+          <Allowed permission="Environments.Environments.ChangeOwn">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setChoosingRefs(!choosingRefs);
+              }}
+            >
+              {t("environments.previewWith")}
+            </Button>
+          </Allowed>
+        ) : null}
+        {previewing && previewRefs !== null ? (
           <Button
+            variant="outline"
+            size="sm"
             onClick={() => {
-              setSelected(undefined);
-              setCreating(true);
+              setPreviewRefs(null);
+              setChoosingRefs(false);
             }}
           >
-            {t("environments.new")}
+            {t("environments.previewNow")}
           </Button>
-        </Allowed>
-        <Button variant="outline" onClick={list.reload}>
-          {t("environments.reload")}
-        </Button>
-      </Toolbar>
-      {list.problem === undefined ? null : <ProblemAlert problem={list.problem} onRetry={list.reload} />}
-      <DataGrid
-        columns={columns}
-        rows={list.items}
-        getRowId={(environment) => environment.id}
-        labels={labels}
-        selectedId={selected}
-        loading={list.loading}
-        empty={list.problem === undefined ? <EmptyState>{t("environments.none")}</EmptyState> : undefined}
-      />
-      <LoadMore hasMore={list.hasMore} loading={list.loading} onMore={list.more} label={t("environments.more")} loadingLabel={t("shell.loading")} />
-    </Page>
+        ) : null}
+      </Stack>
+      {choosingRefs && previewing && last !== undefined && last !== null ? (
+        <RefsForm
+          mode="preview"
+          environment={environment}
+          slots={last.slots}
+          onPreview={(components) => {
+            setPreviewRefs(components);
+            setChoosingRefs(false);
+          }}
+          onDone={() => {
+            setChoosingRefs(false);
+          }}
+        />
+      ) : null}
+      {previewing ? <PreviewPanel id={environment.id} version={environment.version} components={previewRefs} /> : null}
+    </Stack>
+  );
+}
+
+/** The links of a running environment, one per exposed component. */
+function LinksPart(props: { readonly environment: EnvironmentRecord }): ReactNode {
+  const t = useT();
+  const { links, wantedState } = props.environment;
+  if (links === undefined || links === null || links.length === 0 || wantedState === "destroyed") {
+    return null;
+  }
+  return (
+    <Stack as="ul" gap="sm" aria-label={t("environments.links")}>
+      {links.map((link) => (
+        <li key={link.component}>
+          <Link href={link.url} target="_blank" rel="noopener noreferrer">
+            {`${link.component}: ${link.url}`}
+          </Link>
+        </li>
+      ))}
+    </Stack>
+  );
+}
+
+/** The last deployment: its state and times, its refs, its log and the error text of a failure. */
+function LastDeployment(props: { readonly environment: EnvironmentRecord }): ReactNode {
+  const t = useT();
+  const date = useDate();
+  const environment = props.environment;
+  const last = environment.lastDeployment;
+  if (last === undefined || last === null) {
+    return null;
+  }
+  return (
+    <Section level={3} title={t("environments.lastDeployment", { sequence: last.sequence })}>
+      <DetailList>
+        <Detail label={t("environments.field.state")}>
+          <Badge>{stateLabel(t, last.state)}</Badge>
+        </Detail>
+        <Detail label={t("environments.field.requested")}>{date(last.requestedAt)}</Detail>
+        <Detail label={t("environments.field.finished")}>{date(last.finishedAt)}</Detail>
+      </DetailList>
+      <RefsList slots={last.slots} />
+      <LogPanel environmentId={environment.id} deploymentId={last.id} version={last.finishedAt ?? last.state} />
+      {last.failureSummary === null || last.failureSummary === undefined ? null : <ErrorText title={last.failureCode ?? ""} value={last.failureSummary} />}
+    </Section>
   );
 }
 
@@ -121,20 +453,16 @@ export function EngineReportPage(): ReactNode {
     body = <ProblemAlert problem={result.problem} onRetry={reload} />;
   } else {
     const report = result.value;
+    const failed = report.engineError !== null && report.engineError !== undefined;
     body = (
       <Stack>
         {report.ranAt === null || report.ranAt === undefined ? (
           <EmptyState>{t("environments.engineReport.never")}</EmptyState>
         ) : (
           <>
-          <p>{t("environments.engineReport.ranAt", { date: date(report.ranAt) })}</p>
-          {report.engineError === null || report.engineError === undefined ? null : (
-            <div role="alert">
-              <strong>{t("environments.engineReport.error")}</strong>
-              <Preformatted value={report.engineError} />
-            </div>
-          )}
-          {report.engineError === null || report.engineError === undefined ? <EngineReportLists report={report} /> : <p>{t("environments.engineReport.unknown")}</p>}
+            <Text>{t("environments.engineReport.ranAt", { date: date(report.ranAt) })}</Text>
+            {failed ? <ErrorText title={t("environments.engineReport.error")} value={report.engineError ?? ""} /> : null}
+            {failed ? <Text>{t("environments.engineReport.unknown")}</Text> : <EngineReportLists report={report} />}
           </>
         )}
         <EngineCleaning report={report} />
@@ -150,740 +478,5 @@ export function EngineReportPage(): ReactNode {
       </Toolbar>
       {body}
     </Page>
-  );
-}
-
-/** The cleaning of the engine and the use of its data disk (PRD M2): when unused images and the build cache were last removed, and a warning when the disk is over 80 % full. */
-function EngineCleaning(props: {
-  readonly report: {
-    readonly prunedAt?: string | null;
-    readonly pruneError?: string | null;
-    readonly disk?: { readonly mount: string; readonly usedGb: number; readonly totalGb: number; readonly percent: number; readonly warning: boolean } | null;
-    readonly diskError?: string | null;
-  };
-}): ReactNode {
-  const t = useT();
-  const date = useDate();
-  const { prunedAt, pruneError, disk, diskError } = props.report;
-  return (
-    <Section title={t("environments.engineReport.cleaning")}>
-      <p>{prunedAt === null || prunedAt === undefined ? t("environments.engineReport.neverPruned") : t("environments.engineReport.pruned", { date: date(prunedAt) })}</p>
-      {pruneError === null || pruneError === undefined ? null : (
-        <div role="alert">
-          <strong>{t("environments.engineReport.pruneError")}</strong>
-          <Preformatted value={pruneError} />
-        </div>
-      )}
-      {disk === null || disk === undefined ? null : (
-        <p role={disk.warning ? "alert" : undefined}>
-          {t(disk.warning ? "environments.engineReport.diskWarning" : "environments.engineReport.disk", { mount: disk.mount, percent: Math.round(disk.percent * 10) / 10, used: Math.round(disk.usedGb), total: Math.round(disk.totalGb) })}
-        </p>
-      )}
-      {diskError === null || diskError === undefined ? null : (
-        <div role="alert">
-          <strong>{t("environments.engineReport.diskError")}</strong>
-          <Preformatted value={diskError} />
-        </div>
-      )}
-    </Section>
-  );
-}
-
-function EngineReportLists(props: { readonly report: { readonly onlyInEngine: readonly { readonly kind: string; readonly name: string }[]; readonly onlyInRecords: readonly { readonly kind: string; readonly name: string; readonly environmentId: string }[] } }): ReactNode {
-  const t = useT();
-  const report = props.report;
-  return (
-    <>
-          <Section title={t("environments.engineReport.onlyInEngine")}>
-            <p>{t("environments.engineReport.onlyInEngineNote")}</p>
-            {report.onlyInEngine.length === 0 ? (
-              <p>{t("environments.engineReport.noneFound")}</p>
-            ) : (
-              <ul aria-label={t("environments.engineReport.onlyInEngine")}>
-                {report.onlyInEngine.map((item) => (
-                  <li key={`${item.kind}:${item.name}`}>{`${item.kind}: ${item.name}`}</li>
-                ))}
-              </ul>
-            )}
-          </Section>
-          <Section title={t("environments.engineReport.onlyInRecords")}>
-            <p>{t("environments.engineReport.onlyInRecordsNote")}</p>
-            {report.onlyInRecords.length === 0 ? (
-              <p>{t("environments.engineReport.noneFound")}</p>
-            ) : (
-              <ul aria-label={t("environments.engineReport.onlyInRecords")}>
-                {report.onlyInRecords.map((item) => (
-                  <li key={`${item.kind}:${item.name}`}>
-                    {`${item.kind}: ${item.name} `}
-                    <RecordLink base="/environments" id={item.environmentId} variant="ghost" size="sm">
-                      {t("environments.engineReport.open")}
-                    </RecordLink>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Section>
-    </>
-  );
-}
-
-/** What is chosen for one built component: its default branch, a typed branch, or an open pull request. */
-interface Choice {
-  readonly kind: "default" | "branch" | "pullRequest";
-  readonly branch: string;
-  readonly pullRequestId: string;
-  /** For a pull request: keep the commit it has now instead of following its head (PRD L4). */
-  readonly pinned: boolean;
-}
-
-const defaultChoice: Choice = { kind: "default", branch: "", pullRequestId: "", pinned: false };
-
-/** A branch by name that has no name yet: the request would carry an empty ref, so the form does not send it. */
-function hasBlankBranch(choice: Choice): boolean {
-  return choice.kind === "branch" && choice.branch.trim() === "";
-}
-
-/** The components of a request from the choices: a component left on its default is not listed (a redeploy then keeps its ref, a create runs the default branch). */
-function componentsOf(choices: readonly (readonly [string, Choice])[]): { component: string; pullRequestId: string | null; branch: string | null; pinned: boolean | null }[] {
-  return choices
-    .filter(([, choice]) => choice.kind !== "default")
-    .map(([component, choice]) =>
-      choice.kind === "pullRequest"
-        ? { component, pullRequestId: choice.pullRequestId, branch: null, pinned: choice.pinned }
-        : { component, pullRequestId: null, branch: choice.branch.trim(), pinned: null },
-    );
-}
-
-/** The Deploy form: a published template version, a host name (or the first free one) and a ref per built component. */
-function NewEnvironment(props: { readonly onClose: () => void; readonly onCreated: (id: string) => void }): ReactNode {
-  const t = useT();
-  const client = useAppClient();
-  const change = useChange();
-  const options = useResource((signal) => client.get("/api/v1/environment-options", { signal }), [client]);
-  const [name, setName] = useState("");
-  const [versionId, setVersionId] = useState("");
-  const [hostName, setHostName] = useState("");
-  const [choices, setChoices] = useState<Readonly<Record<string, Choice>>>({});
-  if (options.result.state === "loading") {
-    return <Spinner label={t("shell.loading")} />;
-  }
-  if (options.result.state === "failed") {
-    return <ProblemAlert problem={options.result.problem} onRetry={options.reload} />;
-  }
-  const offered = options.result.value.items;
-  const version = offered.find((option) => option.versionId === versionId) ?? offered[0];
-  const built = version === undefined ? [] : version.components.filter((component) => component.kind === "build");
-  const choiceOf = (component: string): Choice => choices[component] ?? defaultChoice;
-  const setChoice = (component: string, choice: Partial<Choice>): void => {
-    setChoices((all) => ({ ...all, [component]: { ...(all[component] ?? defaultChoice), ...choice } }));
-  };
-  const close = (
-    <Button variant="outline" size="sm" onClick={props.onClose}>
-      {t("environments.close")}
-    </Button>
-  );
-  if (version === undefined) {
-    return (
-      <Section title={t("environments.new")} actions={close}>
-        <EmptyState>{t("environments.noVersions")}</EmptyState>
-      </Section>
-    );
-  }
-  const components = componentsOf(built.map((component) => [component.name, choiceOf(component.name)] as const));
-  return (
-    <Section title={t("environments.new")} actions={close}>
-      <form
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          void change
-            .run(
-              (idempotencyKey) =>
-                client.post("/api/v1/environments", {
-                  body: { name: name.trim(), templateVersionId: version.versionId, hostName: hostName === "" ? null : hostName, components },
-                  headers: { "Idempotency-Key": idempotencyKey },
-                }),
-              { create: true, success: t("environments.deployed") },
-            )
-            .then((created) => {
-              if (created !== undefined) props.onCreated(created.id);
-            });
-        }}
-      >
-        <Stack>
-          <FormField htmlFor="env-name" label={t("environments.field.name")} error={change.fields.name}>
-            <Input
-              id="env-name"
-              value={name}
-              maxLength={100}
-              required
-              onChange={(event) => {
-                setName(event.target.value);
-              }}
-            />
-          </FormField>
-          <FormField htmlFor="env-version" label={t("environments.field.template")}>
-            <Select
-              id="env-version"
-              value={version.versionId}
-              onChange={(event) => {
-                setVersionId(event.target.value);
-                setHostName("");
-                setChoices({});
-              }}
-            >
-              {offered.map((option) => (
-                <option key={option.versionId} value={option.versionId}>
-                  {`${option.templateName} v${String(option.versionNumber)}`}
-                </option>
-              ))}
-            </Select>
-          </FormField>
-          <FormField htmlFor="env-host" label={t("environments.field.hostName")} error={change.fields.hostName}>
-            <Select
-              id="env-host"
-              value={hostName}
-              onChange={(event) => {
-                setHostName(event.target.value);
-              }}
-            >
-              <option value="">{t("environments.firstFree")}</option>
-              {version.freeHostNames.map((host) => (
-                <option key={host} value={host}>
-                  {host}
-                </option>
-              ))}
-            </Select>
-          </FormField>
-          {built.map((component) => (
-            <ComponentRef
-              key={`${version.versionId}-${component.name}`}
-              name={component.name}
-              projectId={component.projectId ?? ""}
-              defaultLabel={t("environments.defaultBranch", { branch: component.defaultBranch ?? "" })}
-              choice={choiceOf(component.name)}
-              onChange={(choice) => {
-                setChoice(component.name, choice);
-              }}
-            />
-          ))}
-          {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
-          <Button type="submit" disabled={change.pending || name.trim() === "" || built.some((component) => hasBlankBranch(choiceOf(component.name)))}>
-            {t(change.pending ? "environments.deploying" : "environments.deploy")}
-          </Button>
-        </Stack>
-      </form>
-    </Section>
-  );
-}
-
-/** The ref of one built component: the default branch, a branch typed by name, or one of the open pull requests the sources module lists for its project. */
-function ComponentRef(props: {
-  readonly name: string;
-  readonly projectId: string;
-  readonly defaultLabel: string;
-  /** The pull request the slot has now and whether it is pinned (a redeploy form): choosing the same pull request again keeps its pin. */
-  readonly current?: { readonly pullRequestId: string | null | undefined; readonly pinned: boolean };
-  readonly choice: Choice;
-  readonly onChange: (choice: Partial<Choice>) => void;
-}): ReactNode {
-  const t = useT();
-  const client = useAppClient();
-  const pullRequests = useResource(
-    (signal) => client.get("/api/v1/pull-requests", { query: { limit: 100 }, filter: { state: "open", projectId: props.projectId }, signal }),
-    [client, props.projectId],
-  );
-  const open = pullRequests.result.state === "done" ? pullRequests.result.value.items.filter((pullRequest) => !pullRequest.isFromFork) : [];
-  const id = `env-ref-${props.name}`;
-  const value = props.choice.kind === "pullRequest" ? `pr:${props.choice.pullRequestId}` : props.choice.kind;
-  return (
-    <FormField htmlFor={id} label={t("environments.component", { component: props.name })}>
-      <Stack direction="horizontal">
-        <Select
-          id={id}
-          value={value}
-          onChange={(event) => {
-            const chosen = event.target.value;
-            if (chosen.startsWith("pr:")) props.onChange({ kind: "pullRequest", pullRequestId: chosen.slice(3), pinned: props.current?.pullRequestId === chosen.slice(3) ? props.current.pinned : props.choice.pinned });
-            else props.onChange({ kind: chosen === "branch" ? "branch" : "default", pinned: false });
-          }}
-        >
-          <option value="default">{props.defaultLabel}</option>
-          <option value="branch">{t("environments.typedBranch")}</option>
-          {open.map((pullRequest) => (
-            <option key={pullRequest.id} value={`pr:${pullRequest.id}`}>
-              {`#${String(pullRequest.number)} ${pullRequest.title} (${pullRequest.sourceBranch})`}
-            </option>
-          ))}
-        </Select>
-        {props.choice.kind === "pullRequest" ? (
-          <label>
-            <Checkbox
-              checked={props.choice.pinned}
-              onChange={(event) => {
-                props.onChange({ pinned: event.target.checked });
-              }}
-            />
-            {t("environments.pin")}
-          </label>
-        ) : null}
-        {props.choice.kind === "branch" ? (
-          <Input
-            aria-label={t("environments.branchOf", { component: props.name })}
-            value={props.choice.branch}
-            maxLength={255}
-            onChange={(event) => {
-              props.onChange({ branch: event.target.value });
-            }}
-          />
-        ) : null}
-      </Stack>
-    </FormField>
-  );
-}
-
-/** One environment: its state, links, last deployment with the error text of a failure, and Destroy. */
-function EnvironmentDetail(props: { readonly id: string; readonly onChanged: () => void; readonly onClose: () => void }): ReactNode {
-  const t = useT();
-  const client = useAppClient();
-  const date = useDate();
-  const change = useChange();
-  const [ask, dialog] = useAsk();
-  const [extendBy, setExtendBy] = useState(3);
-  const [previewing, setPreviewing] = useState(false);
-  const [choosingRefs, setChoosingRefs] = useState(false);
-  const [previewRefs, setPreviewRefs] = useState<PreviewComponents | null>(null);
-  const [redeploying, setRedeploying] = useState(false);
-  const [starting, setStarting] = useState(false);
-  const { result, reload } = useResource((signal) => client.get("/api/v1/environments/{environmentId}", { path: { environmentId: props.id }, signal }), [client, props.id]);
-  if (result.state === "loading") {
-    return <Spinner label={t("shell.loading")} />;
-  }
-  if (result.state === "failed") {
-    return <ProblemAlert problem={result.problem} onRetry={reload} />;
-  }
-  const environment = result.value;
-  const last = environment.lastDeployment;
-  const rows: readonly (readonly [string, string])[] = [
-    [t("environments.field.state"), stateLabel(t, environment.observedState)],
-    [t("environments.field.hostName"), environment.hostName],
-    [t("environments.field.template"), `${environment.templateName} v${String(environment.templateVersionNumber)}`],
-    [t("environments.field.expires"), environment.wantedState === "running" ? `${date(environment.expiresAt)} (${t("environments.workdaysLeft", { count: environment.workdaysLeft })})` : ""],
-    [t("environments.field.destroyAt"), date(environment.destroyAt)],
-    [t("environments.field.queue"), environment.queuePosition === null || environment.queuePosition === undefined ? "" : t("environments.queuePosition", { position: environment.queuePosition })],
-    [t("environments.field.observedAt"), date(environment.observedAt)],
-    [t("environments.field.note"), environment.observationNote ?? ""],
-    [t("environments.field.followNotice"), environment.followNotice === null || environment.followNotice === undefined ? "" : t("environments.followNotice", { notice: environment.followNotice })],
-    [t("environments.field.created"), date(environment.createdAt)],
-    [t("environments.field.destroyed"), date(environment.destroyedAt)],
-  ];
-  const destroying = environment.wantedState === "destroyed";
-  const running = environment.wantedState === "running";
-  const stopped = environment.wantedState === "stopped";
-  const lifecycle = (path: "stop" | "start" | "extend", body: Record<string, unknown> | undefined, success: string): void => {
-    void change
-      .run(
-        () =>
-          client.post(`/api/v1/environments/{environmentId}/${path}` as "/api/v1/environments/{environmentId}/stop", {
-            path: { environmentId: environment.id },
-            headers: { "If-Match": ifMatch(environment) },
-            ...(body === undefined ? {} : { body }),
-          } as never),
-        { success },
-      )
-      .then((done) => {
-        if (done === undefined) return;
-        reload();
-        props.onChanged();
-      });
-  };
-  return (
-    <Section
-      title={environment.name}
-      actions={
-        <Stack direction="horizontal">
-          <Button variant="outline" size="sm" onClick={reload}>
-            {t("environments.reload")}
-          </Button>
-          {destroying ? null : (
-            <Allowed permission="Environments.Preview.Read">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  setPreviewing(!previewing);
-                  setPreviewRefs(null); // a preview that is opened again is the one of now, never a stale one with other refs
-                  setChoosingRefs(false);
-                }}
-              >
-                {t(previewing ? "environments.preview.hide" : "environments.preview")}
-              </Button>
-            </Allowed>
-          )}
-          {running ? (
-            <Allowed permission="Environments.Environments.ChangeOwn">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={change.pending}
-                onClick={() => {
-                  setRedeploying(!redeploying);
-                }}
-              >
-                {t("environments.redeploy")}
-              </Button>
-              <Select
-                aria-label={t("environments.extendBy")}
-                value={String(extendBy)}
-                onChange={(event) => {
-                  setExtendBy(Number(event.target.value));
-                }}
-              >
-                {[1, 2, 3, 5].map((days) => (
-                  <option key={days} value={String(days)}>
-                    {t("environments.workdays", { count: days })}
-                  </option>
-                ))}
-              </Select>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={change.pending}
-                onClick={() => {
-                  lifecycle("extend", { workdays: extendBy }, t("environments.extended"));
-                }}
-              >
-                {t("environments.extend")}
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={change.pending}
-                onClick={() => {
-                  lifecycle("stop", undefined, t("environments.stopRequested"));
-                }}
-              >
-                {t("environments.stop")}
-              </Button>
-            </Allowed>
-          ) : null}
-          {stopped ? (
-            <Allowed permission="Environments.Environments.ChangeOwn">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={change.pending}
-                onClick={() => {
-                  lifecycle("start", {}, t("environments.startRequested"));
-                }}
-              >
-                {t("environments.start")}
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={change.pending}
-                onClick={() => {
-                  setStarting(!starting);
-                }}
-              >
-                {t("environments.startWith")}
-              </Button>
-            </Allowed>
-          ) : null}
-          {destroying ? null : (
-            <Allowed permission="Environments.Environments.ChangeOwn">
-              <Button
-                variant="destructive"
-                size="sm"
-                disabled={change.pending}
-                onClick={() => {
-                  ask(
-                    {
-                      title: t("environments.destroy.title", { name: environment.name }),
-                      detail: t("environments.destroy.detail"),
-                      confirmLabel: t("environments.destroy"),
-                      cancelLabel: t("environments.cancel"),
-                      destructive: true,
-                    },
-                    () => {
-                      void change
-                        .run(
-                          () =>
-                            client.post("/api/v1/environments/{environmentId}/destroy", {
-                              path: { environmentId: environment.id },
-                              headers: { "If-Match": ifMatch(environment) },
-                            }),
-                          { success: t("environments.destroyRequested") },
-                        )
-                        .then((done) => {
-                          if (done === undefined) return;
-                          reload();
-                          props.onChanged();
-                        });
-                    },
-                  );
-                }}
-              >
-                {t("environments.destroy")}
-              </Button>
-            </Allowed>
-          )}
-          <Button variant="outline" size="sm" onClick={props.onClose}>
-            {t("environments.close")}
-          </Button>
-        </Stack>
-      }
-    >
-      {dialog}
-      {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
-      {redeploying && running && last !== undefined && last !== null ? (
-        <RefsForm
-          mode="redeploy"
-          environment={environment}
-          slots={last.slots}
-          onDone={() => {
-            setRedeploying(false);
-            reload();
-            props.onChanged();
-          }}
-        />
-      ) : null}
-      {starting && stopped && last !== undefined && last !== null ? (
-        <RefsForm
-          mode="start"
-          environment={environment}
-          slots={last.slots}
-          onDone={() => {
-            setStarting(false);
-            reload();
-            props.onChanged();
-          }}
-        />
-      ) : null}
-      {previewing && !destroying && last !== undefined && last !== null ? (
-        <Stack direction="horizontal">
-          <Allowed permission="Environments.Environments.ChangeOwn">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setChoosingRefs(!choosingRefs);
-              }}
-            >
-              {t("environments.previewWith")}
-            </Button>
-          </Allowed>
-          {previewRefs === null ? null : (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setPreviewRefs(null);
-                setChoosingRefs(false);
-              }}
-            >
-              {t("environments.previewNow")}
-            </Button>
-          )}
-        </Stack>
-      ) : null}
-      {choosingRefs && previewing && !destroying && last !== undefined && last !== null ? (
-        <RefsForm
-          mode="preview"
-          environment={environment}
-          slots={last.slots}
-          onPreview={(components) => {
-            setPreviewRefs(components);
-            setChoosingRefs(false);
-          }}
-          onDone={() => {
-            setChoosingRefs(false);
-          }}
-        />
-      ) : null}
-      {previewing && !destroying ? <PreviewPanel id={environment.id} version={environment.version} components={previewRefs} /> : null}
-      <DetailList>
-        {rows.map(([label, value]) => (
-          <Detail key={label} label={label}>
-            {value}
-          </Detail>
-        ))}
-      </DetailList>
-      {environment.links === undefined || environment.links === null || environment.links.length === 0 || destroying ? null : (
-        <ul aria-label={t("environments.links")}>
-          {environment.links.map((link) => (
-            <li key={link.component}>
-              <a href={link.url} target="_blank" rel="noopener noreferrer">
-                {`${link.component}: ${link.url}`}
-              </a>
-            </li>
-          ))}
-        </ul>
-      )}
-      {last === undefined || last === null ? null : (
-        <Section title={t("environments.lastDeployment", { sequence: last.sequence })}>
-          <DetailList>
-            <Detail label={t("environments.field.state")}>
-              <Badge>{stateLabel(t, last.state)}</Badge>
-            </Detail>
-            <Detail label={t("environments.field.requested")}>{date(last.requestedAt)}</Detail>
-            <Detail label={t("environments.field.finished")}>{date(last.finishedAt)}</Detail>
-          </DetailList>
-          <ul aria-label={t("environments.refs")}>
-            {last.slots.map((slot) => (
-              <li key={slot.component}>
-                {`${slot.component}: ${slot.pullRequestNumber === null || slot.pullRequestNumber === undefined ? slot.branch : `#${String(slot.pullRequestNumber)} (${slot.branch})`} @ ${slot.commit.slice(0, 12)}`}
-              </li>
-            ))}
-          </ul>
-          <LogPanel environmentId={environment.id} deploymentId={last.id} version={last.finishedAt ?? last.state} />
-          {last.failureSummary === null || last.failureSummary === undefined ? null : (
-            <div role="alert">
-              <strong>{last.failureCode ?? ""}</strong>
-              <Preformatted value={last.failureSummary} />
-            </div>
-          )}
-        </Section>
-      )}
-    </Section>
-  );
-}
-
-/** The log of a deployment (PRD D2): the end of what the engine said, secrets shown by their names. Read when opened; it is gone after the retention days (PRD M3). */
-function LogPanel(props: { readonly environmentId: string; readonly deploymentId: string; readonly version: string }): ReactNode {
-  const t = useT();
-  const date = useDate();
-  const [open, setOpen] = useState(false);
-  return (
-    <div>
-      <Button variant="outline" size="sm" onClick={() => setOpen(!open)}>
-        {t(open ? "environments.log.hide" : "environments.log")}
-      </Button>
-      {open ? <LogText {...props} date={date} /> : null}
-    </div>
-  );
-}
-
-function LogText(props: { readonly environmentId: string; readonly deploymentId: string; readonly version: string; readonly date: (value: string | null | undefined) => string }): ReactNode {
-  const t = useT();
-  const client = useAppClient();
-  const { result, reload } = useResource(
-    (signal) => client.get("/api/v1/environments/{environmentId}/deployments/{deploymentId}/log", { path: { environmentId: props.environmentId, deploymentId: props.deploymentId }, signal }),
-    [client, props.environmentId, props.deploymentId, props.version],
-  );
-  if (result.state === "loading") {
-    return <Spinner label={t("shell.loading")} />;
-  }
-  if (result.state === "failed") {
-    return <ProblemAlert problem={result.problem} onRetry={reload} />;
-  }
-  const log = result.value;
-  if (log.logTail === null || log.logTail === undefined) {
-    return <p>{log.logTailClearedAt === null || log.logTailClearedAt === undefined ? t("environments.log.none") : t("environments.log.cleared", { date: props.date(log.logTailClearedAt) })}</p>;
-  }
-  return (
-    <Preformatted label={t("environments.log")} value={log.logTail} />
-  );
-}
-
-/** The refs a preview is asked for: the components of a redeploy request. */
-type PreviewComponents = { component: string; pullRequestId: string | null; branch: string | null; pinned: boolean | null }[];
-
-/** The preview (PRD D9): the rendering the environment would get if it were deployed now, with the refs resolved again and every secret as a placeholder. It changes nothing. */
-function PreviewPanel(props: { readonly id: string; readonly version: string; readonly components: PreviewComponents | null }): ReactNode {
-  const t = useT();
-  const client = useAppClient();
-  const components = props.components;
-  const { result, reload } = useResource(
-    (signal) =>
-      components === null
-        ? client.get("/api/v1/environments/{environmentId}/preview", { path: { environmentId: props.id }, signal })
-        : client.post("/api/v1/environments/{environmentId}/preview", { path: { environmentId: props.id }, body: { components }, signal }),
-    [client, props.id, props.version, JSON.stringify(components)],
-  );
-  if (result.state === "loading") {
-    return <Spinner label={t("shell.loading")} />;
-  }
-  if (result.state === "failed") {
-    return <ProblemAlert problem={result.problem} onRetry={reload} />;
-  }
-  const preview = result.value;
-  return (
-    <Section title={t("environments.preview.title")}>
-      <p>{t("environments.preview.note")}</p>
-      <Button variant="outline" size="sm" onClick={reload}>
-        {t("environments.reload")}
-      </Button>
-      <ul aria-label={t("environments.refs")}>
-        {preview.slots.map((slot) => (
-          <li key={slot.component}>{`${slot.component}: ${slot.pullRequestNumber === null || slot.pullRequestNumber === undefined ? slot.branch : `#${String(slot.pullRequestNumber)} (${slot.branch})`} @ ${slot.commit.slice(0, 12)}`}</li>
-        ))}
-      </ul>
-      <Preformatted label={t("environments.preview.compose")} value={preview.compose} />
-    </Section>
-  );
-}
-
-/** Redeploy (PRD L5) or Start (PRD E6) with other refs: another deployment, with the refs of the last one resolved again, or with other ones chosen here (a branch, or a pull request that follows or is pinned). */
-function RefsForm(props: {
-  readonly mode: "redeploy" | "start" | "preview";
-  /** Preview mode: the chosen refs go to the preview instead of to a deployment. */
-  readonly onPreview?: (components: PreviewComponents) => void;
-  readonly environment: { readonly id: string; readonly version: string };
-  readonly slots: readonly { readonly component: string; readonly projectId: string; readonly branch: string; readonly pullRequestId?: string | null; readonly pinned: boolean }[];
-  readonly onDone: () => void;
-}): ReactNode {
-  const t = useT();
-  const client = useAppClient();
-  const change = useChange();
-  const [choices, setChoices] = useState<Readonly<Record<string, Choice>>>({});
-  const choiceOf = (component: string): Choice => choices[component] ?? defaultChoice;
-  return (
-    <Section title={t(props.mode === "start" ? "environments.start.title" : props.mode === "preview" ? "environments.previewWith.title" : "environments.redeploy.title")}>
-      <form
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (props.mode === "preview") {
-            props.onPreview?.(componentsOf(props.slots.map((slot) => [slot.component, choiceOf(slot.component)] as const)));
-            return;
-          }
-          void change
-            .run(
-              () =>
-                client.post(`/api/v1/environments/{environmentId}/${props.mode}` as "/api/v1/environments/{environmentId}/redeploy", {
-                  path: { environmentId: props.environment.id },
-                  headers: { "If-Match": ifMatch(props.environment) },
-                  body: { components: componentsOf(props.slots.map((slot) => [slot.component, choiceOf(slot.component)] as const)) },
-                }),
-              { success: t(props.mode === "start" ? "environments.startRequested" : "environments.deployed") },
-            )
-            .then((done) => {
-              if (done !== undefined) props.onDone();
-            });
-        }}
-      >
-        <Stack>
-          {props.slots.map((slot) => (
-            <ComponentRef
-              key={slot.component}
-              name={slot.component}
-              projectId={slot.projectId}
-              defaultLabel={t("environments.keepRef", { branch: slot.branch })}
-              current={{ pullRequestId: slot.pullRequestId, pinned: slot.pinned }}
-              choice={choiceOf(slot.component)}
-              onChange={(choice) => {
-                setChoices((all) => ({ ...all, [slot.component]: { ...(all[slot.component] ?? defaultChoice), ...choice } }));
-              }}
-            />
-          ))}
-          {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
-          <Button type="submit" disabled={change.pending || props.slots.some((slot) => hasBlankBranch(choiceOf(slot.component)))}>
-            {t(change.pending ? "environments.deploying" : props.mode === "preview" ? "environments.previewWith.show" : "environments.deploy")}
-          </Button>
-        </Stack>
-      </form>
-    </Section>
   );
 }
