@@ -262,6 +262,8 @@ function ComponentRef(props: {
   readonly name: string;
   readonly projectId: string;
   readonly defaultLabel: string;
+  /** The pull request the slot has now and whether it is pinned (a redeploy form): choosing the same pull request again keeps its pin. */
+  readonly current?: { readonly pullRequestId: string | null | undefined; readonly pinned: boolean };
   readonly choice: Choice;
   readonly onChange: (choice: Partial<Choice>) => void;
 }): ReactNode {
@@ -282,7 +284,7 @@ function ComponentRef(props: {
           value={value}
           onChange={(event) => {
             const chosen = event.target.value;
-            if (chosen.startsWith("pr:")) props.onChange({ kind: "pullRequest", pullRequestId: chosen.slice(3), pinned: props.choice.pinned });
+            if (chosen.startsWith("pr:")) props.onChange({ kind: "pullRequest", pullRequestId: chosen.slice(3), pinned: props.current?.pullRequestId === chosen.slice(3) ? props.current.pinned : props.choice.pinned });
             else props.onChange({ kind: chosen === "branch" ? "branch" : "default", pinned: false });
           }}
         >
@@ -601,7 +603,7 @@ function PreviewPanel(props: { readonly id: string; readonly version: string }):
 /** Redeploy (PRD L5): another deployment of a running environment, with the refs of the last one resolved again, or with other ones chosen here (a branch, or a pull request that follows or is pinned). */
 function RedeployForm(props: {
   readonly environment: { readonly id: string; readonly version: string };
-  readonly slots: readonly { readonly component: string; readonly projectId: string; readonly branch: string }[];
+  readonly slots: readonly { readonly component: string; readonly projectId: string; readonly branch: string; readonly pullRequestId?: string | null; readonly pinned: boolean }[];
   readonly onDone: () => void;
 }): ReactNode {
   const t = useT();
@@ -637,6 +639,7 @@ function RedeployForm(props: {
               name={slot.component}
               projectId={slot.projectId}
               defaultLabel={t("environments.keepRef", { branch: slot.branch })}
+              current={{ pullRequestId: slot.pullRequestId, pinned: slot.pinned }}
               choice={choiceOf(slot.component)}
               onChange={(choice) => {
                 setChoices((all) => ({ ...all, [slot.component]: { ...(all[slot.component] ?? defaultChoice), ...choice } }));

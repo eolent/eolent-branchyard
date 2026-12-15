@@ -235,4 +235,21 @@ describe("the Environments screen", () => {
     await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
     expect(calls.find((c) => c.method === "POST")?.options?.body).toEqual({ components: [{ component: "api", pullRequestId: null, branch: "feature/y", pinned: null }] });
   });
+
+  it("keeps the pin of a slot that is pinned now when the same pull request is chosen again in a redeploy", async () => {
+    const pinnedEnvironment = { ...environment, lastDeployment: { ...deployment, slots: deployment.slots.map((slot) => (slot.component === "web" ? { ...slot, pinned: true } : slot)) } };
+    const { client, calls } = fakeClient({
+      ...answers,
+      "GET /api/v1/environments/{environmentId}": () => pinnedEnvironment,
+      "POST /api/v1/environments/{environmentId}/redeploy": () => pinnedEnvironment,
+    });
+    show(client, all);
+    fireEvent.click(await screen.findByRole("link", { name: "Cart review" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Redeploy" }));
+    fireEvent.change(await screen.findByRole("combobox", { name: "Branch of web" }), { target: { value: "pr:pr1" } });
+    expect((screen.getByRole("checkbox", { name: "Keep this commit (do not follow the pull request)" }) as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Deploy" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
+    expect(calls.find((c) => c.method === "POST")?.options?.body).toEqual({ components: [{ component: "web", pullRequestId: "pr1", branch: null, pinned: true }] });
+  });
 });
