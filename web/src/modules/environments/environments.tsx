@@ -451,6 +451,7 @@ function EnvironmentDetail(props: { readonly id: string; readonly onChanged: () 
   const [extendBy, setExtendBy] = useState(3);
   const [previewing, setPreviewing] = useState(false);
   const [redeploying, setRedeploying] = useState(false);
+  const [starting, setStarting] = useState(false);
   const { result, reload } = useResource((signal) => client.get("/api/v1/environments/{environmentId}", { path: { environmentId: props.id }, signal }), [client, props.id]);
   if (result.state === "loading") {
     return <Spinner label={t("shell.loading")} />;
@@ -573,6 +574,16 @@ function EnvironmentDetail(props: { readonly id: string; readonly onChanged: () 
               >
                 {t("environments.start")}
               </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={change.pending}
+                onClick={() => {
+                  setStarting(!starting);
+                }}
+              >
+                {t("environments.startWith")}
+              </Button>
             </Allowed>
           ) : null}
           {destroying ? null : (
@@ -622,11 +633,24 @@ function EnvironmentDetail(props: { readonly id: string; readonly onChanged: () 
       {dialog}
       {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
       {redeploying && running && last !== undefined && last !== null ? (
-        <RedeployForm
+        <RefsForm
+          mode="redeploy"
           environment={environment}
           slots={last.slots}
           onDone={() => {
             setRedeploying(false);
+            reload();
+            props.onChanged();
+          }}
+        />
+      ) : null}
+      {starting && stopped && last !== undefined && last !== null ? (
+        <RefsForm
+          mode="start"
+          environment={environment}
+          slots={last.slots}
+          onDone={() => {
+            setStarting(false);
             reload();
             props.onChanged();
           }}
@@ -759,8 +783,9 @@ function PreviewPanel(props: { readonly id: string; readonly version: string }):
   );
 }
 
-/** Redeploy (PRD L5): another deployment of a running environment, with the refs of the last one resolved again, or with other ones chosen here (a branch, or a pull request that follows or is pinned). */
-function RedeployForm(props: {
+/** Redeploy (PRD L5) or Start (PRD E6) with other refs: another deployment, with the refs of the last one resolved again, or with other ones chosen here (a branch, or a pull request that follows or is pinned). */
+function RefsForm(props: {
+  readonly mode: "redeploy" | "start";
   readonly environment: { readonly id: string; readonly version: string };
   readonly slots: readonly { readonly component: string; readonly projectId: string; readonly branch: string; readonly pullRequestId?: string | null; readonly pinned: boolean }[];
   readonly onDone: () => void;
@@ -771,7 +796,7 @@ function RedeployForm(props: {
   const [choices, setChoices] = useState<Readonly<Record<string, Choice>>>({});
   const choiceOf = (component: string): Choice => choices[component] ?? defaultChoice;
   return (
-    <Section title={t("environments.redeploy.title")}>
+    <Section title={t(props.mode === "start" ? "environments.start.title" : "environments.redeploy.title")}>
       <form
         noValidate
         onSubmit={(event) => {
@@ -779,12 +804,12 @@ function RedeployForm(props: {
           void change
             .run(
               () =>
-                client.post("/api/v1/environments/{environmentId}/redeploy", {
+                client.post(`/api/v1/environments/{environmentId}/${props.mode}` as "/api/v1/environments/{environmentId}/redeploy", {
                   path: { environmentId: props.environment.id },
                   headers: { "If-Match": ifMatch(props.environment) },
                   body: { components: componentsOf(props.slots.map((slot) => [slot.component, choiceOf(slot.component)] as const)) },
                 }),
-              { success: t("environments.deployed") },
+              { success: t(props.mode === "start" ? "environments.startRequested" : "environments.deployed") },
             )
             .then((done) => {
               if (done !== undefined) props.onDone();

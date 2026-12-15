@@ -193,7 +193,7 @@ Caddy compressed every response, the API's included, and it changes the ETag of 
 - **What Eolent gave for free:** the typed client regenerated from the host's description, `Checkbox` of the kit, `useChange` and `ifMatch` as in the other buttons.
 - **What we had to write:** a pin choice (a checkbox for a pull request, in the create form and the redeploy form), `componentsOf` (one place that turns the choices into the request's components: a component left on its default is not named), the Redeploy form on the detail of a running environment (a row per component of the last deployment, with "keep the current ref, resolved again" as its default, a branch by name, or a pull request), `projectId` in the API's slot so the form can list the open pull requests of each repository, texts in English and Czech, two tests more and the create test extended.
 - **Decisions:** a redeploy names only what the person changed, so it keeps the others as the API does; the form reuses the create form's `ComponentRef`, so the rules of what can be chosen are in one place; Start still sends no refs.
-- **Gaps:** Start with other refs, moving a component that is on a pull request back to the default branch from the redeploy form (type the default branch by name), and the replacement of a waiting deployment (the API refuses a redeploy behind a waiting one, and the form shows that refusal).
+- **Gaps:** moving a component that is on a pull request back to the default branch from the redeploy form (type the default branch by name), and the replacement of a waiting deployment (the API refuses a redeploy behind a waiting one, and the form shows that refusal).
 
 ## Entry 24: the environments module, the log tail and the first maintenance job
 
@@ -229,6 +229,13 @@ Caddy compressed every response, the API's included, and it changes the ETag of 
 - **What we had to write:** `IEnvironmentEngine.PruneAsync` and `DisksAsync` (Komodo's `PruneImages`, `PruneBuildx`, `GetSystemStats`, written from its API source), `EnvironmentMaintenance.CleanEngineAsync` (prune, then measure, each part with its own message), the job now running three independent duties and keeping every failure, the columns of the report and their migration (the comparison time became nullable, with a `Down` that gives old rows a time), the disk and the warning in the endpoint, the section "Cleaning and disk" on the engine report page with its alert, texts in English and Czech, and tests (the Komodo calls, the 80 % edge, the choice of the disk, a failed prune, a failed measure, the shared row, the job with a failing duty, the page).
 - **Decisions:** the measure comes after the prune so it shows what is left; "the data disk" is a setting with the largest disk as the fallback; the warning is a field of the report, since nothing consumes events yet.
 - **Gaps:** no push of the warning, no history of the disk's use, and the prune removes all of the build cache (the next build is slower; a gentler policy would need Komodo to prune by age).
+
+## Entry 29: the web, Start with other refs
+
+- **What Eolent gave for free:** the Start operation already took a list of components (follow mode, entry 21), and the typed client had it.
+- **What we had to write:** the redeploy form became `RefsForm` with a mode (`redeploy` or `start`), a second button "Start with other refs" on a stopped environment that opens it, the title and the success text of each mode, texts in English and Czech, and one test (the path and the body).
+- **Decisions:** the plain Start stays as it was (one click, the refs of the last deployment resolved again); the form is the same as the redeploy's, so the rules of what can be chosen, the pin and the blank-branch guard are in one place.
+- **Gaps:** the preview does not take other refs, and a start that waits for a place shows its refs only after the deployment is stored.
 
 ## Fix: every environment with a one-time step showed as degraded
 
