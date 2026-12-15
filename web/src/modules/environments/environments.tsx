@@ -107,6 +107,75 @@ export function EnvironmentsPage(): ReactNode {
   );
 }
 
+/** The report on the engine (PRD M1): what the engine has under Branchyard's names and Branchyard has no record of, and what Branchyard records and the engine lacks, as the daily job last found it. It only reports. */
+export function EngineReportPage(): ReactNode {
+  const t = useT();
+  const client = useAppClient();
+  const date = useDate();
+  const { result, reload } = useResource((signal) => client.get("/api/v1/environment-engine-report", { signal }), [client]);
+  let body: ReactNode;
+  if (result.state === "loading") {
+    body = <Spinner label={t("shell.loading")} />;
+  } else if (result.state === "failed") {
+    body = <ProblemAlert problem={result.problem} onRetry={reload} />;
+  } else {
+    const report = result.value;
+    body =
+      report.ranAt === null || report.ranAt === undefined ? (
+        <EmptyState>{t("environments.engineReport.never")}</EmptyState>
+      ) : (
+        <Stack>
+          <p>{t("environments.engineReport.ranAt", { date: date(report.ranAt) })}</p>
+          {report.engineError === null || report.engineError === undefined ? null : (
+            <div role="alert">
+              <strong>{t("environments.engineReport.error")}</strong>
+              <pre style={{ whiteSpace: "pre-wrap" }}>{report.engineError}</pre>
+            </div>
+          )}
+          <Section title={t("environments.engineReport.onlyInEngine")}>
+            <p>{t("environments.engineReport.onlyInEngineNote")}</p>
+            {report.onlyInEngine.length === 0 ? (
+              <p>{t("environments.engineReport.noneFound")}</p>
+            ) : (
+              <ul aria-label={t("environments.engineReport.onlyInEngine")}>
+                {report.onlyInEngine.map((item) => (
+                  <li key={`${item.kind}:${item.name}`}>{`${item.kind}: ${item.name}`}</li>
+                ))}
+              </ul>
+            )}
+          </Section>
+          <Section title={t("environments.engineReport.onlyInRecords")}>
+            <p>{t("environments.engineReport.onlyInRecordsNote")}</p>
+            {report.onlyInRecords.length === 0 ? (
+              <p>{t("environments.engineReport.noneFound")}</p>
+            ) : (
+              <ul aria-label={t("environments.engineReport.onlyInRecords")}>
+                {report.onlyInRecords.map((item) => (
+                  <li key={`${item.kind}:${item.name}`}>
+                    {`${item.kind}: ${item.name} `}
+                    <RecordLink base="/environments" id={item.environmentId} variant="ghost" size="sm">
+                      {t("environments.engineReport.open")}
+                    </RecordLink>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Section>
+        </Stack>
+      );
+  }
+  return (
+    <Page title={t("environments.engineReport.title")}>
+      <Toolbar>
+        <Button variant="outline" onClick={reload}>
+          {t("environments.reload")}
+        </Button>
+      </Toolbar>
+      {body}
+    </Page>
+  );
+}
+
 /** What is chosen for one built component: its default branch, a typed branch, or an open pull request. */
 interface Choice {
   readonly kind: "default" | "branch" | "pullRequest";
