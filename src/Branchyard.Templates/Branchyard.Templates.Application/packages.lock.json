@@ -4,18 +4,18 @@
     "net10.0": {
       "Eolent.Architecture": {
         "type": "Direct",
-        "requested": "[0.2.0-alpha.9, )",
-        "resolved": "0.2.0-alpha.9",
-        "contentHash": "ITT3RUQUl1Kz9Y+DQoVcAvCnWG5ch1nMB5NJ73yAp7gRqelLRvfLlK2oLike0X5veVMj/PAkDwhfDVEdf1HRmQ==",
+        "requested": "[0.2.0-alpha.10, )",
+        "resolved": "0.2.0-alpha.10",
+        "contentHash": "/ub8eFM30vT1MKZAyEITeCeMitSjsarmUhS6YFJB9juZF5vaFNV73TLFa2237eRCiHc+SfS+SB0b8tOLOcTZOA==",
         "dependencies": {
           "Microsoft.CodeAnalysis.BannedApiAnalyzers": "5.6.0"
         }
       },
       "Eolent.Kernel": {
         "type": "Direct",
-        "requested": "[0.2.0-alpha.9, )",
-        "resolved": "0.2.0-alpha.9",
-        "contentHash": "8lTuo6sczTuvV1xgNlvYsf8NLWzu6/6HCzYUWdrQ1DhNgcdS2RJddQbXkOYsG1JDdgLi6LACsLBU8EUtX1Yq4g==",
+        "requested": "[0.2.0-alpha.10, )",
+        "resolved": "0.2.0-alpha.10",
+        "contentHash": "+WLNI6f8p2QzKcZeY1UDtM+xK0e+H5jCgjFkQ/MIxsJqwycg+wqbJWn427szp6g2YrGV5tc8SYmHMG4cL635ow==",
         "dependencies": {
           "Cronos": "0.13.0",
           "LateApexEarlySpeed.Json.Schema": "5.0.0",
@@ -33,12 +33,12 @@
       },
       "Eolent.Kernel.Validation": {
         "type": "Direct",
-        "requested": "[0.2.0-alpha.9, )",
-        "resolved": "0.2.0-alpha.9",
-        "contentHash": "bsAhol754xDrH3LSOuZgostIXKjLr7fV6chhs1A1EhNcBhOZACRcK1DjZPh/CC8HU6P4a8Gw2Fo6qY6kF8V1GA==",
+        "requested": "[0.2.0-alpha.10, )",
+        "resolved": "0.2.0-alpha.10",
+        "contentHash": "uqjINAstReKg7vV8EPV4mssI0exAlROaRktRT0oN/fGQeEqDQ1MAWMlsvUMmXs4a5a2HB1tpoMUEd3FqB09i0A==",
         "dependencies": {
           "Cronos": "0.13.0",
-          "Eolent.Kernel": "0.2.0-alpha.9",
+          "Eolent.Kernel": "0.2.0-alpha.10",
           "FluentValidation": "12.2.0",
           "LateApexEarlySpeed.Json.Schema": "5.0.0",
           "MessageFormat": "8.0.0",
@@ -207,7 +207,7 @@
       "branchyard.templates.domain": {
         "type": "Project",
         "dependencies": {
-          "Eolent.Kernel": "[0.2.0-alpha.9, )"
+          "Eolent.Kernel": "[0.2.0-alpha.10, )"
         }
       },
       "Microsoft.Extensions.Configuration": {
