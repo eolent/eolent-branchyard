@@ -107,4 +107,23 @@ public sealed class EnvironmentReconcileTests
         Assert.Empty(Items(report.OnlyInEngineJson));
         Assert.Same(report, await world.Store.EngineReportAsync(CancellationToken.None)); // one row for the tenant, replaced by each run
     }
+
+    [Fact]
+    [Trait("requirement", "M1")]
+    public async Task M1_an_environment_removed_while_the_engine_was_listed_is_not_reported_as_an_orphan()
+    {
+        var (world, environment, matching) = await RunningAsync();
+        world.Engine.OnList = () =>
+        {
+            // The worker removed the stack after the listing was taken and marked the environment destroyed before the records were read again.
+            environment.WantedState = WantedStates.Destroyed;
+            environment.ObservedState = ObservedStates.Destroyed;
+            environment.DestroyedAt = world.Time.GetUtcNow();
+        };
+
+        var report = await world.Maintenance.ReconcileAsync(CancellationToken.None);
+
+        Assert.Empty(Items(report.OnlyInEngineJson));
+        Assert.Equal(matching.Stacks, world.Engine.Inventory.Stacks);
+    }
 }

@@ -82,11 +82,14 @@ public sealed partial class EnvironmentMaintenance
         IReadOnlyList<Domain.Environment> living = [];
         try
         {
-            // The engine is read first and the records second: whatever the listing shows was created after its record, so the later read has it (a create or a deploy in between cannot look like an orphan).
+            // The records are read before and after the listing. What the engine shows was made after its record, so the later read has it (a create in between is not an orphan); an environment removed in between was there in the earlier read
+            // (the worker removes it at the engine first and marks it destroyed after), so its names stay known. A name is an orphan only when neither read owns it.
+            var before = await _store.LivingAsync(cancellationToken).ConfigureAwait(false);
             var inventory = await _engine.ListAsync(cancellationToken).ConfigureAwait(false);
             living = await _store.LivingAsync(cancellationToken).ConfigureAwait(false);
-            var knownStacks = living.Select(static e => e.EngineStackName).ToHashSet(StringComparer.Ordinal);
-            var knownClones = living.SelectMany(static e => EnvironmentService.DefinitionOf(e).Components.Where(static c => c.Kind == "build").Select(c => EnvironmentService.CloneName(e, c.Name))).ToHashSet(StringComparer.Ordinal);
+            var owners = living.Concat(before);
+            var knownStacks = owners.Select(static e => e.EngineStackName).ToHashSet(StringComparer.Ordinal);
+            var knownClones = owners.SelectMany(static e => EnvironmentService.DefinitionOf(e).Components.Where(static c => c.Kind == "build").Select(c => EnvironmentService.CloneName(e, c.Name))).ToHashSet(StringComparer.Ordinal);
             onlyInEngine.AddRange(inventory.Stacks.Where(n => !knownStacks.Contains(n)).Select(static n => new ReportItem("stack", n, null)));
             onlyInEngine.AddRange(inventory.Clones.Where(n => !knownClones.Contains(n)).Select(static n => new ReportItem("clone", n, null)));
             foreach (var environment in living.Where(static e => e.WantedState != WantedStates.Destroyed && e.ObservedState is ObservedStates.Running or ObservedStates.Degraded or ObservedStates.Stopped))
@@ -148,9 +151,20 @@ public sealed class MaintenanceJob : IJob
         {
             _ = await _maintenance.ClearLogTailsAsync(cancellationToken).ConfigureAwait(false);
         }
-        finally
+        catch (Exception first) when (first is not OperationCanceledException)
         {
-            _ = await _maintenance.ReconcileAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                _ = await _maintenance.ReconcileAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception second) when (second is not OperationCanceledException)
+            {
+                throw new AggregateException("Both duties of the maintenance failed.", first, second);
+            }
+
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(first).Throw();
         }
+
+        _ = await _maintenance.ReconcileAsync(cancellationToken).ConfigureAwait(false);
     }
 }

@@ -303,8 +303,20 @@ internal sealed class RecordingEngine : IEnvironmentEngine
 
     public EngineException? ListFailure { get; set; }
 
+    /// <summary>Runs after the listing is taken: a test uses it to change the records in the middle of a run.</summary>
+    public Action? OnList { get; set; }
+
     public Task<EngineInventory> ListAsync(CancellationToken cancellationToken)
-        => ListFailure is not null ? throw ListFailure : Task.FromResult(Inventory);
+    {
+        if (ListFailure is not null)
+        {
+            throw ListFailure;
+        }
+
+        var taken = Inventory;
+        OnList?.Invoke();
+        return Task.FromResult(taken);
+    }
 
     public List<string> Stopped { get; } = [];
 
