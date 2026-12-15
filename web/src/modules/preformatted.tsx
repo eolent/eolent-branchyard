@@ -1,5 +1,5 @@
 // A text that keeps its line breaks and its fixed-width font (an error text, a log, a rendered compose file), shown the way the kit has for such a text:
-// a read-only `Textarea` with `mono`. The kit does not style a plain `<pre>`, and a screen takes its look from the parts of @eolent/ui only.
+// a read-only `Textarea` with `mono`. The kit does not style a plain pre element, and a screen takes its look from the parts of @eolent/ui only.
 import type { ReactNode } from "react";
 import { Textarea } from "@eolent/ui";
 

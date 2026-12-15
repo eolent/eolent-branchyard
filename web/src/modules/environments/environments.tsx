@@ -195,22 +195,26 @@ function EnvironmentDetail(props: { readonly id: string; readonly onChanged: () 
       queueLabel: environment.queuePosition === null || environment.queuePosition === undefined ? "" : t("environments.queuePosition", { position: environment.queuePosition }),
       followLabel: environment.followNotice === null || environment.followNotice === undefined ? "" : t("environments.followNotice", { notice: environment.followNotice }),
     }));
-  const lifecycle = (path: "stop" | "start", body: Record<string, unknown> | undefined, success: string): RecordAction<EnvironmentRecord> => ({
-    id: path,
-    label: t(`environments.${path}`),
+  // Stop and Start are two operations with their own types, so each call is checked against its operation.
+  const lifecycle = (
+    id: "stop" | "start",
+    success: string,
+    run: (environment: EnvironmentRecord) => Promise<unknown>,
+  ): RecordAction<EnvironmentRecord> => ({
+    id,
+    label: t(`environments.${id}`),
     permission: "Environments.Environments.ChangeOwn",
-    shown: (environment) => environment.wantedState === (path === "stop" ? "running" : "stopped"),
+    shown: (environment) => environment.wantedState === (id === "stop" ? "running" : "stopped"),
     success,
-    run: (environment) =>
-      client.post(`/api/v1/environments/{environmentId}/${path}` as "/api/v1/environments/{environmentId}/stop", {
-        path: { environmentId: environment.id },
-        headers: { "If-Match": ifMatch(environment) },
-        ...(body === undefined ? {} : { body }),
-      } as never),
+    run,
   });
   const actions: readonly RecordAction<EnvironmentRecord>[] = [
-    lifecycle("stop", undefined, t("environments.stopRequested")),
-    lifecycle("start", {}, t("environments.startRequested")),
+    lifecycle("stop", t("environments.stopRequested"), (environment) =>
+      client.post("/api/v1/environments/{environmentId}/stop", { path: { environmentId: environment.id }, headers: { "If-Match": ifMatch(environment) } }),
+    ),
+    lifecycle("start", t("environments.startRequested"), (environment) =>
+      client.post("/api/v1/environments/{environmentId}/start", { path: { environmentId: environment.id }, headers: { "If-Match": ifMatch(environment) }, body: { components: null } }),
+    ),
   ];
   // Destroy is the record's destructive action (the kit asks with the destructive look). The environment stays open, so its state shows while it goes: the section is mounted again, which reads it.
   const destroy: RecordAction<EnvironmentRecord> = {
