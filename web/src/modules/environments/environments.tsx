@@ -6,7 +6,7 @@ import { ifMatch } from "@eolent/api-client";
 import { Allowed } from "@eolent/core/react";
 import { ProblemAlert, RecordLink, useAsk, useCreateRequest, useDate, useGridLabels, useSelectedRecord, useT } from "@eolent/shell";
 import { useChange, useList, useResource } from "@eolent/shell/data";
-import { Badge, Button, DataGrid, EmptyState, FormField, Input, LoadMore, Page, Section, Select, Spinner, Stack, Toolbar } from "@eolent/ui";
+import { Badge, Button, Checkbox, DataGrid, EmptyState, FormField, Input, LoadMore, Page, Section, Select, Spinner, Stack, Toolbar } from "@eolent/ui";
 import type { GridColumn } from "@eolent/ui";
 import { useAppClient } from "../../client-context.tsx";
 
@@ -112,9 +112,22 @@ interface Choice {
   readonly kind: "default" | "branch" | "pullRequest";
   readonly branch: string;
   readonly pullRequestId: string;
+  /** For a pull request: keep the commit it has now instead of following its head (PRD L4). */
+  readonly pinned: boolean;
 }
 
-const defaultChoice: Choice = { kind: "default", branch: "", pullRequestId: "" };
+const defaultChoice: Choice = { kind: "default", branch: "", pullRequestId: "", pinned: false };
+
+/** The components of a request from the choices: a component left on its default is not listed (a redeploy then keeps its ref, a create runs the default branch). */
+function componentsOf(choices: readonly (readonly [string, Choice])[]): { component: string; pullRequestId: string | null; branch: string | null; pinned: boolean | null }[] {
+  return choices
+    .filter(([, choice]) => choice.kind !== "default")
+    .map(([component, choice]) =>
+      choice.kind === "pullRequest"
+        ? { component, pullRequestId: choice.pullRequestId, branch: null, pinned: choice.pinned }
+        : { component, pullRequestId: null, branch: choice.branch.trim(), pinned: null },
+    );
+}
 
 /** The Deploy form: a published template version, a host name (or the first free one) and a ref per built component. */
 function NewEnvironment(props: { readonly onClose: () => void; readonly onCreated: (id: string) => void }): ReactNode {
@@ -151,12 +164,7 @@ function NewEnvironment(props: { readonly onClose: () => void; readonly onCreate
       </Section>
     );
   }
-  const components = built
-    .map((component) => ({ component: component.name, choice: choiceOf(component.name) }))
-    .filter(({ choice }) => choice.kind !== "default")
-    .map(({ component, choice }) =>
-      choice.kind === "pullRequest" ? { component, pullRequestId: choice.pullRequestId, branch: null } : { component, pullRequestId: null, branch: choice.branch.trim() },
-    );
+  const components = componentsOf(built.map((component) => [component.name, choiceOf(component.name)] as const));
   return (
     <Section title={t("environments.new")} actions={close}>
       <form
@@ -227,7 +235,7 @@ function NewEnvironment(props: { readonly onClose: () => void; readonly onCreate
               key={`${version.versionId}-${component.name}`}
               name={component.name}
               projectId={component.projectId ?? ""}
-              defaultBranch={component.defaultBranch ?? ""}
+              defaultLabel={t("environments.defaultBranch", { branch: component.defaultBranch ?? "" })}
               choice={choiceOf(component.name)}
               onChange={(choice) => {
                 setChoice(component.name, choice);
@@ -248,7 +256,7 @@ function NewEnvironment(props: { readonly onClose: () => void; readonly onCreate
 function ComponentRef(props: {
   readonly name: string;
   readonly projectId: string;
-  readonly defaultBranch: string;
+  readonly defaultLabel: string;
   readonly choice: Choice;
   readonly onChange: (choice: Partial<Choice>) => void;
 }): ReactNode {
@@ -269,11 +277,11 @@ function ComponentRef(props: {
           value={value}
           onChange={(event) => {
             const chosen = event.target.value;
-            if (chosen.startsWith("pr:")) props.onChange({ kind: "pullRequest", pullRequestId: chosen.slice(3) });
-            else props.onChange({ kind: chosen === "branch" ? "branch" : "default" });
+            if (chosen.startsWith("pr:")) props.onChange({ kind: "pullRequest", pullRequestId: chosen.slice(3), pinned: props.choice.pinned });
+            else props.onChange({ kind: chosen === "branch" ? "branch" : "default", pinned: false });
           }}
         >
-          <option value="default">{t("environments.defaultBranch", { branch: props.defaultBranch })}</option>
+          <option value="default">{props.defaultLabel}</option>
           <option value="branch">{t("environments.typedBranch")}</option>
           {open.map((pullRequest) => (
             <option key={pullRequest.id} value={`pr:${pullRequest.id}`}>
@@ -281,6 +289,17 @@ function ComponentRef(props: {
             </option>
           ))}
         </Select>
+        {props.choice.kind === "pullRequest" ? (
+          <label>
+            <Checkbox
+              checked={props.choice.pinned}
+              onChange={(event) => {
+                props.onChange({ pinned: event.target.checked });
+              }}
+            />
+            {t("environments.pin")}
+          </label>
+        ) : null}
         {props.choice.kind === "branch" ? (
           <Input
             aria-label={t("environments.branchOf", { component: props.name })}
@@ -305,6 +324,7 @@ function EnvironmentDetail(props: { readonly id: string; readonly onChanged: () 
   const [ask, dialog] = useAsk();
   const [extendBy, setExtendBy] = useState(3);
   const [previewing, setPreviewing] = useState(false);
+  const [redeploying, setRedeploying] = useState(false);
   const { result, reload } = useResource((signal) => client.get("/api/v1/environments/{environmentId}", { path: { environmentId: props.id }, signal }), [client, props.id]);
   if (result.state === "loading") {
     return <Spinner label={t("shell.loading")} />;
@@ -370,6 +390,16 @@ function EnvironmentDetail(props: { readonly id: string; readonly onChanged: () 
           )}
           {running ? (
             <Allowed permission="Environments.Environments.ChangeOwn">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={change.pending}
+                onClick={() => {
+                  setRedeploying(!redeploying);
+                }}
+              >
+                {t("environments.redeploy")}
+              </Button>
               <Select
                 aria-label={t("environments.extendBy")}
                 value={String(extendBy)}
@@ -465,6 +495,17 @@ function EnvironmentDetail(props: { readonly id: string; readonly onChanged: () 
     >
       {dialog}
       {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
+      {redeploying && running && last !== undefined && last !== null ? (
+        <RedeployForm
+          environment={environment}
+          slots={last.slots}
+          onDone={() => {
+            setRedeploying(false);
+            reload();
+            props.onChanged();
+          }}
+        />
+      ) : null}
       {previewing && !destroying ? <PreviewPanel id={environment.id} version={environment.version} /> : null}
       <dl>
         {rows.map(([label, value]) => (
@@ -548,6 +589,61 @@ function PreviewPanel(props: { readonly id: string; readonly version: string }):
       <pre aria-label={t("environments.preview.compose")} style={{ whiteSpace: "pre-wrap" }}>
         {preview.compose}
       </pre>
+    </Section>
+  );
+}
+
+/** Redeploy (PRD L5): another deployment of a running environment, with the refs of the last one resolved again, or with other ones chosen here (a branch, or a pull request that follows or is pinned). */
+function RedeployForm(props: {
+  readonly environment: { readonly id: string; readonly version: string };
+  readonly slots: readonly { readonly component: string; readonly projectId: string; readonly branch: string }[];
+  readonly onDone: () => void;
+}): ReactNode {
+  const t = useT();
+  const client = useAppClient();
+  const change = useChange();
+  const [choices, setChoices] = useState<Readonly<Record<string, Choice>>>({});
+  const choiceOf = (component: string): Choice => choices[component] ?? defaultChoice;
+  return (
+    <Section title={t("environments.redeploy.title")}>
+      <form
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          void change
+            .run(
+              () =>
+                client.post("/api/v1/environments/{environmentId}/redeploy", {
+                  path: { environmentId: props.environment.id },
+                  headers: { "If-Match": ifMatch(props.environment) },
+                  body: { components: componentsOf(props.slots.map((slot) => [slot.component, choiceOf(slot.component)] as const)) },
+                }),
+              { success: t("environments.deployed") },
+            )
+            .then((done) => {
+              if (done !== undefined) props.onDone();
+            });
+        }}
+      >
+        <Stack>
+          {props.slots.map((slot) => (
+            <ComponentRef
+              key={slot.component}
+              name={slot.component}
+              projectId={slot.projectId}
+              defaultLabel={t("environments.keepRef", { branch: slot.branch })}
+              choice={choiceOf(slot.component)}
+              onChange={(choice) => {
+                setChoices((all) => ({ ...all, [slot.component]: { ...(all[slot.component] ?? defaultChoice), ...choice } }));
+              }}
+            />
+          ))}
+          {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
+          <Button type="submit" disabled={change.pending}>
+            {t(change.pending ? "environments.deploying" : "environments.redeploy")}
+          </Button>
+        </Stack>
+      </form>
     </Section>
   );
 }

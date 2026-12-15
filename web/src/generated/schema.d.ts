@@ -1292,6 +1292,8 @@ export interface operations {
                                     pullRequestNumber: number | null;
                                     pullRequestTitle: string | null;
                                     pinned: boolean;
+                                    /** Format: uuid */
+                                    projectId: string;
                                 }[];
                             } | null;
                             links: {
@@ -1432,6 +1434,8 @@ export interface operations {
                                 pullRequestNumber: number | null;
                                 pullRequestTitle: string | null;
                                 pinned: boolean;
+                                /** Format: uuid */
+                                projectId: string;
                             }[];
                         } | null;
                         links: {
@@ -1584,6 +1588,8 @@ export interface operations {
                                 pullRequestNumber: number | null;
                                 pullRequestTitle: string | null;
                                 pinned: boolean;
+                                /** Format: uuid */
+                                projectId: string;
                             }[];
                         } | null;
                         links: {
@@ -1680,6 +1686,8 @@ export interface operations {
                                 pullRequestNumber: number | null;
                                 pullRequestTitle: string | null;
                                 pinned: boolean;
+                                /** Format: uuid */
+                                projectId: string;
                             }[];
                         }[];
                     };
@@ -1799,6 +1807,8 @@ export interface operations {
                                 pullRequestNumber: number | null;
                                 pullRequestTitle: string | null;
                                 pinned: boolean;
+                                /** Format: uuid */
+                                projectId: string;
                             }[];
                         } | null;
                         links: {
@@ -1951,6 +1961,8 @@ export interface operations {
                                 pullRequestNumber: number | null;
                                 pullRequestTitle: string | null;
                                 pinned: boolean;
+                                /** Format: uuid */
+                                projectId: string;
                             }[];
                         } | null;
                         links: {
@@ -2070,6 +2082,8 @@ export interface operations {
                             pullRequestNumber: number | null;
                             pullRequestTitle: string | null;
                             pinned: boolean;
+                            /** Format: uuid */
+                            projectId: string;
                         }[];
                     };
                 };
@@ -2228,6 +2242,8 @@ export interface operations {
                                 pullRequestNumber: number | null;
                                 pullRequestTitle: string | null;
                                 pinned: boolean;
+                                /** Format: uuid */
+                                projectId: string;
                             }[];
                         } | null;
                         links: {
@@ -2414,6 +2430,8 @@ export interface operations {
                                 pullRequestNumber: number | null;
                                 pullRequestTitle: string | null;
                                 pinned: boolean;
+                                /** Format: uuid */
+                                projectId: string;
                             }[];
                         } | null;
                         links: {
@@ -2587,6 +2605,8 @@ export interface operations {
                                 pullRequestNumber: number | null;
                                 pullRequestTitle: string | null;
                                 pinned: boolean;
+                                /** Format: uuid */
+                                projectId: string;
                             }[];
                         } | null;
                         links: {

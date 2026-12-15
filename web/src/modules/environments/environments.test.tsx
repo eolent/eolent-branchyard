@@ -19,8 +19,8 @@ const deployment = {
   failureCode: "Environments.Engine.DeployFailed",
   failureSummary: "The build or the start failed: exit code 1",
   slots: [
-    { component: "api", refKind: "defaultBranch", projectKey: "ACME/shop-api", branch: "main", commit: "a".repeat(40), pullRequestId: null, pullRequestNumber: null, pullRequestTitle: null },
-    { component: "web", refKind: "pullRequest", projectKey: "ACME/shop-web", branch: "feature/cart", commit: "c".repeat(40), pullRequestId: "pr1", pullRequestNumber: 42, pullRequestTitle: "New cart" },
+    { component: "api", refKind: "defaultBranch", projectKey: "ACME/shop-api", projectId: "p-api", pinned: false, branch: "main", commit: "a".repeat(40), pullRequestId: null, pullRequestNumber: null, pullRequestTitle: null },
+    { component: "web", refKind: "pullRequest", projectKey: "ACME/shop-web", projectId: "p-web", pinned: false, branch: "feature/cart", commit: "c".repeat(40), pullRequestId: "pr1", pullRequestNumber: 42, pullRequestTitle: "New cart" },
   ],
 };
 const environment = {
@@ -105,6 +105,7 @@ describe("the Environments screen", () => {
     expect(screen.queryByRole("option", { name: /From a fork/ })).toBeNull();
     expect(screen.queryByRole("combobox", { name: "Branch of cache" })).toBeNull();
     fireEvent.change(screen.getByRole("combobox", { name: "Branch of web" }), { target: { value: "pr:pr1" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Keep this commit (do not follow the pull request)" }));
     fireEvent.change(screen.getByRole("combobox", { name: "Branch of api" }), { target: { value: "branch" } });
     fireEvent.change(screen.getByLabelText("Branch name of api"), { target: { value: "feature/x " } });
     fireEvent.click(screen.getByRole("button", { name: "Deploy" }));
@@ -115,8 +116,8 @@ describe("the Environments screen", () => {
       templateVersionId: "v1",
       hostName: "shopb",
       components: [
-        { component: "api", pullRequestId: null, branch: "feature/x" },
-        { component: "web", pullRequestId: "pr1", branch: null },
+        { component: "api", pullRequestId: null, branch: "feature/x", pinned: null },
+        { component: "web", pullRequestId: "pr1", branch: null, pinned: true },
       ],
     });
     expect((post?.options?.headers as Record<string, string>)["Idempotency-Key"]).toBeTruthy();
@@ -204,5 +205,32 @@ describe("the Environments screen", () => {
     expect(await screen.findByLabelText("Rendered Compose file")).toBeTruthy();
     expect(screen.getAllByText(`web: #42 (feature/cart) @ ${"c".repeat(12)}`).length).toBeGreaterThan(0);
     expect(calls.some((c) => c.path === "/api/v1/environments/{environmentId}/preview")).toBe(true);
+  });
+
+  it("redeploys with the last refs resolved again, and with a pull request chosen and followed", async () => {
+    const { client, calls } = fakeClient({ ...answers, "POST /api/v1/environments/{environmentId}/redeploy": () => environment });
+    show(client, all);
+    fireEvent.click(await screen.findByRole("link", { name: "Cart review" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Redeploy" }));
+    expect(await screen.findByText("Redeploy with these refs")).toBeTruthy();
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Redeploy" }).at(-1) as HTMLElement);
+    await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
+    const first = calls.find((c) => c.method === "POST");
+    expect(first?.path).toBe("/api/v1/environments/{environmentId}/redeploy");
+    expect(first?.options?.body).toEqual({ components: [] }); // nothing named: every ref is kept and resolved again
+    expect((first?.options?.headers as Record<string, string>)["If-Match"]).toBe('"v7"');
+  });
+
+  it("redeploys with another branch for one component", async () => {
+    const { client, calls } = fakeClient({ ...answers, "POST /api/v1/environments/{environmentId}/redeploy": () => environment });
+    show(client, all);
+    fireEvent.click(await screen.findByRole("link", { name: "Cart review" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Redeploy" }));
+    fireEvent.change(await screen.findByRole("combobox", { name: "Branch of api" }), { target: { value: "branch" } });
+    fireEvent.change(screen.getByLabelText("Branch name of api"), { target: { value: "feature/y" } });
+    fireEvent.click(screen.getAllByRole("button", { name: "Redeploy" }).at(-1) as HTMLElement);
+    await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
+    expect(calls.find((c) => c.method === "POST")?.options?.body).toEqual({ components: [{ component: "api", pullRequestId: null, branch: "feature/y", pinned: null }] });
   });
 });
