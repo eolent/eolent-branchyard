@@ -188,6 +188,13 @@ Caddy compressed every response, the API's included, and it changes the ETag of 
 - **Decisions:** the preview reuses the pure renderer, so it cannot drift from a deployment (a test compares them); it needs a database setting only for a template with a database, as a deployment does; a destroyed environment has nothing to preview.
 - **Gaps:** no preview with other refs than the last ones (the redeploy form is a later slice), and the grants of the tester role are in the installation, not here.
 
+## Entry 23: the web, redeploy and pin
+
+- **What Eolent gave for free:** the typed client regenerated from the host's description, `Checkbox` of the kit, `useChange` and `ifMatch` as in the other buttons.
+- **What we had to write:** a pin choice (a checkbox for a pull request, in the create form and the redeploy form), `componentsOf` (one place that turns the choices into the request's components: a component left on its default is not named), the Redeploy form on the detail of a running environment (a row per component of the last deployment, with "keep the current ref, resolved again" as its default, a branch by name, or a pull request), `projectId` in the API's slot so the form can list the open pull requests of each repository, texts in English and Czech, two tests more and the create test extended.
+- **Decisions:** a redeploy names only what the person changed, so it keeps the others as the API does; the form reuses the create form's `ComponentRef`, so the rules of what can be chosen are in one place; Start still sends no refs.
+- **Gaps:** Start with other refs, moving a component that is on a pull request back to the default branch from the redeploy form (type the default branch by name), and the replacement of a waiting deployment (the API refuses a redeploy behind a waiting one, and the form shows that refusal).
+
 ## Fix: every environment with a one-time step showed as degraded
 
 A one-time step (a migration, a seed) exits when it is done, and Komodo counts a stack whose containers are partly running and partly exited as unhealthy, which Branchyard shows as degraded. So every environment with such a step looked broken while it ran fine. The engine now gives Komodo the one-time steps as the stack's ignored services, which leaves them out of the stack's state; Komodo's own documentation describes exactly this case. Ignoring them must not hide a step that failed, and one that nothing waits for would leave the rest running; so when Komodo says running, the engine also reads the containers of the one-time steps and reports degraded if one exited with a code other than 0. The change takes effect at an environment's next deployment.

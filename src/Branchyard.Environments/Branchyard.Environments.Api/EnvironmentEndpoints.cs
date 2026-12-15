@@ -22,7 +22,7 @@ namespace Branchyard.Environments.Api;
 public sealed record LinkResponse(string Component, string Url);
 
 /// <summary>What one deployment used for one built component.</summary>
-public sealed record SlotResponse(string Component, string RefKind, string ProjectKey, string Branch, string Commit, Guid? PullRequestId, int? PullRequestNumber, string? PullRequestTitle, bool Pinned);
+public sealed record SlotResponse(string Component, string RefKind, string ProjectKey, string Branch, string Commit, Guid? PullRequestId, int? PullRequestNumber, string? PullRequestTitle, bool Pinned, Guid ProjectId);
 
 /// <summary>A deployment as the API shows it (PRD D2): the rendering is never shown here.</summary>
 public sealed record DeploymentResponse(
@@ -179,7 +179,7 @@ public static class EnvironmentEndpoints
 
     private static DeploymentResponse Show(Deployment d) => new(
         d.Id, d.Sequence, d.Reason, d.State, d.WaitingFor, d.RequestedAt, d.StartedAt, d.FinishedAt, d.FailureCode, d.FailureSummary,
-        [.. EnvironmentService.SlotsOf(d).Select(static s => new SlotResponse(s.Component, s.RefKind, s.ProjectKey, s.Branch, s.Commit, s.PullRequestId, s.PullRequestNumber, s.PullRequestTitle, s.Pinned))]);
+        [.. EnvironmentService.SlotsOf(d).Select(static s => new SlotResponse(s.Component, s.RefKind, s.ProjectKey, s.Branch, s.Commit, s.PullRequestId, s.PullRequestNumber, s.PullRequestTitle, s.Pinned, s.ProjectId))]);
 
     private static async Task<IResult> ListAsync(HttpContext context, EnvironmentService service, ListCursorCodec codec)
     {
@@ -268,7 +268,7 @@ public static class EnvironmentEndpoints
     {
         var environment = await service.GetRequiredAsync(ParseId(environmentId), context.RequestAborted).ConfigureAwait(false);
         var preview = await service.PreviewAsync(environment, context.RequestAborted).ConfigureAwait(false);
-        return Results.Ok(new PreviewResponse(preview.Compose, preview.Digest, [.. preview.Slots.Select(static s => new SlotResponse(s.Component, s.RefKind, s.ProjectKey, s.Branch, s.Commit, s.PullRequestId, s.PullRequestNumber, s.PullRequestTitle, s.Pinned))]));
+        return Results.Ok(new PreviewResponse(preview.Compose, preview.Digest, [.. preview.Slots.Select(static s => new SlotResponse(s.Component, s.RefKind, s.ProjectKey, s.Branch, s.Commit, s.PullRequestId, s.PullRequestNumber, s.PullRequestTitle, s.Pinned, s.ProjectId))]));
     }
 
     private static async Task<IResult> ExtendAsync(string environmentId, HttpContext context, EnvironmentService service)
