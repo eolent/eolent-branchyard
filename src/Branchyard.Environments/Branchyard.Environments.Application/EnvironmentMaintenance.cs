@@ -39,6 +39,80 @@ public sealed partial class EnvironmentMaintenance
     /// <summary>The most tails cleared in one commit: a long gap is worked off page by page, so one run never holds them all in memory.</summary>
     public const int PageSize = 50;
 
+    private async Task<EngineReport> ReportRowAsync(DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var report = await _store.EngineReportAsync(cancellationToken).ConfigureAwait(false);
+        if (report is null)
+        {
+            report = new EngineReport { Id = _ids.NewId(), CreatedAt = now };
+            _store.Add(report);
+        }
+
+        return report;
+    }
+
+    /// <summary>
+    /// The cleaning of the engine (PRD M2): asks it to remove the images no container uses and the build cache, then measures the data disk (the setting <c>Environments.Komodo.DataMount</c>, else the largest disk) and keeps both results in the report.
+    /// Each part reports its own failure; an engine that cannot be reached is a message in the report, not a failed job. The warning is the disk over 80 % full.
+    /// </summary>
+    public async Task<EngineReport> CleanEngineAsync(CancellationToken cancellationToken)
+    {
+        var now = _time.GetUtcNow();
+        string? pruneError = null;
+        string? diskError = null;
+        EngineDisk? disk = null;
+        var pruned = false;
+        var building = (await _store.UnfinishedAsync(cancellationToken).ConfigureAwait(false)).Any(static d => d.State == DeploymentStates.Building);
+        if (building)
+        {
+            // The cache a build is using must not be removed under it: the cleaning of the day waits for the next one. It is not a failure, so no error is kept: prunedAt keeps the date of the last cleaning.
+            // The check is best effort (a build may start a moment after it; the worst case is that it fetches layers again, since Docker does not remove cache that a running build holds).
+        }
+        else
+        {
+            try
+            {
+                await _engine.PruneAsync(cancellationToken).ConfigureAwait(false);
+                pruned = true;
+            }
+            catch (EngineException failure)
+            {
+                pruneError = Cut(failure.Message);
+            }
+        }
+
+        try
+        {
+            // After the prune, so the measure shows what the cleaning left.
+            var disks = await _engine.DisksAsync(cancellationToken).ConfigureAwait(false);
+            var mount = await _configuration.GetDataMountAsync(cancellationToken).ConfigureAwait(false);
+            disk = disks.FirstOrDefault(d => string.Equals(d.Mount, mount, StringComparison.Ordinal)) ?? disks.OrderByDescending(static d => d.TotalGb).FirstOrDefault();
+            diskError = disk is null ? "The engine's server reports no disk." : disk.TotalGb > 0 ? null : "The engine's server reports a disk without a size.";
+        }
+        catch (EngineException failure)
+        {
+            diskError = Cut(failure.Message);
+        }
+
+        var report = await ReportRowAsync(now, cancellationToken).ConfigureAwait(false);
+        report.UpdatedAt = now;
+        if (pruned)
+        {
+            report.PrunedAt = now;
+        }
+
+        report.PruneError = pruneError;
+        report.DiskError = diskError;
+        var measured = diskError is null ? disk : null;
+        report.DiskMount = measured?.Mount;
+        report.DiskUsedGb = measured?.UsedGb;
+        report.DiskTotalGb = measured?.TotalGb;
+        await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return report;
+    }
+
+    private static string Cut(string text) => text.Length <= EnvironmentLimits.FailureSummary ? text : text[..EnvironmentLimits.FailureSummary];
+
     private static bool IsDeployed(Domain.Environment e) => e.WantedState != WantedStates.Destroyed && e.ObservedState is ObservedStates.Running or ObservedStates.Degraded or ObservedStates.Stopped;
 
     /// <summary>Clears the log tails that are past their retention, a page at a time. Safe to run again: a cleared tail is not found again. Returns how many were cleared.</summary>
@@ -109,18 +183,13 @@ public sealed partial class EnvironmentMaintenance
         }
         catch (EngineException failure)
         {
-            error = failure.Message.Length <= EnvironmentLimits.FailureSummary ? failure.Message : failure.Message[..EnvironmentLimits.FailureSummary];
+            error = Cut(failure.Message);
             onlyInEngine.Clear();
             onlyInRecords.Clear();
         }
 
         var now = _time.GetUtcNow();
-        var report = await _store.EngineReportAsync(cancellationToken).ConfigureAwait(false);
-        if (report is null)
-        {
-            report = new EngineReport { Id = _ids.NewId(), CreatedAt = now };
-            _store.Add(report);
-        }
+        var report = await ReportRowAsync(now, cancellationToken).ConfigureAwait(false);
 
         report.RanAt = now;
         report.UpdatedAt = now;
@@ -150,25 +219,28 @@ public sealed class MaintenanceJob : IJob
     /// <inheritdoc />
     public async Task RunAsync(JobContext context, CancellationToken cancellationToken)
     {
-        // Two independent duties: a failure of the first must not hide the second, so the report runs in any case.
-        try
-        {
-            _ = await _maintenance.ClearLogTailsAsync(cancellationToken).ConfigureAwait(false);
-        }
-        catch (Exception first) when (first is not OperationCanceledException)
+        // Three independent duties: a failure of one must not hide the others, so each runs and every failure is kept.
+        var failures = new List<Exception>();
+        foreach (var duty in new Func<Task>[] { () => _maintenance.ClearLogTailsAsync(cancellationToken), () => _maintenance.ReconcileAsync(cancellationToken), () => _maintenance.CleanEngineAsync(cancellationToken) })
         {
             try
             {
-                _ = await _maintenance.ReconcileAsync(cancellationToken).ConfigureAwait(false);
+                await duty().ConfigureAwait(false);
             }
-            catch (Exception second) when (second is not OperationCanceledException)
+            catch (Exception failure) when (failure is not OperationCanceledException)
             {
-                throw new AggregateException("Both duties of the maintenance failed.", first, second);
+                failures.Add(failure);
             }
-
-            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(first).Throw();
         }
 
-        _ = await _maintenance.ReconcileAsync(cancellationToken).ConfigureAwait(false);
+        if (failures.Count == 1)
+        {
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failures[0]).Throw();
+        }
+
+        if (failures.Count > 1)
+        {
+            throw new AggregateException("More than one duty of the maintenance failed.", failures);
+        }
     }
 }

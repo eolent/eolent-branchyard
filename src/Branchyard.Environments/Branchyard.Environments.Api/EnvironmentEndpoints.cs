@@ -45,7 +45,18 @@ public sealed record EngineOnlyItemResponse(string Kind, string Name);
 public sealed record RecordsOnlyItemResponse(string Kind, string Name, Guid EnvironmentId);
 
 /// <summary>The last comparison of the engine with the records (PRD M1); <c>RanAt</c> is null before the first run.</summary>
-public sealed record EngineReportResponse(DateTimeOffset? RanAt, string? EngineError, IReadOnlyList<EngineOnlyItemResponse> OnlyInEngine, IReadOnlyList<RecordsOnlyItemResponse> OnlyInRecords);
+public sealed record EngineReportResponse(
+    DateTimeOffset? RanAt,
+    string? EngineError,
+    IReadOnlyList<EngineOnlyItemResponse> OnlyInEngine,
+    IReadOnlyList<RecordsOnlyItemResponse> OnlyInRecords,
+    DateTimeOffset? PrunedAt,
+    string? PruneError,
+    EngineDiskResponse? Disk,
+    string? DiskError);
+
+/// <summary>The use of the engine server's data disk (PRD M2); <c>Warning</c> is true when it is over 80 % full.</summary>
+public sealed record EngineDiskResponse(string Mount, double UsedGb, double TotalGb, double Percent, bool Warning);
 
 /// <summary>The log tail of a deployment (PRD D2): the end of the engine's log, secrets replaced by their names; null once the maintenance job cleared it.</summary>
 public sealed record DeploymentLogResponse(string? LogTail, DateTimeOffset? LogTailClearedAt);
@@ -127,7 +138,7 @@ public static class EnvironmentEndpoints
             .Produces<EnvironmentResponse>(StatusCodes.Status200OK);
         endpoints.MapGet("/api/v1/environment-engine-report", (Func<HttpContext, EnvironmentService, Task<IResult>>)EngineReportAsync)
             .RequirePermission("Environments.EngineReport.Read")
-            .EolentOperation(Module, "environmentsEngineReportGet", Tenancy.TenantScoped, "EngineReport", "What the engine has under Branchyard's names and Branchyard has no record of, and what Branchyard records and the engine lacks, as the daily maintenance job last found it. It only reports; nothing is deleted. ranAt is null before the first run; engineError says why the engine could not be read.")
+            .EolentOperation(Module, "environmentsEngineReportGet", Tenancy.TenantScoped, "EngineReport", "What the engine has under Branchyard's names and Branchyard has no record of, and what Branchyard records and the engine lacks, as the daily maintenance job last found it. It only reports; nothing is deleted. ranAt is null before the first comparison; engineError says why the engine could not be read; prunedAt and pruneError tell how the last cleaning of unused images and build cache went; disk shows the use of the data disk with a warning over 80 %.")
             .Produces<EngineReportResponse>(StatusCodes.Status200OK);
         endpoints.MapGet("/api/v1/environments/{environmentId}/deployments/{deploymentId}/log", (Func<string, string, HttpContext, EnvironmentService, Task<IResult>>)DeploymentLogAsync)
             .RequirePermission("Environments.Environments.Read")
@@ -291,7 +302,7 @@ public static class EnvironmentEndpoints
         var report = await service.EngineReportAsync(context.RequestAborted).ConfigureAwait(false);
         if (report is null)
         {
-            return Results.Ok(new EngineReportResponse(null, null, [], []));
+            return Results.Ok(new EngineReportResponse(null, null, [], [], null, null, null, null));
         }
 
         static List<ReportItem> Items(string json) => System.Text.Json.JsonSerializer.Deserialize<List<ReportItem>>(json, ReportJson) ?? [];
@@ -299,7 +310,11 @@ public static class EnvironmentEndpoints
             report.RanAt,
             report.EngineError,
             [.. Items(report.OnlyInEngineJson).Select(static i => new EngineOnlyItemResponse(i.Kind, i.Name))],
-            [.. Items(report.OnlyInRecordsJson).Where(static i => i.EnvironmentId is not null).Select(static i => new RecordsOnlyItemResponse(i.Kind, i.Name, i.EnvironmentId!.Value))]));
+            [.. Items(report.OnlyInRecordsJson).Where(static i => i.EnvironmentId is not null).Select(static i => new RecordsOnlyItemResponse(i.Kind, i.Name, i.EnvironmentId!.Value))],
+            report.PrunedAt,
+            report.PruneError,
+            report.DiskPercent is { } percent ? new EngineDiskResponse(report.DiskMount ?? string.Empty, report.DiskUsedGb ?? 0, report.DiskTotalGb ?? 0, percent, report.DiskWarning) : null,
+            report.DiskError));
     }
 
     private static async Task<IResult> DeploymentLogAsync(string environmentId, string deploymentId, HttpContext context, EnvironmentService service)

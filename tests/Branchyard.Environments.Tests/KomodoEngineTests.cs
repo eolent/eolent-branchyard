@@ -184,6 +184,51 @@ public sealed class KomodoEngineTests
     }
 
     [Fact]
+    public async Task M2_prune_asks_the_server_to_remove_unused_images_and_the_build_cache()
+    {
+        var script = new KomodoScript()
+            .Answer("/execute/PruneImages", "UpdateDestroyComplete")
+            .Answer("/execute/PruneBuildx", "UpdateDestroyComplete");
+
+        await Engine(script).PruneAsync(CancellationToken.None);
+
+        Assert.Equal("main", (string?)Assert.Single(script.BodiesOf("/execute/PruneImages"))["server"]);
+        Assert.Equal("main", (string?)Assert.Single(script.BodiesOf("/execute/PruneBuildx"))["server"]);
+    }
+
+    [Fact]
+    public async Task M2_a_failed_prune_is_an_engine_error_and_the_cache_is_not_pruned_after_it()
+    {
+        var script = new KomodoScript()
+            .Answer("/execute/PruneImages", "UpdateDeployFailed");
+
+        var failure = await Assert.ThrowsAsync<EngineException>(() => Engine(script).PruneAsync(CancellationToken.None));
+
+        Assert.Equal("Environments.Engine.PruneFailed", failure.Code);
+        Assert.Empty(script.BodiesOf("/execute/PruneBuildx"));
+    }
+
+    [Fact]
+    public async Task M2_the_disks_of_the_server_come_from_its_system_stats()
+    {
+        var script = new KomodoScript().Answer("/read/GetSystemStats", "GetSystemStats");
+
+        var disks = await Engine(script).DisksAsync(CancellationToken.None);
+
+        Assert.Equal([new EngineDisk("/", 42.5, 100), new EngineDisk("/boot", 0.1, 0.5)], disks);
+    }
+
+    [Fact]
+    public async Task M2_a_system_stats_answer_without_a_disk_list_is_an_engine_error()
+    {
+        var script = new KomodoScript().Answer("/read/GetSystemStats", "GetServer"); // an object with no disks list
+
+        var failure = await Assert.ThrowsAsync<EngineException>(() => Engine(script).DisksAsync(CancellationToken.None));
+
+        Assert.Equal("Environments.Engine.UnsupportedAnswer", failure.Code);
+    }
+
+    [Fact]
     public async Task Destroy_removes_the_containers_then_the_stack_and_the_clones()
     {
         var script = new KomodoScript()

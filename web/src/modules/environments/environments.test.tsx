@@ -298,4 +298,34 @@ describe("the Environments screen", () => {
     expect(screen.queryByText("Nothing.")).toBeNull(); // an unread engine is not a clean result
     expect(screen.getByText("The comparison did not run, so what the engine has and what is recorded is not known.")).toBeTruthy();
   });
+
+  it("shows the cleaning of the engine and warns when the data disk is over 80 percent full", async () => {
+    let report: Record<string, unknown> = { ranAt: null, engineError: null, onlyInEngine: [], onlyInRecords: [], prunedAt: null, pruneError: null, disk: null, diskError: null };
+    const { client } = fakeClient({ ...answers, "GET /api/v1/environment-engine-report": () => report });
+    const showReport = () =>
+      render(
+        <Providers client={client} permissions={["Environments.EngineReport.Read"]} messages={environmentsMessages.en}>
+          <EngineReportPage />
+        </Providers>,
+      );
+    showReport();
+    expect(await screen.findByText("Unused images and the build cache have not been removed yet.")).toBeTruthy();
+    cleanup();
+
+    report = { ...report, prunedAt: "2026-12-15T05:00:00Z", disk: { mount: "/", usedGb: 42.5, totalGb: 100, percent: 42.5, warning: false } };
+    showReport();
+    expect(await screen.findByText(/Data disk \/: 42\.5 % full \(43 of 100 GB\)\./)).toBeTruthy();
+    expect(screen.queryByText(/Warning: the data disk/)).toBeNull();
+    cleanup();
+
+    report = { ...report, pruneError: "docker said no", disk: { mount: "/", usedGb: 91, totalGb: 100, percent: 91, warning: true } };
+    showReport();
+    expect(await screen.findByText(/Warning: the data disk \/ is 91 % full/)).toBeTruthy();
+    expect(screen.getByText("docker said no")).toBeTruthy();
+    cleanup();
+
+    report = { ...report, pruneError: null, disk: null, diskError: "no stats" };
+    showReport();
+    expect(await screen.findByText("no stats")).toBeTruthy();
+  });
 });

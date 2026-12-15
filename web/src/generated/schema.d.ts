@@ -41,7 +41,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** What the engine has under Branchyard's names and Branchyard has no record of, and what Branchyard records and the engine lacks, as the daily maintenance job last found it. It only reports; nothing is deleted. ranAt is null before the first run; engineError says why the engine could not be read. */
+        /** What the engine has under Branchyard's names and Branchyard has no record of, and what Branchyard records and the engine lacks, as the daily maintenance job last found it. It only reports; nothing is deleted. ranAt is null before the first comparison; engineError says why the engine could not be read; prunedAt and pruneError tell how the last cleaning of unused images and build cache went; disk shows the use of the data disk with a warning over 80 %. */
         get: operations["environmentsEngineReportGet"];
         put?: never;
         post?: never;
@@ -1194,7 +1194,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description What the engine has under Branchyard's names and Branchyard has no record of, and what Branchyard records and the engine lacks, as the daily maintenance job last found it. It only reports; nothing is deleted. ranAt is null before the first run; engineError says why the engine could not be read. */
+            /** @description What the engine has under Branchyard's names and Branchyard has no record of, and what Branchyard records and the engine lacks, as the daily maintenance job last found it. It only reports; nothing is deleted. ranAt is null before the first comparison; engineError says why the engine could not be read; prunedAt and pruneError tell how the last cleaning of unused images and build cache went; disk shows the use of the data disk with a warning over 80 %. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1214,6 +1214,17 @@ export interface operations {
                             /** Format: uuid */
                             environmentId: string;
                         }[];
+                        /** Format: date-time */
+                        prunedAt: string | null;
+                        pruneError: string | null;
+                        disk: {
+                            mount: string;
+                            usedGb: number;
+                            totalGb: number;
+                            percent: number;
+                            warning: boolean;
+                        } | null;
+                        diskError: string | null;
                     };
                 };
             };

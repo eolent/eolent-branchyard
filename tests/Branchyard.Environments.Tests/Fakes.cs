@@ -178,6 +178,10 @@ internal sealed class Configuration : IEnvironmentsConfiguration
 
     public int LogRetentionDays { get; set; } = 7;
 
+    public string DataMount { get; set; } = "/";
+
+    public Task<string> GetDataMountAsync(CancellationToken cancellationToken) => Task.FromResult(DataMount);
+
     public Task<int> GetLogRetentionDaysAsync(CancellationToken cancellationToken) => Task.FromResult(LogRetentionDays);
 
     public ExpirySettings Expiry { get; set; } = new(3, 10, 3);
@@ -300,6 +304,28 @@ internal sealed class RecordingEngine : IEnvironmentEngine
 
     /// <summary>What the engine lists under Branchyard's names (PRD M1); set by a test.</summary>
     public EngineInventory Inventory { get; set; } = new([], []);
+
+    public int Pruned { get; set; }
+
+    public EngineException? PruneFailure { get; set; }
+
+    public Task PruneAsync(CancellationToken cancellationToken)
+    {
+        if (PruneFailure is not null)
+        {
+            throw PruneFailure;
+        }
+
+        Pruned++;
+        return Task.CompletedTask;
+    }
+
+    public List<EngineDisk> Disks { get; } = [new("/", 40, 100)];
+
+    public EngineException? DisksFailure { get; set; }
+
+    public Task<IReadOnlyList<EngineDisk>> DisksAsync(CancellationToken cancellationToken)
+        => DisksFailure is not null ? throw DisksFailure : Task.FromResult<IReadOnlyList<EngineDisk>>([.. Disks]);
 
     public EngineException? ListFailure { get; set; }
 

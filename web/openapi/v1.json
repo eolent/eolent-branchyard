@@ -345,7 +345,7 @@
         "tags": [
           "environments"
         ],
-        "summary": "What the engine has under Branchyard\u0027s names and Branchyard has no record of, and what Branchyard records and the engine lacks, as the daily maintenance job last found it. It only reports; nothing is deleted. ranAt is null before the first run; engineError says why the engine could not be read.",
+        "summary": "What the engine has under Branchyard\u0027s names and Branchyard has no record of, and what Branchyard records and the engine lacks, as the daily maintenance job last found it. It only reports; nothing is deleted. ranAt is null before the first comparison; engineError says why the engine could not be read; prunedAt and pruneError tell how the last cleaning of unused images and build cache went; disk shows the use of the data disk with a warning over 80 %.",
         "x-eolent-permission": "Environments.EngineReport.Read",
         "x-eolent-tenancy": "tenantScoped",
         "security": [
@@ -355,7 +355,7 @@
         ],
         "responses": {
           "200": {
-            "description": "What the engine has under Branchyard\u0027s names and Branchyard has no record of, and what Branchyard records and the engine lacks, as the daily maintenance job last found it. It only reports; nothing is deleted. ranAt is null before the first run; engineError says why the engine could not be read.",
+            "description": "What the engine has under Branchyard\u0027s names and Branchyard has no record of, and what Branchyard records and the engine lacks, as the daily maintenance job last found it. It only reports; nothing is deleted. ranAt is null before the first comparison; engineError says why the engine could not be read; prunedAt and pruneError tell how the last cleaning of unused images and build cache went; disk shows the use of the data disk with a warning over 80 %.",
             "content": {
               "application/json": {
                 "schema": {
@@ -414,13 +414,66 @@
                           "environmentId"
                         ]
                       }
+                    },
+                    "prunedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "pruneError": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "disk": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "mount": {
+                          "type": "string"
+                        },
+                        "usedGb": {
+                          "type": "number"
+                        },
+                        "totalGb": {
+                          "type": "number"
+                        },
+                        "percent": {
+                          "type": "number"
+                        },
+                        "warning": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "mount",
+                        "usedGb",
+                        "totalGb",
+                        "percent",
+                        "warning"
+                      ]
+                    },
+                    "diskError": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
                     "ranAt",
                     "engineError",
                     "onlyInEngine",
-                    "onlyInRecords"
+                    "onlyInRecords",
+                    "prunedAt",
+                    "pruneError",
+                    "disk",
+                    "diskError"
                   ]
                 }
               }

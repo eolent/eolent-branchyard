@@ -33,6 +33,12 @@ public sealed record EngineOutcome(bool Succeeded, string? FailureCode, string? 
 /// <param name="Clones">The clones (repositories) whose names start with it.</param>
 public sealed record EngineInventory(IReadOnlyList<string> Stacks, IReadOnlyList<string> Clones);
 
+/// <summary>The use of one disk of the engine's server (PRD M2).</summary>
+/// <param name="Mount">The mount point.</param>
+/// <param name="UsedGb">The used part in GB.</param>
+/// <param name="TotalGb">The size in GB.</param>
+public sealed record EngineDisk(string Mount, double UsedGb, double TotalGb);
+
 /// <summary>A failure to talk to the engine (unreachable, refused, not configured, an answer that cannot be read). The message is for the record; it never holds a credential.</summary>
 public sealed class EngineException : Exception
 {
@@ -79,6 +85,12 @@ public interface IEnvironmentEngine
 
     /// <summary>The engine's state of the stack, one of <see cref="Domain.ObservedStates"/>. A one-time service whose container exited with an error makes a running stack degraded.</summary>
     Task<string> GetStateAsync(string stackName, IReadOnlyList<string> oneTimeServices, CancellationToken cancellationToken);
+
+    /// <summary>Asks the engine to remove the images no container uses and the build cache (PRD M2). A failure is an <see cref="EngineException"/>.</summary>
+    Task PruneAsync(CancellationToken cancellationToken);
+
+    /// <summary>The disks of the engine's server with their use (PRD M2). It changes nothing.</summary>
+    Task<IReadOnlyList<EngineDisk>> DisksAsync(CancellationToken cancellationToken);
 
     /// <summary>What the engine has under Branchyard's naming, to compare with the records (PRD M1). It changes nothing.</summary>
     Task<EngineInventory> ListAsync(CancellationToken cancellationToken);

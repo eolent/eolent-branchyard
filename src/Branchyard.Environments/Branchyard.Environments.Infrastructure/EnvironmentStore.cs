@@ -59,6 +59,11 @@ public sealed class EnvironmentModel : IModuleModel
             e.HasKey(static x => x.Id);
             e.Property(static x => x.Id).ValueGeneratedNever();
             e.Property(static x => x.EngineError).HasMaxLength(EnvironmentLimits.FailureSummary);
+            e.Property(static x => x.PruneError).HasMaxLength(EnvironmentLimits.FailureSummary);
+            e.Property(static x => x.DiskMount).HasMaxLength(200);
+            e.Property(static x => x.DiskError).HasMaxLength(EnvironmentLimits.FailureSummary);
+            e.Ignore(static x => x.DiskPercent);
+            e.Ignore(static x => x.DiskWarning);
             e.Property(static x => x.OnlyInEngineJson).IsRequired();
             e.Property(static x => x.OnlyInRecordsJson).IsRequired();
 

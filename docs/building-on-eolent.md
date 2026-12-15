@@ -223,6 +223,13 @@ Caddy compressed every response, the API's included, and it changes the ETag of 
 - **Decisions:** a page of its own and not a section of the environments list, because it is for the person who looks after the engine and not for testers; the page only reads and says that nothing is deleted.
 - **Gaps:** no history of reports (the API keeps the last one), no button to run the comparison now, no event when a report is not empty.
 
+## Entry 28: the cleaning of the engine and the warning about its disk (M2)
+
+- **What Eolent gave for free:** the daily job, the report row and its endpoint from entry 26, the settings module for the data mount, the migration command.
+- **What we had to write:** `IEnvironmentEngine.PruneAsync` and `DisksAsync` (Komodo's `PruneImages`, `PruneBuildx`, `GetSystemStats`, written from its API source), `EnvironmentMaintenance.CleanEngineAsync` (prune, then measure, each part with its own message), the job now running three independent duties and keeping every failure, the columns of the report and their migration (the comparison time became nullable, with a `Down` that gives old rows a time), the disk and the warning in the endpoint, the section "Cleaning and disk" on the engine report page with its alert, texts in English and Czech, and tests (the Komodo calls, the 80 % edge, the choice of the disk, a failed prune, a failed measure, the shared row, the job with a failing duty, the page).
+- **Decisions:** the measure comes after the prune so it shows what is left; "the data disk" is a setting with the largest disk as the fallback; the warning is a field of the report, since nothing consumes events yet.
+- **Gaps:** no push of the warning, no history of the disk's use, and the prune removes all of the build cache (the next build is slower; a gentler policy would need Komodo to prune by age).
+
 ## Fix: every environment with a one-time step showed as degraded
 
 A one-time step (a migration, a seed) exits when it is done, and Komodo counts a stack whose containers are partly running and partly exited as unhealthy, which Branchyard shows as degraded. So every environment with such a step looked broken while it ran fine. The engine now gives Komodo the one-time steps as the stack's ignored services, which leaves them out of the stack's state; Komodo's own documentation describes exactly this case. Ignoring them must not hide a step that failed, and one that nothing waits for would leave the rest running; so when Komodo says running, the engine also reads the containers of the one-time steps and reports degraded if one exited with a code other than 0. The change takes effect at an environment's next deployment.

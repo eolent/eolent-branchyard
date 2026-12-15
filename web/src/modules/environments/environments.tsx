@@ -120,11 +120,12 @@ export function EngineReportPage(): ReactNode {
     body = <ProblemAlert problem={result.problem} onRetry={reload} />;
   } else {
     const report = result.value;
-    body =
-      report.ranAt === null || report.ranAt === undefined ? (
-        <EmptyState>{t("environments.engineReport.never")}</EmptyState>
-      ) : (
-        <Stack>
+    body = (
+      <Stack>
+        {report.ranAt === null || report.ranAt === undefined ? (
+          <EmptyState>{t("environments.engineReport.never")}</EmptyState>
+        ) : (
+          <>
           <p>{t("environments.engineReport.ranAt", { date: date(report.ranAt) })}</p>
           {report.engineError === null || report.engineError === undefined ? null : (
             <div role="alert">
@@ -133,8 +134,11 @@ export function EngineReportPage(): ReactNode {
             </div>
           )}
           {report.engineError === null || report.engineError === undefined ? <EngineReportLists report={report} /> : <p>{t("environments.engineReport.unknown")}</p>}
-        </Stack>
-      );
+          </>
+        )}
+        <EngineCleaning report={report} />
+      </Stack>
+    );
   }
   return (
     <Page title={t("environments.engineReport.title")}>
@@ -145,6 +149,42 @@ export function EngineReportPage(): ReactNode {
       </Toolbar>
       {body}
     </Page>
+  );
+}
+
+/** The cleaning of the engine and the use of its data disk (PRD M2): when unused images and the build cache were last removed, and a warning when the disk is over 80 % full. */
+function EngineCleaning(props: {
+  readonly report: {
+    readonly prunedAt?: string | null;
+    readonly pruneError?: string | null;
+    readonly disk?: { readonly mount: string; readonly usedGb: number; readonly totalGb: number; readonly percent: number; readonly warning: boolean } | null;
+    readonly diskError?: string | null;
+  };
+}): ReactNode {
+  const t = useT();
+  const date = useDate();
+  const { prunedAt, pruneError, disk, diskError } = props.report;
+  return (
+    <Section title={t("environments.engineReport.cleaning")}>
+      <p>{prunedAt === null || prunedAt === undefined ? t("environments.engineReport.neverPruned") : t("environments.engineReport.pruned", { date: date(prunedAt) })}</p>
+      {pruneError === null || pruneError === undefined ? null : (
+        <div role="alert">
+          <strong>{t("environments.engineReport.pruneError")}</strong>
+          <pre style={{ whiteSpace: "pre-wrap" }}>{pruneError}</pre>
+        </div>
+      )}
+      {disk === null || disk === undefined ? null : (
+        <p role={disk.warning ? "alert" : undefined}>
+          {t(disk.warning ? "environments.engineReport.diskWarning" : "environments.engineReport.disk", { mount: disk.mount, percent: Math.round(disk.percent * 10) / 10, used: Math.round(disk.usedGb), total: Math.round(disk.totalGb) })}
+        </p>
+      )}
+      {diskError === null || diskError === undefined ? null : (
+        <div role="alert">
+          <strong>{t("environments.engineReport.diskError")}</strong>
+          <pre style={{ whiteSpace: "pre-wrap" }}>{diskError}</pre>
+        </div>
+      )}
+    </Section>
   );
 }
 
