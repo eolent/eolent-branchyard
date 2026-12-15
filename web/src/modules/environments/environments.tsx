@@ -176,6 +176,7 @@ function useEnvironmentFields(): readonly FieldSpec[] {
 
 /** One environment: its state, links, last deployment with the error text of a failure, and its actions. */
 function EnvironmentDetail(props: { readonly id: string; readonly onChanged: () => void; readonly onClose: () => void }): ReactNode {
+  const [generation, setGeneration] = useState(0);
   const t = useT();
   const client = useAppClient();
   const date = useDate();
@@ -204,20 +205,21 @@ function EnvironmentDetail(props: { readonly id: string; readonly onChanged: () 
   const actions: readonly RecordAction<EnvironmentRecord>[] = [
     lifecycle("stop", undefined, t("environments.stopRequested")),
     lifecycle("start", {}, t("environments.startRequested")),
-    {
-      id: "destroy",
-      label: t("environments.destroy"),
-      permission: "Environments.Environments.ChangeOwn",
-      shown: (environment) => environment.wantedState !== "destroyed",
-      success: t("environments.destroyRequested"),
-      ask: (environment) => ({ title: t("environments.destroy.title", { name: environment.name }), detail: t("environments.destroy.detail"), confirmLabel: t("environments.destroy") }),
-      run: (environment) =>
-        client.post("/api/v1/environments/{environmentId}/destroy", {
-          path: { environmentId: environment.id },
-          headers: { "If-Match": ifMatch(environment) },
-        }),
-    },
   ];
+  // Destroy is the record's destructive action (the kit asks with the destructive look). The environment stays open, so its state shows while it goes: the section is mounted again, which reads it.
+  const destroy: RecordAction<EnvironmentRecord> = {
+  id: "destroy",
+  label: t("environments.destroy"),
+  permission: "Environments.Environments.ChangeOwn",
+  shown: (environment) => environment.wantedState !== "destroyed",
+  success: t("environments.destroyRequested"),
+  ask: (environment) => ({ title: t("environments.destroy.title", { name: environment.name }), detail: t("environments.destroy.detail"), confirmLabel: t("environments.destroy") }),
+  run: (environment) =>
+    client.post("/api/v1/environments/{environmentId}/destroy", {
+      path: { environmentId: environment.id },
+      headers: { "If-Match": ifMatch(environment) },
+    }),
+};
   const related: readonly RelatedPart<EnvironmentRecord>[] = [
     { id: "extend", permission: "Environments.Environments.ChangeOwn", render: (environment, changed) => (environment.wantedState === "running" ? <ExtendPart environment={environment} onChanged={changed} /> : null) },
     { id: "refs", permission: "Environments.Environments.ChangeOwn", render: (environment, changed) => <RefsPart environment={environment} onChanged={changed} /> },
@@ -227,11 +229,17 @@ function EnvironmentDetail(props: { readonly id: string; readonly onChanged: () 
   ];
   return (
     <RecordSection<EnvironmentRecord>
+      key={generation}
       load={load}
       title={(environment) => environment.name}
       fields={fields}
       stateField="observedState"
       actions={actions}
+      remove={destroy}
+      onRemoved={() => {
+        setGeneration((count) => count + 1);
+        props.onChanged();
+      }}
       related={related}
       moving={isMoving}
       onChanged={props.onChanged}
