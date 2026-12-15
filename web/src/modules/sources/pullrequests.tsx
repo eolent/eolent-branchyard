@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { Allowed } from "@eolent/core/react";
 import { ProblemAlert, RecordLink, useDate, useGridLabels, useSelectedRecord, useT } from "@eolent/shell";
 import { useChange, useList, useResource } from "@eolent/shell/data";
-import { Badge, Button, DataGrid, EmptyState, FormField, Input, LoadMore, Page, Section, Select, Spinner, Stack, Toolbar } from "@eolent/ui";
+import { Badge, Button, DataGrid, Detail, DetailList, EmptyState, FormField, Input, LoadMore, Page, Section, Select, Spinner, Stack, Toolbar } from "@eolent/ui";
 import type { GridColumn } from "@eolent/ui";
 import { useAppClient } from "../../client-context.tsx";
 
@@ -236,14 +236,13 @@ function PullRequestDetail(props: { readonly id: string; readonly projectName: (
         </Button>
       }
     >
-      <dl>
+      <DetailList>
         {rows.map(([label, value]) => (
-          <div key={label}>
-            <dt>{label}</dt>
-            <dd>{value}</dd>
-          </div>
+          <Detail key={label} label={label}>
+            {value}
+          </Detail>
         ))}
-      </dl>
+      </DetailList>
       {pr.webUrl === null || !/^https?:\/\//i.test(pr.webUrl) ? null : (
         <a href={pr.webUrl} target="_blank" rel="noopener noreferrer">
           {t("sources.pullRequests.openAtHost")}

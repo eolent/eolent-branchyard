@@ -6,9 +6,10 @@ import { ifMatch } from "@eolent/api-client";
 import { Allowed } from "@eolent/core/react";
 import { ProblemAlert, RecordLink, useAsk, useCreateRequest, useDate, useGridLabels, useSelectedRecord, useT } from "@eolent/shell";
 import { useChange, useList, useResource } from "@eolent/shell/data";
-import { Badge, Button, Checkbox, DataGrid, EmptyState, FormField, Input, LoadMore, Page, Section, Select, Spinner, Stack, Toolbar } from "@eolent/ui";
+import { Badge, Button, Checkbox, DataGrid, Detail, DetailList, EmptyState, FormField, Input, LoadMore, Page, Section, Select, Spinner, Stack, Toolbar } from "@eolent/ui";
 import type { GridColumn } from "@eolent/ui";
 import { useAppClient } from "../../client-context.tsx";
+import { Preformatted } from "../preformatted.tsx";
 
 /** The states the API uses; an unknown one is shown as it is. */
 const knownStates = new Set(["unknown", "creating", "running", "degraded", "stopped", "failed", "destroyed", "queued", "building", "succeeded", "cancelled"]);
@@ -130,7 +131,7 @@ export function EngineReportPage(): ReactNode {
           {report.engineError === null || report.engineError === undefined ? null : (
             <div role="alert">
               <strong>{t("environments.engineReport.error")}</strong>
-              <pre style={{ whiteSpace: "pre-wrap" }}>{report.engineError}</pre>
+              <Preformatted value={report.engineError} />
             </div>
           )}
           {report.engineError === null || report.engineError === undefined ? <EngineReportLists report={report} /> : <p>{t("environments.engineReport.unknown")}</p>}
@@ -170,7 +171,7 @@ function EngineCleaning(props: {
       {pruneError === null || pruneError === undefined ? null : (
         <div role="alert">
           <strong>{t("environments.engineReport.pruneError")}</strong>
-          <pre style={{ whiteSpace: "pre-wrap" }}>{pruneError}</pre>
+          <Preformatted value={pruneError} />
         </div>
       )}
       {disk === null || disk === undefined ? null : (
@@ -181,7 +182,7 @@ function EngineCleaning(props: {
       {diskError === null || diskError === undefined ? null : (
         <div role="alert">
           <strong>{t("environments.engineReport.diskError")}</strong>
-          <pre style={{ whiteSpace: "pre-wrap" }}>{diskError}</pre>
+          <Preformatted value={diskError} />
         </div>
       )}
     </Section>
@@ -702,14 +703,13 @@ function EnvironmentDetail(props: { readonly id: string; readonly onChanged: () 
         />
       ) : null}
       {previewing && !destroying ? <PreviewPanel id={environment.id} version={environment.version} components={previewRefs} /> : null}
-      <dl>
+      <DetailList>
         {rows.map(([label, value]) => (
-          <div key={label}>
-            <dt>{label}</dt>
-            <dd>{value}</dd>
-          </div>
+          <Detail key={label} label={label}>
+            {value}
+          </Detail>
         ))}
-      </dl>
+      </DetailList>
       {environment.links === undefined || environment.links === null || environment.links.length === 0 || destroying ? null : (
         <ul aria-label={t("environments.links")}>
           {environment.links.map((link) => (
@@ -723,22 +723,13 @@ function EnvironmentDetail(props: { readonly id: string; readonly onChanged: () 
       )}
       {last === undefined || last === null ? null : (
         <Section title={t("environments.lastDeployment", { sequence: last.sequence })}>
-          <dl>
-            <div>
-              <dt>{t("environments.field.state")}</dt>
-              <dd>
-                <Badge>{stateLabel(t, last.state)}</Badge>
-              </dd>
-            </div>
-            <div>
-              <dt>{t("environments.field.requested")}</dt>
-              <dd>{date(last.requestedAt)}</dd>
-            </div>
-            <div>
-              <dt>{t("environments.field.finished")}</dt>
-              <dd>{date(last.finishedAt)}</dd>
-            </div>
-          </dl>
+          <DetailList>
+            <Detail label={t("environments.field.state")}>
+              <Badge>{stateLabel(t, last.state)}</Badge>
+            </Detail>
+            <Detail label={t("environments.field.requested")}>{date(last.requestedAt)}</Detail>
+            <Detail label={t("environments.field.finished")}>{date(last.finishedAt)}</Detail>
+          </DetailList>
           <ul aria-label={t("environments.refs")}>
             {last.slots.map((slot) => (
               <li key={slot.component}>
@@ -750,7 +741,7 @@ function EnvironmentDetail(props: { readonly id: string; readonly onChanged: () 
           {last.failureSummary === null || last.failureSummary === undefined ? null : (
             <div role="alert">
               <strong>{last.failureCode ?? ""}</strong>
-              <pre style={{ whiteSpace: "pre-wrap" }}>{last.failureSummary}</pre>
+              <Preformatted value={last.failureSummary} />
             </div>
           )}
         </Section>
@@ -792,9 +783,7 @@ function LogText(props: { readonly environmentId: string; readonly deploymentId:
     return <p>{log.logTailClearedAt === null || log.logTailClearedAt === undefined ? t("environments.log.none") : t("environments.log.cleared", { date: props.date(log.logTailClearedAt) })}</p>;
   }
   return (
-    <pre aria-label={t("environments.log")} style={{ whiteSpace: "pre-wrap", maxHeight: "24rem", overflow: "auto" }}>
-      {log.logTail}
-    </pre>
+    <Preformatted label={t("environments.log")} value={log.logTail} />
   );
 }
 
@@ -831,9 +820,7 @@ function PreviewPanel(props: { readonly id: string; readonly version: string; re
           <li key={slot.component}>{`${slot.component}: ${slot.pullRequestNumber === null || slot.pullRequestNumber === undefined ? slot.branch : `#${String(slot.pullRequestNumber)} (${slot.branch})`} @ ${slot.commit.slice(0, 12)}`}</li>
         ))}
       </ul>
-      <pre aria-label={t("environments.preview.compose")} style={{ whiteSpace: "pre-wrap" }}>
-        {preview.compose}
-      </pre>
+      <Preformatted label={t("environments.preview.compose")} value={preview.compose} />
     </Section>
   );
 }

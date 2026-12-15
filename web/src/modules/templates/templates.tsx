@@ -5,7 +5,7 @@ import { ifMatch } from "@eolent/api-client";
 import { Allowed } from "@eolent/core/react";
 import { ProblemAlert, RecordLink, useAsk, useCreateRequest, useDate, useGridLabels, useSelectedRecord, useT } from "@eolent/shell";
 import { useChange, useList, useResource } from "@eolent/shell/data";
-import { Badge, Button, DataGrid, EmptyState, FormField, Input, LoadMore, Page, Section, Select, Spinner, Stack, Textarea, Toolbar } from "@eolent/ui";
+import { Badge, Button, DataGrid, Detail, DetailList, EmptyState, FormField, Input, LoadMore, Page, Section, Select, Spinner, Stack, Textarea, Toolbar } from "@eolent/ui";
 import type { GridColumn } from "@eolent/ui";
 import { useAppClient } from "../../client-context.tsx";
 
@@ -233,24 +233,13 @@ function TemplateDetail(props: { readonly id: string; readonly onChanged: () => 
       }
     >
       {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
-      <dl>
-        <div>
-          <dt>{t("templates.field.status")}</dt>
-          <dd>
-            <Badge>{t(`templates.status.${active ? "active" : "inactive"}`)}</Badge>
-          </dd>
-        </div>
-        {row.description === null || row.description === undefined ? null : (
-          <div>
-            <dt>{t("templates.field.description")}</dt>
-            <dd>{row.description}</dd>
-          </div>
-        )}
-        <div>
-          <dt>{t("templates.field.hostNames")}</dt>
-          <dd>{row.hostNames.join(", ")}</dd>
-        </div>
-      </dl>
+      <DetailList>
+        <Detail label={t("templates.field.status")}>
+          <Badge>{t(`templates.status.${active ? "active" : "inactive"}`)}</Badge>
+        </Detail>
+        {row.description === null || row.description === undefined ? null : <Detail label={t("templates.field.description")}>{row.description}</Detail>}
+        <Detail label={t("templates.field.hostNames")}>{row.hostNames.join(", ")}</Detail>
+      </DetailList>
       <Section title={t("templates.versions")}>
         {versions.result.state === "failed" ? <ProblemAlert problem={versions.result.problem} onRetry={versions.reload} /> : null}
         {items.length === 0 && versions.result.state === "done" ? <EmptyState>{t("templates.noVersions")}</EmptyState> : null}
