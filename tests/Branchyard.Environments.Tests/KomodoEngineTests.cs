@@ -172,6 +172,18 @@ public sealed class KomodoEngineTests
     }
 
     [Fact]
+    public async Task M1_an_inventory_answer_that_is_not_a_list_is_an_engine_error_and_not_an_empty_engine()
+    {
+        var script = new KomodoScript()
+            .Answer("/read/ListStacks", "GetServer")
+            .Answer("/read/ListRepos", "ListReposExisting");
+
+        var failure = await Assert.ThrowsAsync<EngineException>(() => Engine(script).ListAsync(CancellationToken.None));
+
+        Assert.Equal("Environments.Engine.UnsupportedAnswer", failure.Code);
+    }
+
+    [Fact]
     public async Task Destroy_removes_the_containers_then_the_stack_and_the_clones()
     {
         var script = new KomodoScript()

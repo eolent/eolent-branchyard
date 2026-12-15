@@ -139,7 +139,7 @@ One row per tenant, replaced by each run of the maintenance job (PRD M1). It is 
 |---|---|---|---|
 | `id`, `tenantId`, `version`, `createdAt`, `updatedAt` | | | Conventions of section 2. `tenantId` is unique: one report per tenant |
 | `ranAt` | timestamp | no | When the comparison ran |
-| `engineError` | text(4000) | yes | Why the engine could not be read; then both lists are empty |
+| `engineError` | text(4000) | yes | Why the engine could not be read (an engine error: unreachable, refused, an answer that is not a list); then both lists are empty. Any other failure fails the job run and the row keeps the previous run (`ranAt` shows it) |
 | `onlyInEngineJson` | text | no | JSON array of `{kind, name}`: stacks and clones under Branchyard's names that no living environment owns |
 | `onlyInRecordsJson` | text | no | JSON array of `{kind, name, environmentId}`: the stack and the build clones of a deployed, living environment that the engine lacks |
 

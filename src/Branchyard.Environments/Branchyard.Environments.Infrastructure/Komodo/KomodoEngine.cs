@@ -161,13 +161,19 @@ public sealed class KomodoEngine : IEnvironmentEngine
         var options = await _options.GetAsync(cancellationToken).ConfigureAwait(false);
         var stacks = await _client.CallAsync(options.Connection, "read", "ListStacks", new JsonObject(), cancellationToken).ConfigureAwait(false);
         var repos = await _client.CallAsync(options.Connection, "read", "ListRepos", new JsonObject(), cancellationToken).ConfigureAwait(false);
-        return new EngineInventory(NamesUnderPrefix(stacks), NamesUnderPrefix(repos));
+        return new EngineInventory(NamesUnderPrefix(stacks, "stacks"), NamesUnderPrefix(repos, "repositories"));
     }
 
-    private static List<string> NamesUnderPrefix(JsonNode? list)
-        => list is JsonArray items
-            ? [.. items.OfType<JsonObject>().Select(static i => KomodoClient.Text(i, "name")).OfType<string>().Where(static n => n.StartsWith(EnvironmentService.EngineNamePrefix, StringComparison.Ordinal)).Order(StringComparer.Ordinal)]
-            : [];
+    private static List<string> NamesUnderPrefix(JsonNode? list, string what)
+    {
+        // An answer that is not a list must not read as an engine with nothing in it: every deployed environment would be reported missing.
+        if (list is not JsonArray items)
+        {
+            throw new EngineException("Environments.Engine.UnsupportedAnswer", $"Komodo's list of the {what} is not a list.");
+        }
+
+        return [.. items.OfType<JsonObject>().Select(static i => KomodoClient.Text(i, "name")).OfType<string>().Where(static n => n.StartsWith(EnvironmentService.EngineNamePrefix, StringComparison.Ordinal)).Order(StringComparer.Ordinal)];
+    }
 
     private static JsonArray OneTimeServices(IReadOnlyList<string> names)
     {

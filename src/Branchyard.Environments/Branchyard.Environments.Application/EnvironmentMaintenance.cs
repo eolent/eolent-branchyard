@@ -72,17 +72,19 @@ public sealed partial class EnvironmentMaintenance
 
     /// <summary>
     /// Compares what the engine has under Branchyard's names with the records and keeps the result as the tenant's report (PRD M1). It reports and never deletes. A stack or a clone the engine has and no environment that
-    /// still exists owns is only in the engine; a stack or a build clone of an environment that was deployed, is not destroyed and is not failed, and that the engine lacks, is only in the records. When the engine cannot be read the report says so and keeps no lists.
+    /// still exists owns is only in the engine; a stack or a build clone of an environment that was deployed, is not destroyed and is not failed, and that the engine lacks, is only in the records. When the engine cannot be read (an <c>EngineException</c>: unreachable, refused, an answer that is not a list) the report says so and keeps no lists; any other failure fails the job run and the report keeps the previous run.
     /// </summary>
     public async Task<EngineReport> ReconcileAsync(CancellationToken cancellationToken)
     {
-        var living = await _store.LivingAsync(cancellationToken).ConfigureAwait(false);
         var onlyInEngine = new List<ReportItem>();
         var onlyInRecords = new List<ReportItem>();
         string? error = null;
+        IReadOnlyList<Domain.Environment> living = [];
         try
         {
+            // The engine is read first and the records second: whatever the listing shows was created after its record, so the later read has it (a create or a deploy in between cannot look like an orphan).
             var inventory = await _engine.ListAsync(cancellationToken).ConfigureAwait(false);
+            living = await _store.LivingAsync(cancellationToken).ConfigureAwait(false);
             var knownStacks = living.Select(static e => e.EngineStackName).ToHashSet(StringComparer.Ordinal);
             var knownClones = living.SelectMany(static e => EnvironmentService.DefinitionOf(e).Components.Where(static c => c.Kind == "build").Select(c => EnvironmentService.CloneName(e, c.Name))).ToHashSet(StringComparer.Ordinal);
             onlyInEngine.AddRange(inventory.Stacks.Where(n => !knownStacks.Contains(n)).Select(static n => new ReportItem("stack", n, null)));
@@ -141,7 +143,14 @@ public sealed class MaintenanceJob : IJob
     /// <inheritdoc />
     public async Task RunAsync(JobContext context, CancellationToken cancellationToken)
     {
-        _ = await _maintenance.ClearLogTailsAsync(cancellationToken).ConfigureAwait(false);
-        _ = await _maintenance.ReconcileAsync(cancellationToken).ConfigureAwait(false);
+        // Two independent duties: a failure of the first must not hide the second, so the report runs in any case.
+        try
+        {
+            _ = await _maintenance.ClearLogTailsAsync(cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _ = await _maintenance.ReconcileAsync(cancellationToken).ConfigureAwait(false);
+        }
     }
 }
