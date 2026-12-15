@@ -39,6 +39,8 @@ public sealed partial class EnvironmentMaintenance
     /// <summary>The most tails cleared in one commit: a long gap is worked off page by page, so one run never holds them all in memory.</summary>
     public const int PageSize = 50;
 
+    private static bool IsDeployed(Domain.Environment e) => e.WantedState != WantedStates.Destroyed && e.ObservedState is ObservedStates.Running or ObservedStates.Degraded or ObservedStates.Stopped;
+
     /// <summary>Clears the log tails that are past their retention, a page at a time. Safe to run again: a cleared tail is not found again. Returns how many were cleared.</summary>
     public async Task<int> ClearLogTailsAsync(CancellationToken cancellationToken)
     {
@@ -85,6 +87,7 @@ public sealed partial class EnvironmentMaintenance
             // The records are read before and after the listing. What the engine shows was made after its record, so the later read has it (a create in between is not an orphan); an environment removed in between was there in the earlier read
             // (the worker removes it at the engine first and marks it destroyed after), so its names stay known. A name is an orphan only when neither read owns it.
             var before = await _store.LivingAsync(cancellationToken).ConfigureAwait(false);
+            var deployedBefore = before.Where(static e => IsDeployed(e)).Select(static e => e.Id).ToHashSet(); // taken now: the entities may be the same objects in the later read
             var inventory = await _engine.ListAsync(cancellationToken).ConfigureAwait(false);
             living = await _store.LivingAsync(cancellationToken).ConfigureAwait(false);
             var owners = living.Concat(before);
@@ -92,7 +95,8 @@ public sealed partial class EnvironmentMaintenance
             var knownClones = owners.SelectMany(static e => EnvironmentService.DefinitionOf(e).Components.Where(static c => c.Kind == "build").Select(c => EnvironmentService.CloneName(e, c.Name))).ToHashSet(StringComparer.Ordinal);
             onlyInEngine.AddRange(inventory.Stacks.Where(n => !knownStacks.Contains(n)).Select(static n => new ReportItem("stack", n, null)));
             onlyInEngine.AddRange(inventory.Clones.Where(n => !knownClones.Contains(n)).Select(static n => new ReportItem("clone", n, null)));
-            foreach (var environment in living.Where(static e => e.WantedState != WantedStates.Destroyed && e.ObservedState is ObservedStates.Running or ObservedStates.Degraded or ObservedStates.Stopped))
+            // Missing is judged only for what was deployed in both reads: one that finished deploying during the listing, or was removed during it, is not missing.
+            foreach (var environment in living.Where(e => deployedBefore.Contains(e.Id) && IsDeployed(e)))
             {
                 if (!inventory.Stacks.Contains(environment.EngineStackName, StringComparer.Ordinal))
                 {

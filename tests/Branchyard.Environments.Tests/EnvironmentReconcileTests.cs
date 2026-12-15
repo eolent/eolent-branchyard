@@ -126,4 +126,27 @@ public sealed class EnvironmentReconcileTests
         Assert.Empty(Items(report.OnlyInEngineJson));
         Assert.Equal(matching.Stacks, world.Engine.Inventory.Stacks);
     }
+
+    [Fact]
+    [Trait("requirement", "M1")]
+    public async Task M1_an_environment_that_finished_deploying_or_was_removed_during_the_listing_is_not_reported_missing()
+    {
+        var (world, environment, _) = await RunningAsync();
+        world.Engine.Inventory = new EngineInventory([], []);
+        environment.ObservedState = ObservedStates.Creating; // still deploying when the records are read first
+        world.Engine.OnList = () => environment.ObservedState = ObservedStates.Running; // done before they are read again
+
+        var report = await world.Maintenance.ReconcileAsync(CancellationToken.None);
+        Assert.Empty(Items(report.OnlyInRecordsJson));
+
+        environment.ObservedState = ObservedStates.Running;
+        world.Engine.OnList = () =>
+        {
+            environment.WantedState = WantedStates.Destroyed;
+            environment.ObservedState = ObservedStates.Destroyed;
+            environment.DestroyedAt = world.Time.GetUtcNow();
+        };
+        report = await world.Maintenance.ReconcileAsync(CancellationToken.None);
+        Assert.Empty(Items(report.OnlyInRecordsJson));
+    }
 }
