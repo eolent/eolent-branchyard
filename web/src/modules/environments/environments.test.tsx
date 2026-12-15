@@ -363,6 +363,23 @@ describe("the Environments screen", () => {
     await waitFor(() => expect(screen.getAllByText("Running").length).toBeGreaterThan(0), { timeout: 6000 });
   }, 15000);
 
+  it("does not read an environment again for ever when its destroy has failed", async () => {
+    let reads = 0;
+    const stuck = { ...environment, wantedState: "destroyed", observedState: "failed" };
+    const { client } = fakeClient({
+      ...answers,
+      "GET /api/v1/environments/{environmentId}": () => {
+        reads += 1;
+        return stuck;
+      },
+    });
+    show(client, all);
+    fireEvent.click(await screen.findByRole("link", { name: "Cart review" }));
+    await screen.findAllByText("Failed");
+    await new Promise((resolve) => setTimeout(resolve, 3600));
+    expect(reads).toBe(1);
+  }, 15000);
+
   it("shows the report on the engine: never made, then with both lists and a link to the environment", async () => {
     let report: { ranAt: string | null; engineError: string | null; onlyInEngine: { kind: string; name: string }[]; onlyInRecords: { kind: string; name: string; environmentId: string }[] } = { ranAt: null, engineError: null, onlyInEngine: [], onlyInRecords: [] };
     const { client } = fakeClient({ ...answers, "GET /api/v1/environment-engine-report": () => report });

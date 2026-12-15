@@ -34,14 +34,17 @@ function stateLabel(t: (key: string) => string, state: string): string {
   return knownStateSet.has(state) ? t(`environments.state.${state}`) : state;
 }
 
-/** Whether the environment is on its way to a state (a deployment in progress, a stop, a start or a destroy that has not finished): it is then read again on a timer. */
+/**
+ * Whether the environment is on its way to a state (a deployment in progress, a stop, a start or a destroy that has not finished): it is then read again on a timer.
+ * A stop or a destroy that the engine reports as failed is not on its way anywhere: it stays as it is until someone acts, so it is not read every three seconds for ever.
+ */
 function isMoving(environment: Environment): boolean {
   const last = environment.lastDeployment;
   return (
     environment.observedState === "creating" ||
     (last !== undefined && last !== null && (last.state === "queued" || last.state === "building")) ||
-    (environment.wantedState === "stopped" && environment.observedState !== "stopped") ||
-    (environment.wantedState === "destroyed" && environment.observedState !== "destroyed")
+    (environment.wantedState === "stopped" && environment.observedState !== "stopped" && environment.observedState !== "failed") ||
+    (environment.wantedState === "destroyed" && environment.observedState !== "destroyed" && environment.observedState !== "failed")
   );
 }
 
