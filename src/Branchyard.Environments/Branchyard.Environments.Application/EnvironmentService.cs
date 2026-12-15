@@ -465,7 +465,8 @@ public sealed partial class EnvironmentService : IEnvironmentLookup
         }
 
         var now = _time.GetUtcNow();
-        var notice = notices.Count == 0 ? null : string.Join("; ", notices);
+        var joined = string.Join("; ", notices);
+        var notice = notices.Count == 0 ? null : joined.Length <= EnvironmentLimits.FollowNotice ? joined : string.Concat(joined.AsSpan(0, EnvironmentLimits.FollowNotice - 1), "…"); // the column is as long as the limit: many components must not fail the save
         var changed = environment.FollowNotice != notice;
         environment.FollowNotice = notice;
         if (moved)

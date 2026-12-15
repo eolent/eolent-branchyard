@@ -31,7 +31,7 @@ public sealed class EnvironmentModel : IModuleModel
             e.Property(static x => x.Id).ValueGeneratedNever();
             e.Property(static x => x.ExpiresAt).IsRequired();
             e.Property(static x => x.ExpiringNoticeFor);
-            e.Property(static x => x.FollowNotice).HasMaxLength(200);
+            e.Property(static x => x.FollowNotice).HasMaxLength(EnvironmentLimits.FollowNotice);
             e.Property(static x => x.Name).HasMaxLength(EnvironmentLimits.Name).IsRequired();
             e.Property(static x => x.NameKey).HasMaxLength(EnvironmentLimits.Name).IsRequired();
             e.Property(static x => x.HostName).HasMaxLength(EnvironmentLimits.HostName).IsRequired();

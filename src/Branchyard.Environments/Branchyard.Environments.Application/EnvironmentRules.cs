@@ -78,6 +78,9 @@ public sealed record DeploymentSlot(
 /// <summary>The limits of the columns (ERD Environment).</summary>
 public static class EnvironmentLimits
 {
+    /// <summary>The longest follow notice.</summary>
+    public const int FollowNotice = 200;
+
     /// <summary>The longest name.</summary>
     public const int Name = 100;
 
