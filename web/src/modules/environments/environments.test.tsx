@@ -204,6 +204,16 @@ describe("the Environments screen", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Preview of now" }));
     await waitFor(() => expect((screen.getByLabelText("Rendered Compose file").textContent ?? "").includes("now")).toBe(true));
+
+    // Closing the preview and opening it again never brings back the refs chosen before.
+    fireEvent.click(screen.getByRole("button", { name: "Preview with other refs" }));
+    fireEvent.change(await screen.findByRole("combobox", { name: "Branch of api" }), { target: { value: "branch" } });
+    fireEvent.change(screen.getByLabelText("Branch name of api"), { target: { value: "feature/z" } });
+    fireEvent.click(screen.getByRole("button", { name: "Show the preview" }));
+    await waitFor(() => expect((screen.getByLabelText("Rendered Compose file").textContent ?? "").includes("other")).toBe(true));
+    fireEvent.click(screen.getByRole("button", { name: "Hide the preview" }));
+    fireEvent.click(screen.getByRole("button", { name: "Preview" }));
+    await waitFor(() => expect((screen.getByLabelText("Rendered Compose file").textContent ?? "").includes("now")).toBe(true));
   });
 
   it("starts a stopped environment with another branch for one component", async () => {

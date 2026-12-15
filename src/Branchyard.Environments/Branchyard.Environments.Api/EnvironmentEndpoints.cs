@@ -335,15 +335,18 @@ public static class EnvironmentEndpoints
     {
         var environment = await service.GetRequiredAsync(ParseId(environmentId), context.RequestAborted).ConfigureAwait(false);
         var preview = await service.PreviewAsync(environment, context.RequestAborted).ConfigureAwait(false);
-        return Results.Ok(new PreviewResponse(preview.Compose, preview.Digest, [.. preview.Slots.Select(static s => new SlotResponse(s.Component, s.RefKind, s.ProjectKey, s.Branch, s.Commit, s.PullRequestId, s.PullRequestNumber, s.PullRequestTitle, s.Pinned, s.ProjectId))]));
+        return Results.Ok(ShowPreview(preview));
     }
+
+    private static PreviewResponse ShowPreview(EnvironmentPreview preview)
+        => new PreviewResponse(preview.Compose, preview.Digest, [.. preview.Slots.Select(static s => new SlotResponse(s.Component, s.RefKind, s.ProjectKey, s.Branch, s.Commit, s.PullRequestId, s.PullRequestNumber, s.PullRequestTitle, s.Pinned, s.ProjectId))]);
 
     private static async Task<IResult> PreviewWithAsync(string environmentId, HttpContext context, EnvironmentService service)
     {
         var environment = await service.GetRequiredAsync(ParseId(environmentId), context.RequestAborted).ConfigureAwait(false);
         var request = await context.Request.ReadFromJsonAsync<RedeployEnvironment>(context.RequestAborted).ConfigureAwait(false) ?? new RedeployEnvironment(null);
         var preview = await service.PreviewAsync(environment, request.Components, context.RequestAborted).ConfigureAwait(false);
-        return Results.Ok(new PreviewResponse(preview.Compose, preview.Digest, [.. preview.Slots.Select(static s => new SlotResponse(s.Component, s.RefKind, s.ProjectKey, s.Branch, s.Commit, s.PullRequestId, s.PullRequestNumber, s.PullRequestTitle, s.Pinned, s.ProjectId))]));
+        return Results.Ok(ShowPreview(preview));
     }
 
     private static async Task<IResult> ExtendAsync(string environmentId, HttpContext context, EnvironmentService service)

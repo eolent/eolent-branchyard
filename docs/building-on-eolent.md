@@ -242,7 +242,7 @@ Caddy compressed every response, the API's included, and it changes the ETag of 
 - **What Eolent gave for free:** the redeploy request type and its validator, the typed client, the form of entry 23.
 - **What we had to write:** `EnvironmentService.PreviewAsync` with the components of a redeploy (the same validator and the same `ResolveAsync` as a redeploy, so the preview is what would be deployed), `POST /api/v1/environments/{id}/preview` (a read with a body: permission `Environments.Preview.Read`, nothing stored), the third mode `preview` of `RefsForm` that hands the chosen refs to the preview instead of a deployment, a button to go back to the preview of now, texts in English and Czech, and tests (a branch previewed equals the redeploy that follows, an invalid choice refused, the endpoint with another tenant and without the permission, the page).
 - **Decisions:** the existing `GET` stays for the preview of now; the new operation is a `POST` only because it takes a body.
-- **Gaps:** a preview is of a running or stopped environment's last refs only, and the page does not show what differs from the deployed rendering.
+- **Gaps:** the page does not show what differs from the deployed rendering (a diff), and a preview with other refs is not kept: closing the preview and opening it again shows the preview of now.
 
 ## Fix: every environment with a one-time step showed as degraded
 
