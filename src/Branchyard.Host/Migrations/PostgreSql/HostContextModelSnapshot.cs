@@ -119,7 +119,7 @@ namespace Branchyard.Host.Migrations.PostgreSql
                         {
                             t.HasCheckConstraint("ck_environments_deployments_finished", "(\"FinishedAt\" is null) = (\"State\" in ('queued','building'))");
 
-                            t.HasCheckConstraint("ck_environments_deployments_reason", "\"Reason\" in ('create','redeploy','start')");
+                            t.HasCheckConstraint("ck_environments_deployments_reason", "\"Reason\" in ('create','redeploy','start','follow')");
 
                             t.HasCheckConstraint("ck_environments_deployments_state", "\"State\" in ('queued','building','succeeded','failed','cancelled')");
 
@@ -165,6 +165,10 @@ namespace Branchyard.Host.Migrations.PostgreSql
 
                     b.Property<DateTimeOffset?>("ExpiringNoticeFor")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("FollowNotice")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
 
                     b.Property<string>("HostName")
                         .IsRequired()

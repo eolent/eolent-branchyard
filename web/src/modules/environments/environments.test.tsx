@@ -36,6 +36,7 @@ const environment = {
   observedState: "failed",
   observedAt: null,
   observationNote: null,
+  followNotice: null,
   destroyedAt: null,
   expiresAt: "2026-12-17T10:00:00Z",
   workdaysLeft: 3,
@@ -177,5 +178,12 @@ describe("the Environments screen", () => {
     fireEvent.click(screen.getByRole("button", { name: "Start" }));
     await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
     expect(calls.find((c) => c.method === "POST")?.path).toBe("/api/v1/environments/{environmentId}/start");
+  });
+
+  it("shows that a followed pull request is no longer followed", async () => {
+    const { client } = fakeClient({ ...answers, "GET /api/v1/environments/{environmentId}": () => ({ ...environment, followNotice: "web: merged" }) });
+    show(client, all);
+    fireEvent.click(await screen.findByRole("link", { name: "Cart review" }));
+    expect(await screen.findByText("No longer followed: web: merged. The environment keeps the last commit it had.")).toBeTruthy();
   });
 });

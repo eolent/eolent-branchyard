@@ -322,6 +322,7 @@ function EnvironmentDetail(props: { readonly id: string; readonly onChanged: () 
     [t("environments.field.queue"), environment.queuePosition === null || environment.queuePosition === undefined ? "" : t("environments.queuePosition", { position: environment.queuePosition })],
     [t("environments.field.observedAt"), date(environment.observedAt)],
     [t("environments.field.note"), environment.observationNote ?? ""],
+    [t("environments.field.followNotice"), environment.followNotice === null || environment.followNotice === undefined ? "" : t("environments.followNotice", { notice: environment.followNotice })],
     [t("environments.field.created"), date(environment.createdAt)],
     [t("environments.field.destroyed"), date(environment.destroyedAt)],
   ];

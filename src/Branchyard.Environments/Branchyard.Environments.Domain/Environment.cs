@@ -104,6 +104,9 @@ public sealed class Environment : ITenantScoped, IVersioned
     [AuditIgnore]
     public string? ObservationNote { get; set; }
 
+    /// <summary>The followed pull requests that are no longer open, as <c>component: state</c> (PRD L4); null when there are none.</summary>
+    public string? FollowNotice { get; set; }
+
     /// <summary>The normalised definition of the version (JSON), copied when the environment is created, so rendering never needs the version again (PRD open question 3).</summary>
     [AuditIgnore]
     public string DefinitionSnapshot { get; set; } = string.Empty;
@@ -173,6 +176,9 @@ public static class DeploymentReasons
 
     /// <summary>The deployment that brings a stopped environment back (PRD E6).</summary>
     public const string Start = "start";
+
+    /// <summary>A deployment the system requested because a followed pull request moved (PRD L4).</summary>
+    public const string Follow = "follow";
 }
 
 /// <summary>What a queued deployment waits for (ERD Deployment.waitingFor). A queued deployment that waits for nothing is granted and runs at the worker's next step.</summary>

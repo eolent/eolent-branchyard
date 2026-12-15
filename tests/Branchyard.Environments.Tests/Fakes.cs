@@ -120,11 +120,17 @@ internal sealed class Sources : IProjectLookup, IPullRequestLookup, IBranchLooku
 
     private static ProjectInfo Info(int i) => new(Project(i), Guid.Empty, "bitbucketServer", "ACME", Names[i], Names[i], $"https://git.example.test/scm/acme/{Names[i]}.git", "main", "active");
 
-    private static readonly PullRequestInfo[] PullRequests =
+    private readonly PullRequestInfo[] _pullRequests =
     [
         new(OpenPullRequest, Project(2), "shop-web", "https://git.example.test/scm/acme/shop-web.git", "bitbucketServer", 42, "New cart", "feature/cart", "cccccccccccccccccccccccccccccccccccccccc", "open", false, "main", null),
         new(ForkPullRequest, Project(2), "shop-web", "https://git.example.test/scm/acme/shop-web.git", "bitbucketServer", 43, "From a fork", "fork/main", "dddddddddddddddddddddddddddddddddddddddd", "open", true, "main", null),
     ];
+
+    /// <summary>The open pull request gets a new head commit (someone pushed).</summary>
+    public void Move(string commit) => _pullRequests[0] = _pullRequests[0] with { HeadCommit = commit };
+
+    /// <summary>The open pull request is merged, declined or the like.</summary>
+    public void SetState(string state) => _pullRequests[0] = _pullRequests[0] with { State = state };
 
     Task<ProjectInfo?> IProjectLookup.GetAsync(Guid id, CancellationToken cancellationToken)
         => Task.FromResult(Enumerable.Range(0, 3).Select(Info).FirstOrDefault(p => p.Id == id));
@@ -138,13 +144,13 @@ internal sealed class Sources : IProjectLookup, IPullRequestLookup, IBranchLooku
     public Task<ProjectResolution> ResolveByKeyAsync(string hostKey, string repoKey, string? sourceName, CancellationToken cancellationToken)
         => Task.FromResult(new ProjectResolution(ProjectResolutionOutcome.NotFound, null));
 
-    Task<PullRequestInfo?> IPullRequestLookup.GetAsync(Guid id, CancellationToken cancellationToken) => Task.FromResult(PullRequests.FirstOrDefault(p => p.Id == id));
+    Task<PullRequestInfo?> IPullRequestLookup.GetAsync(Guid id, CancellationToken cancellationToken) => Task.FromResult(_pullRequests.FirstOrDefault(p => p.Id == id));
 
     Task<IReadOnlyList<PullRequestInfo>> IPullRequestLookup.GetManyAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken)
-        => Task.FromResult<IReadOnlyList<PullRequestInfo>>([.. PullRequests.Where(p => ids.Contains(p.Id))]);
+        => Task.FromResult<IReadOnlyList<PullRequestInfo>>([.. _pullRequests.Where(p => ids.Contains(p.Id))]);
 
     Task<IReadOnlyList<PullRequestInfo>> IPullRequestLookup.SearchAsync(Guid? projectId, string? state, string? text, int limit, CancellationToken cancellationToken)
-        => Task.FromResult<IReadOnlyList<PullRequestInfo>>(PullRequests);
+        => Task.FromResult<IReadOnlyList<PullRequestInfo>>(_pullRequests);
 
     public Task<BranchHeadResult> GetHeadAsync(Guid projectId, string branch, CancellationToken cancellationToken)
         => Task.FromResult(HeadFailure is not null ? new BranchHeadResult(BranchLookupOutcome.HostFailed, null, HeadFailure)
@@ -334,7 +340,7 @@ internal sealed class World
 
     public EnvironmentService Service => new(Store, Unit, new Ids(), Time, Templates, Templates, Sources, Sources, Sources, Configuration, Secrets, Callers, Permissions, Outbox);
 
-    public EnvironmentWorker Worker => new(Store, Unit, Time, Engine, Configuration, Secrets, Database, Outbox);
+    public EnvironmentWorker Worker => new(Store, Unit, Time, Engine, Configuration, Secrets, Database, Outbox, Service);
 }
 
 /// <summary>A clock a test moves: it starts on a Monday morning, so workdays are easy to count.</summary>
