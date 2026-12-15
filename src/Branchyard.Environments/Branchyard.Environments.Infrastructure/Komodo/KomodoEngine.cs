@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
@@ -153,6 +154,20 @@ public sealed class KomodoEngine : IEnvironmentEngine
             ? new EngineOutcome(true, null, null, KomodoClient.IdOf(deployed), KomodoClient.LogOf(deployed))
             : new EngineOutcome(false, "Environments.Engine.DeployFailed", "The build or the start failed: " + KomodoClient.FailureOf(deployed), KomodoClient.IdOf(deployed), KomodoClient.LogOf(deployed));
     }
+
+    /// <inheritdoc />
+    public async Task<EngineInventory> ListAsync(CancellationToken cancellationToken)
+    {
+        var options = await _options.GetAsync(cancellationToken).ConfigureAwait(false);
+        var stacks = await _client.CallAsync(options.Connection, "read", "ListStacks", new JsonObject(), cancellationToken).ConfigureAwait(false);
+        var repos = await _client.CallAsync(options.Connection, "read", "ListRepos", new JsonObject(), cancellationToken).ConfigureAwait(false);
+        return new EngineInventory(NamesUnderPrefix(stacks), NamesUnderPrefix(repos));
+    }
+
+    private static List<string> NamesUnderPrefix(JsonNode? list)
+        => list is JsonArray items
+            ? [.. items.OfType<JsonObject>().Select(static i => KomodoClient.Text(i, "name")).OfType<string>().Where(static n => n.StartsWith(EnvironmentService.EngineNamePrefix, StringComparison.Ordinal)).Order(StringComparer.Ordinal)]
+            : [];
 
     private static JsonArray OneTimeServices(IReadOnlyList<string> names)
     {

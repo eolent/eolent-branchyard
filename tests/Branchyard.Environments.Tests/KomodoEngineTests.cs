@@ -159,6 +159,19 @@ public sealed class KomodoEngineTests
     }
 
     [Fact]
+    public async Task M1_the_inventory_lists_the_stacks_and_the_clones_under_the_naming_of_Branchyard_and_nothing_else()
+    {
+        var script = new KomodoScript()
+            .Answer("/read/ListStacks", "ListStacksRunning")
+            .Answer("/read/ListRepos", "ListReposExisting");
+
+        var inventory = await Engine(script).ListAsync(CancellationToken.None);
+
+        Assert.Equal(["by-shopa"], inventory.Stacks);
+        Assert.Equal(["by-shopa-api"], inventory.Clones);
+    }
+
+    [Fact]
     public async Task Destroy_removes_the_containers_then_the_stack_and_the_clones()
     {
         var script = new KomodoScript()

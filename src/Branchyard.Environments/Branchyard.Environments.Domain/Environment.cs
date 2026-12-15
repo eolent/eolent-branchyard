@@ -279,3 +279,36 @@ public sealed class Deployment : ITenantScoped, IVersioned
     [AuditIgnore]
     public DateTimeOffset UpdatedAt { get; set; }
 }
+
+/// <summary>The last comparison of what the engine has under Branchyard's names with what Branchyard records (PRD M1, ERD "EngineReport"): one row per tenant, replaced by each run. It only reports; nothing is deleted.</summary>
+public sealed class EngineReport : ITenantScoped, IVersioned
+{
+    /// <summary>The identifier.</summary>
+    public Guid Id { get; set; }
+
+    /// <summary>The tenant; the data layer stamps it.</summary>
+    public Guid TenantId { get; set; }
+
+    /// <summary>When the comparison ran.</summary>
+    public DateTimeOffset RanAt { get; set; }
+
+    /// <summary>Why the engine could not be read, when it could not (the lists are then empty); null when it was read.</summary>
+    public string? EngineError { get; set; }
+
+    /// <summary>JSON: what the engine has under Branchyard's names and Branchyard has no record of (<c>kind</c>, <c>name</c>).</summary>
+    public string OnlyInEngineJson { get; set; } = "[]";
+
+    /// <summary>JSON: what Branchyard records and the engine lacks (<c>kind</c>, <c>name</c>, <c>environmentId</c>).</summary>
+    public string OnlyInRecordsJson { get; set; } = "[]";
+
+    /// <summary>When the row was created.</summary>
+    public DateTimeOffset CreatedAt { get; set; }
+
+    /// <summary>The concurrency token.</summary>
+    [AuditIgnore]
+    public string Version { get; set; } = string.Empty;
+
+    /// <summary>Bookkeeping.</summary>
+    [AuditIgnore]
+    public DateTimeOffset UpdatedAt { get; set; }
+}

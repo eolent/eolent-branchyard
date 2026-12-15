@@ -229,6 +229,25 @@ public sealed class EnvironmentApiTests
     }
 
     [Fact]
+    public async Task M1_the_engine_report_is_empty_before_the_first_run_and_is_refused_without_its_permission()
+    {
+        await using var host = new EnvironmentsApiHost();
+        var report = new Uri("/api/v1/environment-engine-report", UriKind.Relative);
+        using (var admin = host.Client(EnvironmentsApiHost.AdminA, EnvironmentsApiHost.TenantA))
+        using (var read = await admin.GetAsync(report))
+        {
+            Assert.Equal(HttpStatusCode.OK, read.StatusCode);
+            var json = await EnvironmentsApiHost.ReadAsync(read);
+            Assert.Equal(System.Text.Json.JsonValueKind.Null, json.GetProperty("ranAt").ValueKind);
+            Assert.Equal(0, json.GetProperty("onlyInEngine").GetArrayLength());
+        }
+
+        using var noRole = host.Client(EnvironmentsApiHost.NoRoleA, EnvironmentsApiHost.TenantA);
+        using var refused = await noRole.GetAsync(report);
+        Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+    }
+
+    [Fact]
     public async Task A_person_without_the_permission_is_refused()
     {
         await using var host = new EnvironmentsApiHost();

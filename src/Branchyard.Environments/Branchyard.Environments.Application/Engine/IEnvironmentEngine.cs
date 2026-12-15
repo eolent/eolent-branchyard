@@ -28,6 +28,11 @@ public sealed record EngineDeployment(string StackName, string ComposeText, IRea
 /// <param name="LogTail">The end of the engine's log of the run (every stage, its output), as the engine gave it; the caller redacts the secrets and cuts it before it is stored (PRD D2, D5).</param>
 public sealed record EngineOutcome(bool Succeeded, string? FailureCode, string? FailureText, string? EngineUpdateId, string? LogTail = null);
 
+/// <summary>What the engine has under Branchyard's naming (PRD M1): the names of its stacks and of its clones.</summary>
+/// <param name="Stacks">The stacks whose names start with <see cref="EnvironmentService.EngineNamePrefix"/>.</param>
+/// <param name="Clones">The clones (repositories) whose names start with it.</param>
+public sealed record EngineInventory(IReadOnlyList<string> Stacks, IReadOnlyList<string> Clones);
+
 /// <summary>A failure to talk to the engine (unreachable, refused, not configured, an answer that cannot be read). The message is for the record; it never holds a credential.</summary>
 public sealed class EngineException : Exception
 {
@@ -74,4 +79,7 @@ public interface IEnvironmentEngine
 
     /// <summary>The engine's state of the stack, one of <see cref="Domain.ObservedStates"/>. A one-time service whose container exited with an error makes a running stack degraded.</summary>
     Task<string> GetStateAsync(string stackName, IReadOnlyList<string> oneTimeServices, CancellationToken cancellationToken);
+
+    /// <summary>What the engine has under Branchyard's naming, to compare with the records (PRD M1). It changes nothing.</summary>
+    Task<EngineInventory> ListAsync(CancellationToken cancellationToken);
 }

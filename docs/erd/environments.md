@@ -131,6 +131,18 @@ The commits a deployment used (D2).
 
 Indexes: unique `(tenantId, deploymentId, componentName)`.
 
+### EngineReport
+
+One row per tenant, replaced by each run of the maintenance job (PRD M1). It is a report, not a record of the environments: nothing refers to it.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `id`, `tenantId`, `version`, `createdAt`, `updatedAt` | | | Conventions of section 2. `tenantId` is unique: one report per tenant |
+| `ranAt` | timestamp | no | When the comparison ran |
+| `engineError` | text(4000) | yes | Why the engine could not be read; then both lists are empty |
+| `onlyInEngineJson` | text | no | JSON array of `{kind, name}`: stacks and clones under Branchyard's names that no living environment owns |
+| `onlyInRecordsJson` | text | no | JSON array of `{kind, name, environmentId}`: the stack and the build clones of a deployed, living environment that the engine lacks |
+
 ### EnvironmentSecret
 
 The secrets an environment owns. The value is an **encrypted column**, written with the platform's secret mechanism (ADR 0020), write-only: no API or lookup returns it, and only the module's deployment step decrypts it, to put it into the files it hands to the engine. (A secret setting is one value per declared name, so it cannot hold a value per environment.)

@@ -134,6 +134,50 @@ namespace Branchyard.Host.Migrations.PostgreSql
                         });
                 });
 
+            modelBuilder.Entity("Branchyard.Environments.Domain.EngineReport", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("EngineError")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<string>("OnlyInEngineJson")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("OnlyInRecordsJson")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("RanAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("TenantId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Version")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId")
+                        .IsUnique();
+
+                    b.ToTable("environments_engine_reports", (string)null);
+                });
+
             modelBuilder.Entity("Branchyard.Environments.Domain.Environment", b =>
                 {
                     b.Property<Guid>("Id")

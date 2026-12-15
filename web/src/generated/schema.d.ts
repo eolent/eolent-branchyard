@@ -34,6 +34,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/environment-engine-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the engine has under Branchyard's names and Branchyard has no record of, and what Branchyard records and the engine lacks, as the daily maintenance job last found it. It only reports; nothing is deleted. ranAt is null before the first run; engineError says why the engine could not be read. */
+        get: operations["environmentsEngineReportGet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/environment-options": {
         parameters: {
             query?: never;
@@ -1159,6 +1176,67 @@ export interface operations {
             };
             /** @description The resource does not exist or is not visible to the caller. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    environmentsEngineReportGet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What the engine has under Branchyard's names and Branchyard has no record of, and what Branchyard records and the engine lacks, as the daily maintenance job last found it. It only reports; nothing is deleted. ranAt is null before the first run; engineError says why the engine could not be read. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: date-time */
+                        ranAt: string | null;
+                        engineError: string | null;
+                        onlyInEngine: {
+                            kind: string;
+                            name: string;
+                        }[];
+                        onlyInRecords: {
+                            kind: string;
+                            name: string;
+                            /** Format: uuid */
+                            environmentId: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description The request is malformed or fails validation, or a tenant is required. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Missing, invalid or expired credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller lacks the permission, the feature is off, or the tenant is suspended or does not match. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
