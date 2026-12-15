@@ -216,6 +216,13 @@ Caddy compressed every response, the API's included, and it changes the ETag of 
 - **Decisions:** the name prefix is a constant of the service; an environment wanted destroyed still owns its names until its removal finishes, so a slow removal is not reported as an orphan; the report is a row, not a log, so an administrator reads the last one only.
 - **Gaps:** no web screen for the report, no event when it is not empty, M2 (images, build cache, the disk) still needs engine calls, and the comparison does not look inside a stack for services.
 
+## Entry 27: the web, the report on the engine
+
+- **What Eolent gave for free:** a route and a menu entry gated by a permission (the entry shows only to a person who holds `Environments.EngineReport.Read`), the typed client, `useResource`, `RecordLink`.
+- **What we had to write:** `EngineReportPage` (never made, the two lists with a link to the environment of each missing item, the engine's error), its route and menu entry, texts in English and Czech, and one test of the three cases.
+- **Decisions:** a page of its own and not a section of the environments list, because it is for the person who looks after the engine and not for testers; the page only reads and says that nothing is deleted.
+- **Gaps:** no history of reports (the API keeps the last one), no button to run the comparison now, no event when a report is not empty.
+
 ## Fix: every environment with a one-time step showed as degraded
 
 A one-time step (a migration, a seed) exits when it is done, and Komodo counts a stack whose containers are partly running and partly exited as unhealthy, which Branchyard shows as degraded. So every environment with such a step looked broken while it ran fine. The engine now gives Komodo the one-time steps as the stack's ignored services, which leaves them out of the stack's state; Komodo's own documentation describes exactly this case. Ignoring them must not hide a step that failed, and one that nothing waits for would leave the rest running; so when Komodo says running, the engine also reads the containers of the one-time steps and reports degraded if one exited with a code other than 0. The change takes effect at an environment's next deployment.

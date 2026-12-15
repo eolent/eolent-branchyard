@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { Providers, fakeClient, stubDialogs } from "../../test-support.tsx";
-import { EnvironmentsPage } from "./environments.tsx";
+import { EngineReportPage, EnvironmentsPage } from "./environments.tsx";
 import { environmentsMessages } from "./index.ts";
 
 afterEach(cleanup);
@@ -270,5 +270,32 @@ describe("the Environments screen", () => {
     fireEvent.click(screen.getByRole("button", { name: "Deploy" }));
     await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
     expect(calls.find((c) => c.method === "POST")?.options?.body).toEqual({ components: [{ component: "web", pullRequestId: "pr1", branch: null, pinned: true }] });
+  });
+
+  it("shows the report on the engine: never made, then with both lists and a link to the environment", async () => {
+    let report: { ranAt: string | null; engineError: string | null; onlyInEngine: { kind: string; name: string }[]; onlyInRecords: { kind: string; name: string; environmentId: string }[] } = { ranAt: null, engineError: null, onlyInEngine: [], onlyInRecords: [] };
+    const { client } = fakeClient({ ...answers, "GET /api/v1/environment-engine-report": () => report });
+    const showReport = () =>
+      render(
+        <Providers client={client} permissions={["Environments.EngineReport.Read"]} messages={environmentsMessages.en}>
+          <EngineReportPage />
+        </Providers>,
+      );
+    showReport();
+    expect(await screen.findByText("The report has not been made yet. It is made once a day, on workdays.")).toBeTruthy();
+    cleanup();
+
+    report = { ranAt: "2026-12-15T05:00:00Z", engineError: null, onlyInEngine: [{ kind: "stack", name: "by-ghost" }], onlyInRecords: [{ kind: "clone", name: "by-shopa-web", environmentId: "e1" }] };
+    showReport();
+    expect(await screen.findByText("stack: by-ghost")).toBeTruthy();
+    expect(screen.getByText(/clone: by-shopa-web/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Open the environment" }).getAttribute("href")).toContain("/environments/e1");
+    cleanup();
+
+    report = { ranAt: "2026-12-15T05:00:00Z", engineError: "Komodo did not answer", onlyInEngine: [], onlyInRecords: [] };
+    showReport();
+    expect(await screen.findByText("Komodo did not answer")).toBeTruthy();
+    expect(screen.queryByText("Nothing.")).toBeNull(); // an unread engine is not a clean result
+    expect(screen.getByText("The comparison did not run, so what the engine has and what is recorded is not known.")).toBeTruthy();
   });
 });
