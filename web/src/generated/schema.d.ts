@@ -181,7 +181,7 @@ export interface paths {
         /** The rendering the environment would get if it were deployed now, with the refs resolved again and every secret as a placeholder. Changes nothing. Refused for a destroyed environment (409), when the rendering cannot be made or a ref cannot be resolved (422), or when the code host cannot tell the head of a branch (502). */
         get: operations["environmentsEnvironmentsPreview"];
         put?: never;
-        /** The rendering the environment would get if it were redeployed with these refs (a branch, or a pull request that follows or is pinned; a component that is not listed keeps the ref of the last deployment, resolved again), with every secret as a placeholder. A POST because it takes a body; it changes nothing and stores nothing. Refused for a destroyed environment (409), when the rendering cannot be made or a ref cannot be resolved (422), or when the code host cannot tell the head of a branch (502). */
+        /** The rendering the environment would get if it were redeployed with these refs (a branch, or a pull request that follows or is pinned; a component that is not listed keeps the ref of the last deployment, resolved again), with every secret as a placeholder. A POST because it takes a body; it changes nothing and stores nothing. Naming refs needs the right to change the environment, as a redeploy does (403 otherwise). Refused for a destroyed environment (409), when the rendering cannot be made or a ref cannot be resolved (422), or when the code host cannot tell the head of a branch (502). */
         post: operations["environmentsEnvironmentsPreviewWith"];
         delete?: never;
         options?: never;
@@ -2347,7 +2347,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The rendering the environment would get if it were redeployed with these refs (a branch, or a pull request that follows or is pinned; a component that is not listed keeps the ref of the last deployment, resolved again), with every secret as a placeholder. A POST because it takes a body; it changes nothing and stores nothing. Refused for a destroyed environment (409), when the rendering cannot be made or a ref cannot be resolved (422), or when the code host cannot tell the head of a branch (502). */
+            /** @description The rendering the environment would get if it were redeployed with these refs (a branch, or a pull request that follows or is pinned; a component that is not listed keeps the ref of the last deployment, resolved again), with every secret as a placeholder. A POST because it takes a body; it changes nothing and stores nothing. Naming refs needs the right to change the environment, as a redeploy does (403 otherwise). Refused for a destroyed environment (409), when the rendering cannot be made or a ref cannot be resolved (422), or when the code host cannot tell the head of a branch (502). */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -2409,7 +2409,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The rendering the environment would get if it were redeployed with these refs (a branch, or a pull request that follows or is pinned; a component that is not listed keeps the ref of the last deployment, resolved again), with every secret as a placeholder. A POST because it takes a body; it changes nothing and stores nothing. Refused for a destroyed environment (409), when the rendering cannot be made or a ref cannot be resolved (422), or when the code host cannot tell the head of a branch (502). */
+            /** @description The rendering the environment would get if it were redeployed with these refs (a branch, or a pull request that follows or is pinned; a component that is not listed keeps the ref of the last deployment, resolved again), with every secret as a placeholder. A POST because it takes a body; it changes nothing and stores nothing. Naming refs needs the right to change the environment, as a redeploy does (403 otherwise). Refused for a destroyed environment (409), when the rendering cannot be made or a ref cannot be resolved (422), or when the code host cannot tell the head of a branch (502). */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2418,7 +2418,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The rendering the environment would get if it were redeployed with these refs (a branch, or a pull request that follows or is pinned; a component that is not listed keeps the ref of the last deployment, resolved again), with every secret as a placeholder. A POST because it takes a body; it changes nothing and stores nothing. Refused for a destroyed environment (409), when the rendering cannot be made or a ref cannot be resolved (422), or when the code host cannot tell the head of a branch (502). */
+            /** @description The rendering the environment would get if it were redeployed with these refs (a branch, or a pull request that follows or is pinned; a component that is not listed keeps the ref of the last deployment, resolved again), with every secret as a placeholder. A POST because it takes a body; it changes nothing and stores nothing. Naming refs needs the right to change the environment, as a redeploy does (403 otherwise). Refused for a destroyed environment (409), when the rendering cannot be made or a ref cannot be resolved (422), or when the code host cannot tell the head of a branch (502). */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -2427,7 +2427,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The rendering the environment would get if it were redeployed with these refs (a branch, or a pull request that follows or is pinned; a component that is not listed keeps the ref of the last deployment, resolved again), with every secret as a placeholder. A POST because it takes a body; it changes nothing and stores nothing. Refused for a destroyed environment (409), when the rendering cannot be made or a ref cannot be resolved (422), or when the code host cannot tell the head of a branch (502). */
+            /** @description The rendering the environment would get if it were redeployed with these refs (a branch, or a pull request that follows or is pinned; a component that is not listed keeps the ref of the last deployment, resolved again), with every secret as a placeholder. A POST because it takes a body; it changes nothing and stores nothing. Naming refs needs the right to change the environment, as a redeploy does (403 otherwise). Refused for a destroyed environment (409), when the rendering cannot be made or a ref cannot be resolved (422), or when the code host cannot tell the head of a branch (502). */
             502: {
                 headers: {
                     [name: string]: unknown;

@@ -422,12 +422,17 @@ public sealed partial class EnvironmentService : IEnvironmentLookup
 
     /// <summary>
     /// The preview with other refs (PRD D9, L5): as <see cref="PreviewAsync(Environment, CancellationToken)"/>, but the components named in <paramref name="components"/> take the ref asked for (a branch, or a pull request that follows or is pinned),
-    /// exactly as a redeploy would resolve them, so a person sees the rendering before deploying it. Nothing is stored.
+    /// exactly as a redeploy would resolve them, so a person sees the rendering before deploying it. Nothing is stored. Naming refs needs the right to change the environment (as a redeploy does): it asks the code host about branches and pull requests.
     /// </summary>
     public async Task<EnvironmentPreview> PreviewAsync(Environment environment, IReadOnlyList<ComponentChoice>? components, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(environment);
         new RedeployEnvironmentValidator().Validate(new RedeployEnvironment(components)).ThrowIfInvalid();
+        if (components is { Count: > 0 })
+        {
+            // Naming refs asks the code host about branches and pull requests just as a redeploy does, so it needs the right to change the environment; the preview of now needs only the right to read previews.
+            await RequireChangeAsync(environment, cancellationToken).ConfigureAwait(false);
+        }
         if (environment.WantedState == WantedStates.Destroyed)
         {
             throw EolentException.Of("Environments.Environments.Destroyed", 409);

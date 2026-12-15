@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Branchyard.Environments.Application;
 using Branchyard.Environments.Domain;
+using Eolent.Kernel.Authorization;
 using Eolent.Kernel.Errors;
 using Environment = Branchyard.Environments.Domain.Environment;
 
@@ -138,5 +139,20 @@ public sealed class EnvironmentPreviewTests
         var failure = await Assert.ThrowsAsync<EolentValidationException>(() => world.Service.PreviewAsync(environment, [new ComponentChoice("web", Sources.OpenPullRequest, "main")], CancellationToken.None));
 
         Assert.NotNull(failure);
+    }
+
+    [Fact]
+    [Trait("requirement", "D9")]
+    public async Task D9_naming_refs_in_a_preview_needs_the_right_to_change_the_environment_while_the_preview_of_now_does_not()
+    {
+        var (world, environment, _) = await DeployedAsync();
+        world.Callers.Current = new Caller(PrincipalKind.User, Callers.Other, null, null);
+
+        Assert.NotEmpty((await world.Service.PreviewAsync(environment, CancellationToken.None)).Compose);
+        var failure = await Assert.ThrowsAsync<EolentException>(() => world.Service.PreviewAsync(environment, [new ComponentChoice("api", null, "feature/x")], CancellationToken.None));
+        Assert.Equal("Eolent.Forbidden", failure.Code);
+
+        world.Permissions.Held.Add("Environments.Environments.ChangeAny");
+        Assert.NotEmpty((await world.Service.PreviewAsync(environment, [new ComponentChoice("api", null, "feature/x")], CancellationToken.None)).Compose);
     }
 }

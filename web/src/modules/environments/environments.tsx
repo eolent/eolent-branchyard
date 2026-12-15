@@ -511,8 +511,8 @@ function EnvironmentDetail(props: { readonly id: string; readonly onChanged: () 
                 size="sm"
                 onClick={() => {
                   setPreviewing(!previewing);
-                setPreviewRefs(null); // a preview that is opened again is the one of now, never a stale one with other refs
-                setChoosingRefs(false);
+                  setPreviewRefs(null); // a preview that is opened again is the one of now, never a stale one with other refs
+                  setChoosingRefs(false);
                 }}
               >
                 {t(previewing ? "environments.preview.hide" : "environments.preview")}
