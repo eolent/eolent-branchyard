@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Branchyard.Environments.Application;
 using Branchyard.Environments.Domain;
+using Eolent.Kernel.Authorization;
 using Eolent.Kernel.Errors;
 using Environment = Branchyard.Environments.Domain.Environment;
 
@@ -106,5 +107,52 @@ public sealed class EnvironmentPreviewTests
 
         Assert.Equal(deployment.ComposeText, preview.Compose);
         Assert.NotEqual(NewHead, preview.Slots.Single(static s => s.Component == "web").Commit);
+    }
+
+    [Fact]
+    [Trait("requirement", "D9")]
+    public async Task D9_the_preview_with_another_branch_shows_the_ref_a_redeploy_would_get_and_stores_nothing()
+    {
+        var (world, environment, _) = await DeployedAsync();
+        var commits = world.Unit.Commits;
+
+        var preview = await world.Service.PreviewAsync(environment, [new ComponentChoice("api", null, "feature/x")], CancellationToken.None);
+
+        var api = preview.Slots.Single(static s => s.Component == "api");
+        Assert.Equal("feature/x", api.Branch);
+        Assert.Equal(RefKinds.Branch, api.RefKind);
+        Assert.Equal(commits, world.Unit.Commits);
+        Assert.Single(await world.Store.DeploymentsAsync(environment.Id, CancellationToken.None));
+
+        // The same choices in a redeploy give the same rendering: the preview is what would be deployed.
+        var deployment = await world.Service.RedeployAsync(environment, new RedeployEnvironment([new ComponentChoice("api", null, "feature/x")]), CancellationToken.None);
+        await world.Worker.RunAsync(CancellationToken.None); // the worker renders it
+        Assert.Equal(deployment.ComposeText, preview.Compose);
+    }
+
+    [Fact]
+    [Trait("requirement", "D9")]
+    public async Task D9_the_preview_with_a_choice_that_names_both_a_branch_and_a_pull_request_is_refused()
+    {
+        var (world, environment, _) = await DeployedAsync();
+
+        var failure = await Assert.ThrowsAsync<EolentValidationException>(() => world.Service.PreviewAsync(environment, [new ComponentChoice("web", Sources.OpenPullRequest, "main")], CancellationToken.None));
+
+        Assert.NotNull(failure);
+    }
+
+    [Fact]
+    [Trait("requirement", "D9")]
+    public async Task D9_naming_refs_in_a_preview_needs_the_right_to_change_the_environment_while_the_preview_of_now_does_not()
+    {
+        var (world, environment, _) = await DeployedAsync();
+        world.Callers.Current = new Caller(PrincipalKind.User, Callers.Other, null, null);
+
+        Assert.NotEmpty((await world.Service.PreviewAsync(environment, CancellationToken.None)).Compose);
+        var failure = await Assert.ThrowsAsync<EolentException>(() => world.Service.PreviewAsync(environment, [new ComponentChoice("api", null, "feature/x")], CancellationToken.None));
+        Assert.Equal("Eolent.Forbidden", failure.Code);
+
+        world.Permissions.Held.Add("Environments.Environments.ChangeAny");
+        Assert.NotEmpty((await world.Service.PreviewAsync(environment, [new ComponentChoice("api", null, "feature/x")], CancellationToken.None)).Compose);
     }
 }

@@ -450,6 +450,8 @@ function EnvironmentDetail(props: { readonly id: string; readonly onChanged: () 
   const [ask, dialog] = useAsk();
   const [extendBy, setExtendBy] = useState(3);
   const [previewing, setPreviewing] = useState(false);
+  const [choosingRefs, setChoosingRefs] = useState(false);
+  const [previewRefs, setPreviewRefs] = useState<PreviewComponents | null>(null);
   const [redeploying, setRedeploying] = useState(false);
   const [starting, setStarting] = useState(false);
   const { result, reload } = useResource((signal) => client.get("/api/v1/environments/{environmentId}", { path: { environmentId: props.id }, signal }), [client, props.id]);
@@ -509,6 +511,8 @@ function EnvironmentDetail(props: { readonly id: string; readonly onChanged: () 
                 size="sm"
                 onClick={() => {
                   setPreviewing(!previewing);
+                  setPreviewRefs(null); // a preview that is opened again is the one of now, never a stale one with other refs
+                  setChoosingRefs(false);
                 }}
               >
                 {t(previewing ? "environments.preview.hide" : "environments.preview")}
@@ -656,7 +660,48 @@ function EnvironmentDetail(props: { readonly id: string; readonly onChanged: () 
           }}
         />
       ) : null}
-      {previewing && !destroying ? <PreviewPanel id={environment.id} version={environment.version} /> : null}
+      {previewing && !destroying && last !== undefined && last !== null ? (
+        <Stack direction="horizontal">
+          <Allowed permission="Environments.Environments.ChangeOwn">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setChoosingRefs(!choosingRefs);
+              }}
+            >
+              {t("environments.previewWith")}
+            </Button>
+          </Allowed>
+          {previewRefs === null ? null : (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setPreviewRefs(null);
+                setChoosingRefs(false);
+              }}
+            >
+              {t("environments.previewNow")}
+            </Button>
+          )}
+        </Stack>
+      ) : null}
+      {choosingRefs && previewing && !destroying && last !== undefined && last !== null ? (
+        <RefsForm
+          mode="preview"
+          environment={environment}
+          slots={last.slots}
+          onPreview={(components) => {
+            setPreviewRefs(components);
+            setChoosingRefs(false);
+          }}
+          onDone={() => {
+            setChoosingRefs(false);
+          }}
+        />
+      ) : null}
+      {previewing && !destroying ? <PreviewPanel id={environment.id} version={environment.version} components={previewRefs} /> : null}
       <dl>
         {rows.map(([label, value]) => (
           <div key={label}>
@@ -753,11 +798,21 @@ function LogText(props: { readonly environmentId: string; readonly deploymentId:
   );
 }
 
+/** The refs a preview is asked for: the components of a redeploy request. */
+type PreviewComponents = { component: string; pullRequestId: string | null; branch: string | null; pinned: boolean | null }[];
+
 /** The preview (PRD D9): the rendering the environment would get if it were deployed now, with the refs resolved again and every secret as a placeholder. It changes nothing. */
-function PreviewPanel(props: { readonly id: string; readonly version: string }): ReactNode {
+function PreviewPanel(props: { readonly id: string; readonly version: string; readonly components: PreviewComponents | null }): ReactNode {
   const t = useT();
   const client = useAppClient();
-  const { result, reload } = useResource((signal) => client.get("/api/v1/environments/{environmentId}/preview", { path: { environmentId: props.id }, signal }), [client, props.id, props.version]);
+  const components = props.components;
+  const { result, reload } = useResource(
+    (signal) =>
+      components === null
+        ? client.get("/api/v1/environments/{environmentId}/preview", { path: { environmentId: props.id }, signal })
+        : client.post("/api/v1/environments/{environmentId}/preview", { path: { environmentId: props.id }, body: { components }, signal }),
+    [client, props.id, props.version, JSON.stringify(components)],
+  );
   if (result.state === "loading") {
     return <Spinner label={t("shell.loading")} />;
   }
@@ -785,7 +840,9 @@ function PreviewPanel(props: { readonly id: string; readonly version: string }):
 
 /** Redeploy (PRD L5) or Start (PRD E6) with other refs: another deployment, with the refs of the last one resolved again, or with other ones chosen here (a branch, or a pull request that follows or is pinned). */
 function RefsForm(props: {
-  readonly mode: "redeploy" | "start";
+  readonly mode: "redeploy" | "start" | "preview";
+  /** Preview mode: the chosen refs go to the preview instead of to a deployment. */
+  readonly onPreview?: (components: PreviewComponents) => void;
   readonly environment: { readonly id: string; readonly version: string };
   readonly slots: readonly { readonly component: string; readonly projectId: string; readonly branch: string; readonly pullRequestId?: string | null; readonly pinned: boolean }[];
   readonly onDone: () => void;
@@ -796,11 +853,15 @@ function RefsForm(props: {
   const [choices, setChoices] = useState<Readonly<Record<string, Choice>>>({});
   const choiceOf = (component: string): Choice => choices[component] ?? defaultChoice;
   return (
-    <Section title={t(props.mode === "start" ? "environments.start.title" : "environments.redeploy.title")}>
+    <Section title={t(props.mode === "start" ? "environments.start.title" : props.mode === "preview" ? "environments.previewWith.title" : "environments.redeploy.title")}>
       <form
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
+          if (props.mode === "preview") {
+            props.onPreview?.(componentsOf(props.slots.map((slot) => [slot.component, choiceOf(slot.component)] as const)));
+            return;
+          }
           void change
             .run(
               () =>
@@ -832,7 +893,7 @@ function RefsForm(props: {
           ))}
           {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
           <Button type="submit" disabled={change.pending || props.slots.some((slot) => hasBlankBranch(choiceOf(slot.component)))}>
-            {t(change.pending ? "environments.deploying" : "environments.deploy")}
+            {t(change.pending ? "environments.deploying" : props.mode === "preview" ? "environments.previewWith.show" : "environments.deploy")}
           </Button>
         </Stack>
       </form>

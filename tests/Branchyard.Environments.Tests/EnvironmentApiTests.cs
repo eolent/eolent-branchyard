@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Threading.Tasks;
@@ -226,6 +227,31 @@ public sealed class EnvironmentApiTests
         destroy.Headers.TryAddWithoutValidation("If-Match", "*");
         using var destroyed = await b.SendAsync(destroy);
         Assert.Equal(HttpStatusCode.NotFound, destroyed.StatusCode);
+    }
+
+    [Fact]
+    public async Task D9_the_preview_with_other_refs_is_a_read_that_needs_the_preview_permission_and_stores_nothing()
+    {
+        await using var host = new EnvironmentsApiHost();
+        var (id, _) = await CreateAsync(host, EnvironmentsApiHost.AdminA, EnvironmentsApiHost.TenantA);
+        await host.WorkAsync(EnvironmentsApiHost.TenantA);
+        var preview = new Uri($"/api/v1/environments/{id}/preview", UriKind.Relative);
+        var body = new Dictionary<string, object?> { ["components"] = new[] { new Dictionary<string, object?> { ["component"] = "api", ["branch"] = "feature/x" } } };
+        using (var admin = host.Client(EnvironmentsApiHost.AdminA, EnvironmentsApiHost.TenantA))
+        {
+            using var read = await admin.PostAsync(preview, EnvironmentsApiHost.Json(body));
+            Assert.Equal(HttpStatusCode.OK, read.StatusCode);
+            var json = await EnvironmentsApiHost.ReadAsync(read);
+            Assert.Contains("api", json.GetProperty("compose").GetString(), StringComparison.Ordinal);
+            Assert.Equal("feature/x", json.GetProperty("slots").EnumerateArray().Single(static s => s.GetProperty("component").GetString() == "api").GetProperty("branch").GetString());
+        }
+
+        using var noRole = host.Client(EnvironmentsApiHost.NoRoleA, EnvironmentsApiHost.TenantA);
+        using var refused = await noRole.PostAsync(preview, EnvironmentsApiHost.Json(body));
+        Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+        using var other = host.Client(EnvironmentsApiHost.AdminB, EnvironmentsApiHost.TenantB);
+        using var foreign = await other.PostAsync(preview, EnvironmentsApiHost.Json(body));
+        Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
     }
 
     [Fact]
