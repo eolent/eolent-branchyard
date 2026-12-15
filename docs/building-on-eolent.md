@@ -251,6 +251,13 @@ Caddy compressed every response, the API's included, and it changes the ETag of 
 - **Decisions:** a published or retired version shows its text read only; the screen needs no new backend operation.
 - **Gaps:** no change of a template's name, description or pool (the PATCH is not used yet), no diff between two versions, and the errors are listed, not marked in the text.
 
+## Entry 32: Eolent 0.2.0-alpha.10 and the web upgrade
+
+- **What Eolent gave for free:** `build/eolent-update.sh` raised every place that names the version (`Directory.Packages.props`, `web/package.json`, `.mcp.json`, `eolent.json`) and the lock files; `eolent-web upgrade` moved the template of the web project to the new version and listed what it left alone.
+- **What we had to write:** the one line of `web/package.json` the upgrade leaves for a hand merge (the `test` script now runs `scripts/check-screens.mjs --report` first), and `web/eolent-web.json`, which the upgrade writes so the next one needs no parameters.
+- **Decisions:** the check of the screens runs with `--report` for now: the Environments, pull request and Templates screens still draw plain description lists and a few style attributes, and moving them to the parts of `@eolent/ui` (`ListPage`, `RecordSection`) is its own change. The platform screens (users, roles, audit) take the new layout with the version. No `FixedTenantId` in the configuration; the `Caddyfile` already left `/api/*` uncompressed.
+- **Gaps:** 26 places to move to the parts of `@eolent/ui` (reported, not failed).
+
 ## Fix: every environment with a one-time step showed as degraded
 
 A one-time step (a migration, a seed) exits when it is done, and Komodo counts a stack whose containers are partly running and partly exited as unhealthy, which Branchyard shows as degraded. So every environment with such a step looked broken while it ran fine. The engine now gives Komodo the one-time steps as the stack's ignored services, which leaves them out of the stack's state; Komodo's own documentation describes exactly this case. Ignoring them must not hide a step that failed, and one that nothing waits for would leave the rest running; so when Komodo says running, the engine also reads the containers of the one-time steps and reports degraded if one exited with a code other than 0. The change takes effect at an environment's next deployment.
