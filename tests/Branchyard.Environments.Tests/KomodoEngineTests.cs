@@ -219,7 +219,7 @@ public sealed class KomodoEngineTests
     }
 
     [Fact]
-    public async Task M2_a_disk_without_a_size_is_an_engine_error_and_not_a_disk_at_zero_percent()
+    public async Task M2_a_system_stats_answer_without_a_disk_list_is_an_engine_error()
     {
         var script = new KomodoScript().Answer("/read/GetSystemStats", "GetServer"); // an object with no disks list
 

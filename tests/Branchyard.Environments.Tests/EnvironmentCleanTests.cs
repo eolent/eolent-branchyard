@@ -127,4 +127,32 @@ public sealed class EnvironmentCleanTests
         Assert.Null(report.DiskTotalGb);
         Assert.Null(report.DiskPercent);
     }
+
+    [Fact]
+    [Trait("requirement", "M2")]
+    public async Task M2_a_pseudo_disk_without_a_size_does_not_block_the_measure_of_the_data_disk()
+    {
+        var world = new World();
+        world.Engine.Disks.Add(new EngineDisk("/proc", 0, 0));
+
+        var report = await world.Maintenance.CleanEngineAsync(CancellationToken.None);
+
+        Assert.Null(report.DiskError);
+        Assert.Equal("/", report.DiskMount);
+    }
+
+    [Fact]
+    [Trait("requirement", "M2")]
+    public async Task M2_the_cleaning_waits_while_a_deployment_is_building_and_the_disk_is_still_measured()
+    {
+        var world = new World();
+        world.Store.Deployments.Add(new Deployment { Id = Guid.NewGuid(), EnvironmentId = Guid.NewGuid(), State = DeploymentStates.Building, RequestedAt = world.Time.GetUtcNow() });
+
+        var report = await world.Maintenance.CleanEngineAsync(CancellationToken.None);
+
+        Assert.Equal(0, world.Engine.Pruned);
+        Assert.Equal("Skipped: a deployment was building.", report.PruneError);
+        Assert.Null(report.PrunedAt);
+        Assert.NotNull(report.DiskUsedGb);
+    }
 }

@@ -62,14 +62,23 @@ public sealed partial class EnvironmentMaintenance
         string? diskError = null;
         EngineDisk? disk = null;
         var pruned = false;
-        try
+        var building = (await _store.UnfinishedAsync(cancellationToken).ConfigureAwait(false)).Any(static d => d.State == DeploymentStates.Building);
+        if (building)
         {
-            await _engine.PruneAsync(cancellationToken).ConfigureAwait(false);
-            pruned = true;
+            // The cache a build is using must not be removed under it: the cleaning of the day waits for the next one.
+            pruneError = "Skipped: a deployment was building.";
         }
-        catch (EngineException failure)
+        else
         {
-            pruneError = Cut(failure.Message);
+            try
+            {
+                await _engine.PruneAsync(cancellationToken).ConfigureAwait(false);
+                pruned = true;
+            }
+            catch (EngineException failure)
+            {
+                pruneError = Cut(failure.Message);
+            }
         }
 
         try
