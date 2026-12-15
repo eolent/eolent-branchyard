@@ -9,6 +9,7 @@ import { tenantsMessages, tenantsModule } from "@eolent/tenants";
 import { webhooksMessages, webhooksModule } from "@eolent/webhooks";
 import { environmentsMessages, environmentsModule } from "./environments/index.ts";
 import { sourcesMessages, sourcesModule } from "./sources/index.ts";
+import { templatesMessages, templatesModule } from "./templates/index.ts";
 import { registerPlatformModule } from "./platform.ts";
 // eolent:imports (`eolent entity add --ui` inserts the import of a module above this line)
 
@@ -20,6 +21,8 @@ export const catalog = createMessageCatalog();
 
 registry.register(sourcesModule());
 catalog.register("sources", sourcesMessages);
+registry.register(templatesModule());
+catalog.register("templates", templatesMessages);
 registry.register(environmentsModule());
 catalog.register("environments", environmentsMessages);
 
