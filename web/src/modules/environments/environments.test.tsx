@@ -295,5 +295,7 @@ describe("the Environments screen", () => {
     report = { ranAt: "2026-12-15T05:00:00Z", engineError: "Komodo did not answer", onlyInEngine: [], onlyInRecords: [] };
     showReport();
     expect(await screen.findByText("Komodo did not answer")).toBeTruthy();
+    expect(screen.queryByText("Nothing.")).toBeNull(); // an unread engine is not a clean result
+    expect(screen.getByText("The comparison did not run, so what the engine has and what is recorded is not known.")).toBeTruthy();
   });
 });
