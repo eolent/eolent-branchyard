@@ -304,6 +304,7 @@ function EnvironmentDetail(props: { readonly id: string; readonly onChanged: () 
   const change = useChange();
   const [ask, dialog] = useAsk();
   const [extendBy, setExtendBy] = useState(3);
+  const [previewing, setPreviewing] = useState(false);
   const { result, reload } = useResource((signal) => client.get("/api/v1/environments/{environmentId}", { path: { environmentId: props.id }, signal }), [client, props.id]);
   if (result.state === "loading") {
     return <Spinner label={t("shell.loading")} />;
@@ -354,6 +355,19 @@ function EnvironmentDetail(props: { readonly id: string; readonly onChanged: () 
           <Button variant="outline" size="sm" onClick={reload}>
             {t("environments.reload")}
           </Button>
+          {destroying ? null : (
+            <Allowed permission="Environments.Preview.Read">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setPreviewing(!previewing);
+                }}
+              >
+                {t(previewing ? "environments.preview.hide" : "environments.preview")}
+              </Button>
+            </Allowed>
+          )}
           {running ? (
             <Allowed permission="Environments.Environments.ChangeOwn">
               <Select
@@ -451,6 +465,7 @@ function EnvironmentDetail(props: { readonly id: string; readonly onChanged: () 
     >
       {dialog}
       {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
+      {previewing && !destroying ? <PreviewPanel id={environment.id} /> : null}
       <dl>
         {rows.map(([label, value]) => (
           <div key={label}>
@@ -503,6 +518,33 @@ function EnvironmentDetail(props: { readonly id: string; readonly onChanged: () 
           )}
         </Section>
       )}
+    </Section>
+  );
+}
+
+/** The preview (PRD D9): the rendering the environment would get if it were deployed now, with the refs resolved again and every secret as a placeholder. It changes nothing. */
+function PreviewPanel(props: { readonly id: string }): ReactNode {
+  const t = useT();
+  const client = useAppClient();
+  const { result, reload } = useResource((signal) => client.get("/api/v1/environments/{environmentId}/preview", { path: { environmentId: props.id }, signal }), [client, props.id]);
+  if (result.state === "loading") {
+    return <Spinner label={t("shell.loading")} />;
+  }
+  if (result.state === "failed") {
+    return <ProblemAlert problem={result.problem} onRetry={reload} />;
+  }
+  const preview = result.value;
+  return (
+    <Section title={t("environments.preview.title")}>
+      <p>{t("environments.preview.note")}</p>
+      <ul aria-label={t("environments.refs")}>
+        {preview.slots.map((slot) => (
+          <li key={slot.component}>{`${slot.component}: ${slot.pullRequestNumber === null || slot.pullRequestNumber === undefined ? slot.branch : `#${String(slot.pullRequestNumber)} (${slot.branch})`} @ ${slot.commit.slice(0, 12)}`}</li>
+        ))}
+      </ul>
+      <pre aria-label={t("environments.preview.compose")} style={{ whiteSpace: "pre-wrap" }}>
+        {preview.compose}
+      </pre>
     </Section>
   );
 }

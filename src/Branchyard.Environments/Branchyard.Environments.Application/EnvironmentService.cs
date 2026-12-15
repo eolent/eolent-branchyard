@@ -412,6 +412,45 @@ public sealed partial class EnvironmentService : IEnvironmentLookup
     }
 
     /// <summary>
+    /// The preview of PRD D9: the rendering an environment would get if it were deployed now (its slots resolved anew as a redeploy would, the settings as they are), with every secret as a placeholder, so
+    /// it can be read by whoever holds the permission. It changes nothing: no deployment, no database, no clone, no write.
+    /// </summary>
+    public async Task<EnvironmentPreview> PreviewAsync(Environment environment, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(environment);
+        if (environment.WantedState == WantedStates.Destroyed)
+        {
+            throw EolentException.Of("Environments.Environments.Destroyed", 409);
+        }
+
+        var definition = DefinitionOf(environment);
+        var deployments = await _store.DeploymentsAsync(environment.Id, cancellationToken).ConfigureAwait(false);
+        var slots = await ResolveAsync(definition, [], deployments.Count > 0 ? SlotsOf(deployments[0]) : [], cancellationToken).ConfigureAwait(false);
+        var proxy = await _configuration.GetProxyAsync(cancellationToken).ConfigureAwait(false);
+        var cloneRoot = (await _configuration.GetCloneRootAsync(cancellationToken).ConfigureAwait(false)).TrimEnd('/');
+        var directories = slots.ToDictionary(static s => s.Component, s => cloneRoot + "/" + CloneName(environment, s.Component), StringComparer.Ordinal);
+        var names = environment.ProtectedSecret is null ? [] : _secrets.Reveal(environment.Id, environment.ProtectedSecret)?.Keys.ToList() ?? [];
+        var placeholders = names.ToDictionary(static n => n, static n => GeneratedSecrets.Placeholder(n), StringComparer.Ordinal);
+        DatabaseInput? database = null;
+        if (environment.DatabaseName is { } databaseName && environment.DatabaseLogin is { } databaseLogin)
+        {
+            var settings = await _configuration.GetDatabaseAsync(cancellationToken).ConfigureAwait(false)
+                ?? throw EolentException.Of("Environments.Database.NotConfigured", 422);
+            database = new DatabaseInput(settings.Server, settings.Network, databaseName, databaseLogin);
+        }
+
+        try
+        {
+            var compose = ComposeRenderer.Render(new RenderInput(environment.EngineStackName, environment.HostName, definition, directories, cloneRoot, placeholders, proxy, database));
+            return new EnvironmentPreview(compose, Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(compose))), slots);
+        }
+        catch (RenderException failure)
+        {
+            throw EolentException.Of("Environments.Environments.PreviewFailed", 422, ("reason", failure.Code), ("detail", failure.Message));
+        }
+    }
+
+    /// <summary>
     /// Follows the pull requests of a running environment (PRD L4, L5): a slot that follows a pull request whose head moved gets a new deployment with the new commit (reason <c>follow</c>, requested by the
     /// system, never waiting for capacity: the environment holds its place). A pull request that is merged, declined or gone stops being followed; nothing is undeployed and the environment shows a notice.
     /// An environment that is not running, or that has a deployment queued or building, is left alone (a start resolves the refs anew). Returns whether a deployment was queued. Saves what it changed.

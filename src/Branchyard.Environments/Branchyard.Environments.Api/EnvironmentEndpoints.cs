@@ -38,6 +38,9 @@ public sealed record DeploymentResponse(
     string? FailureSummary,
     IReadOnlyList<SlotResponse> Slots);
 
+/// <summary>The preview of an environment (PRD D9). Its secrets are placeholders.</summary>
+public sealed record PreviewResponse(string Compose, string Digest, IReadOnlyList<SlotResponse> Slots);
+
 /// <summary>An environment as the API shows it. <c>version</c> is the concurrency token. Its secrets are never shown (PRD D5).</summary>
 public sealed record EnvironmentResponse(
     Guid Id,
@@ -110,6 +113,12 @@ public static class EnvironmentEndpoints
             .EolentOperation(Module, "environmentsEnvironmentsGet", Tenancy.TenantScoped, "Environment", "One environment with its last deployment and its links.")
             .EmitsETag()
             .Produces<EnvironmentResponse>(StatusCodes.Status200OK);
+        endpoints.MapGet("/api/v1/environments/{environmentId}/preview", (Func<string, HttpContext, EnvironmentService, Task<IResult>>)PreviewAsync)
+            .RequirePermission("Environments.Preview.Read")
+            .EolentOperation(Module, "environmentsEnvironmentsPreview", Tenancy.TenantScoped, "Environment", "The rendering the environment would get if it were deployed now, with the refs resolved again and every secret as a placeholder. Changes nothing. Refused for a destroyed environment (409), or when the rendering cannot be made (422).")
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
+            .Produces<PreviewResponse>(StatusCodes.Status200OK);
         endpoints.MapGet("/api/v1/environments/{environmentId}/deployments", (Func<string, HttpContext, EnvironmentService, Task<IResult>>)DeploymentsAsync)
             .RequirePermission("Environments.Environments.Read")
             .EolentOperation(Module, "environmentsDeploymentsList", Tenancy.TenantScoped, "Deployment", "The deployments of an environment, newest first.")
@@ -252,6 +261,13 @@ public static class EnvironmentEndpoints
         var deployments = await service.DeploymentsAsync(environment.Id, context.RequestAborted).ConfigureAwait(false);
         context.Response.SetETag(environment);
         return Results.Ok(Show(environment, await service.ClockAsync(context.RequestAborted).ConfigureAwait(false), (deployments.Count > 0 ? deployments[0] : null)));
+    }
+
+    private static async Task<IResult> PreviewAsync(string environmentId, HttpContext context, EnvironmentService service)
+    {
+        var environment = await service.GetRequiredAsync(ParseId(environmentId), context.RequestAborted).ConfigureAwait(false);
+        var preview = await service.PreviewAsync(environment, context.RequestAborted).ConfigureAwait(false);
+        return Results.Ok(new PreviewResponse(preview.Compose, preview.Digest, [.. preview.Slots.Select(static s => new SlotResponse(s.Component, s.RefKind, s.ProjectKey, s.Branch, s.Commit, s.PullRequestId, s.PullRequestNumber, s.PullRequestTitle, s.Pinned))]));
     }
 
     private static async Task<IResult> ExtendAsync(string environmentId, HttpContext context, EnvironmentService service)

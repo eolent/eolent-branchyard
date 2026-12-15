@@ -143,3 +143,9 @@ public sealed class ComponentChoiceValidator : AbstractValidator<ComponentChoice
         RuleFor(static c => c).Must(static c => c.PullRequestId is null || string.IsNullOrWhiteSpace(c.Branch)).OverridePropertyName("branch");
     }
 }
+
+/// <summary>The preview of an environment (PRD D9): the rendering it would be deployed with now, secrets as placeholders.</summary>
+/// <param name="Compose">The rendered Compose file.</param>
+/// <param name="Digest">Its SHA-256, as a deployment records it.</param>
+/// <param name="Slots">The refs the rendering was made for, resolved now.</param>
+public sealed record EnvironmentPreview(string Compose, string Digest, IReadOnlyList<DeploymentSlot> Slots);

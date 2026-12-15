@@ -69,7 +69,7 @@ const answers = {
   "GET /api/v1/pull-requests": (options: Record<string, unknown> | undefined) =>
     (options?.filter as { projectId?: string } | undefined)?.projectId === "p-web" ? { items: [pullRequest, forked], nextCursor: null } : { items: [], nextCursor: null },
 };
-const all = ["Environments.Environments.Read", "Environments.Environments.Create", "Environments.Environments.ChangeOwn"];
+const all = ["Environments.Environments.Read", "Environments.Environments.Create", "Environments.Environments.ChangeOwn", "Environments.Preview.Read"];
 
 function show(client: ReturnType<typeof fakeClient>["client"], permissions: readonly string[]) {
   render(
@@ -185,5 +185,24 @@ describe("the Environments screen", () => {
     show(client, all);
     fireEvent.click(await screen.findByRole("link", { name: "Cart review" }));
     expect(await screen.findByText("No longer followed: web: merged. The environment keeps the last commit it had.")).toBeTruthy();
+  });
+
+  it("shows the preview only to a person who may read it, with the rendering and the refs", async () => {
+    const { client, calls } = fakeClient({
+      ...answers,
+      "GET /api/v1/environments/{environmentId}/preview": () => ({ compose: "services:\n  web: {}", digest: "d".repeat(64), slots: deployment.slots }),
+    });
+    show(client, ["Environments.Environments.Read"]);
+    fireEvent.click(await screen.findByRole("link", { name: "Cart review" }));
+    await screen.findByText("web-shop v3");
+    expect(screen.queryByRole("button", { name: "Preview" })).toBeNull();
+    cleanup();
+
+    show(client, all);
+    fireEvent.click(await screen.findByRole("link", { name: "Cart review" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Preview" }));
+    expect(await screen.findByLabelText("Rendered Compose file")).toBeTruthy();
+    expect(screen.getAllByText(`web: #42 (feature/cart) @ ${"c".repeat(12)}`).length).toBeGreaterThan(0);
+    expect(calls.some((c) => c.path === "/api/v1/environments/{environmentId}/preview")).toBe(true);
   });
 });
