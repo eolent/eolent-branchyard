@@ -21,6 +21,9 @@ public static class EnvironmentsSettings
     /// <summary>The workdays a stopped environment stays before it is destroyed, counted from its last stop (PRD E5). 3 by default.</summary>
     public const string DestroyGraceWorkdays = "Environments.DestroyGraceWorkdays";
 
+    /// <summary>The mount point of the engine server's data disk, whose use the report shows and warns about (PRD M2). "/" by default.</summary>
+    public const string DataMount = "Environments.Komodo.DataMount";
+
     /// <summary>The days a deployment keeps its log tail after it finished (PRD M3). 7 by default.</summary>
     public const string LogRetentionDays = "Environments.LogRetentionDays";
 
@@ -91,6 +94,9 @@ public interface IEnvironmentsConfiguration
     /// <summary>The most environments that may exist at once.</summary>
     Task<int> GetMaxEnvironmentsAsync(CancellationToken cancellationToken);
 
+    /// <summary>The mount point of the data disk (PRD M2).</summary>
+    Task<string> GetDataMountAsync(CancellationToken cancellationToken);
+
     /// <summary>The days a deployment keeps its log tail after it finished (PRD M3).</summary>
     Task<int> GetLogRetentionDaysAsync(CancellationToken cancellationToken);
 
@@ -144,6 +150,13 @@ public sealed class SettingsEnvironmentsConfiguration : IEnvironmentsConfigurati
     {
         var value = await _settings.GetAsync<int>(name, null, cancellationToken).ConfigureAwait(false);
         return value > 0 ? value : fallback;
+    }
+
+    /// <inheritdoc />
+    public async Task<string> GetDataMountAsync(CancellationToken cancellationToken)
+    {
+        var value = await Text(EnvironmentsSettings.DataMount, cancellationToken).ConfigureAwait(false);
+        return value.Length == 0 ? "/" : value;
     }
 
     /// <inheritdoc />

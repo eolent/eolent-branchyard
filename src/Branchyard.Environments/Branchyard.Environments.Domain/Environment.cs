@@ -289,8 +289,35 @@ public sealed class EngineReport : ITenantScoped, IVersioned
     /// <summary>The tenant; the data layer stamps it.</summary>
     public Guid TenantId { get; set; }
 
-    /// <summary>When the comparison ran.</summary>
-    public DateTimeOffset RanAt { get; set; }
+    /// <summary>When the comparison ran; null while only the cleaning (M2) has run.</summary>
+    public DateTimeOffset? RanAt { get; set; }
+
+    /// <summary>When the engine last pruned its unused images and build cache (PRD M2); null if it never succeeded.</summary>
+    public DateTimeOffset? PrunedAt { get; set; }
+
+    /// <summary>Why the last prune failed; null when it succeeded.</summary>
+    public string? PruneError { get; set; }
+
+    /// <summary>The mount point of the data disk that was measured (PRD M2).</summary>
+    public string? DiskMount { get; set; }
+
+    /// <summary>Its used part in GB.</summary>
+    public double? DiskUsedGb { get; set; }
+
+    /// <summary>Its size in GB.</summary>
+    public double? DiskTotalGb { get; set; }
+
+    /// <summary>Why the disk could not be measured; null when it was.</summary>
+    public string? DiskError { get; set; }
+
+    /// <summary>The share of the disk in use, 0 to 100; null when it was not measured.</summary>
+    public double? DiskPercent => DiskTotalGb is > 0 && DiskUsedGb is { } used ? used / DiskTotalGb * 100 : null;
+
+    /// <summary>Whether the data disk is over <see cref="DiskWarningPercent"/> full (PRD M2).</summary>
+    public bool DiskWarning => DiskPercent > DiskWarningPercent;
+
+    /// <summary>The share of the data disk that raises the warning.</summary>
+    public const double DiskWarningPercent = 80;
 
     /// <summary>Why the engine could not be read, when it could not (the lists are then empty); null when it was read.</summary>
     public string? EngineError { get; set; }

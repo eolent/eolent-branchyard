@@ -142,6 +142,20 @@ namespace Branchyard.Host.Migrations.PostgreSql
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("DiskError")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<string>("DiskMount")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<double?>("DiskTotalGb")
+                        .HasColumnType("double precision");
+
+                    b.Property<double?>("DiskUsedGb")
+                        .HasColumnType("double precision");
+
                     b.Property<string>("EngineError")
                         .HasMaxLength(4000)
                         .HasColumnType("character varying(4000)");
@@ -154,7 +168,14 @@ namespace Branchyard.Host.Migrations.PostgreSql
                         .IsRequired()
                         .HasColumnType("text");
 
-                    b.Property<DateTimeOffset>("RanAt")
+                    b.Property<string>("PruneError")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<DateTimeOffset?>("PrunedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("RanAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<Guid>("TenantId")

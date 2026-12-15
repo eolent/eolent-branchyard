@@ -164,6 +164,33 @@ public sealed class KomodoEngine : IEnvironmentEngine
         return new EngineInventory(NamesUnderPrefix(stacks, "stacks"), NamesUnderPrefix(repos, "repositories"));
     }
 
+    /// <inheritdoc />
+    public async Task PruneAsync(CancellationToken cancellationToken)
+    {
+        var options = await _options.GetAsync(cancellationToken).ConfigureAwait(false);
+        foreach (var request in new[] { "PruneImages", "PruneBuildx" })
+        {
+            var pruned = await ExecuteAsync(options, request, new JsonObject { ["server"] = options.Server }, cancellationToken).ConfigureAwait(false);
+            if (KomodoClient.Bool(pruned, "success") != true)
+            {
+                throw new EngineException("Environments.Engine.PruneFailed", $"{request} did not complete: " + KomodoClient.FailureOf(pruned));
+            }
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<EngineDisk>> DisksAsync(CancellationToken cancellationToken)
+    {
+        var options = await _options.GetAsync(cancellationToken).ConfigureAwait(false);
+        var stats = await _client.CallAsync(options.Connection, "read", "GetSystemStats", new JsonObject { ["server"] = options.Server }, cancellationToken).ConfigureAwait(false);
+        if (stats is not JsonObject item || item["disks"] is not JsonArray disks)
+        {
+            throw new EngineException("Environments.Engine.UnsupportedAnswer", "Komodo's system stats name no disks.");
+        }
+
+        return [.. disks.OfType<JsonObject>().Select(static d => new EngineDisk(KomodoClient.Text(d, "mount") ?? string.Empty, KomodoClient.Number(d, "used_gb"), KomodoClient.Number(d, "total_gb")))];
+    }
+
     private static List<string> NamesUnderPrefix(JsonNode? list, string what)
     {
         // An answer that is not a list must not read as an engine with nothing in it: every deployed environment would be reported missing.

@@ -114,6 +114,10 @@ public sealed class KomodoClient
     public static string? Text(JsonNode? node, string property)
         => node is JsonObject item && item[property] is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
 
+    /// <summary>A number property, or 0.</summary>
+    public static double Number(JsonNode? node, string property)
+        => node is JsonObject item && item[property] is JsonValue value && value.TryGetValue<double>(out var number) ? number : 0;
+
     /// <summary>A boolean property, or null.</summary>
     public static bool? Bool(JsonNode? node, string property)
         => node is JsonObject item && item[property] is JsonValue value && value.TryGetValue<bool>(out var flag) ? flag : null;

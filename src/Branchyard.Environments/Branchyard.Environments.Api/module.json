@@ -246,6 +246,14 @@
       "valueType": "integer",
       "default": 7,
       "scope": "tenant"
+    },
+    {
+      "name": "Environments.Komodo.DataMount",
+      "displayName": "Mount point of the data disk",
+      "description": "The mount point of the engine server's disk that holds the images, the build cache and the clones. Its use is shown in the engine report, with a warning over 80 %. When no disk has this mount point, the largest disk is used.",
+      "valueType": "string",
+      "default": "/",
+      "scope": "tenant"
     }
   ],
   "entities": [
@@ -307,7 +315,7 @@
       "operationId": "environmentsEngineReportGet",
       "method": "GET",
       "path": "/api/v1/environment-engine-report",
-      "description": "What the engine has under Branchyard's names and Branchyard has no record of, and what Branchyard records and the engine lacks, as the daily maintenance job last found it. It only reports; nothing is deleted. ranAt is null before the first run; engineError says why the engine could not be read.",
+      "description": "What the engine has under Branchyard's names and Branchyard has no record of, and what Branchyard records and the engine lacks, as the daily maintenance job last found it. It only reports; nothing is deleted. ranAt is null before the first comparison; engineError says why the engine could not be read; prunedAt and pruneError tell how the last cleaning of unused images and build cache went; disk shows the use of the data disk with a warning over 80 %.",
       "permission": "Environments.EngineReport.Read",
       "tenancy": "tenantScoped",
       "entity": "EngineReport"

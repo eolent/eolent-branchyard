@@ -138,7 +138,12 @@ One row per tenant, replaced by each run of the maintenance job (PRD M1). It is 
 | Column | Type | Null | Notes |
 |---|---|---|---|
 | `id`, `tenantId`, `version`, `createdAt`, `updatedAt` | | | Conventions of section 2. `tenantId` is unique: one report per tenant |
-| `ranAt` | timestamp | no | When the comparison ran |
+| `ranAt` | timestamp | yes | When the comparison ran; null while only the cleaning has run |
+| `prunedAt` | timestamp | yes | When the engine last pruned unused images and the build cache successfully (PRD M2) |
+| `pruneError` | text(4000) | yes | Why the last prune failed |
+| `diskMount` | text(200) | yes | The mount point of the data disk that was measured |
+| `diskUsedGb`, `diskTotalGb` | double | yes | Its use and size in GB; the share in use and the warning (over 80 %) are computed |
+| `diskError` | text(4000) | yes | Why the disk could not be measured |
 | `engineError` | text(4000) | yes | Why the engine could not be read (an engine error: unreachable, refused, an answer that is not a list); then both lists are empty. Any other failure fails the job run and the row keeps the previous run (`ranAt` shows it) |
 | `onlyInEngineJson` | text | no | JSON array of `{kind, name}`: stacks and clones under Branchyard's names that no living environment owns |
 | `onlyInRecordsJson` | text | no | JSON array of `{kind, name, environmentId}`: the stack and the build clones of a deployed, living environment that the engine lacks |
