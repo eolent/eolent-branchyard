@@ -141,7 +141,7 @@ public static class EnvironmentEndpoints
             .Produces<EnvironmentResponse>(StatusCodes.Status200OK);
         endpoints.MapPost("/api/v1/environments/{environmentId}/start", (Func<string, HttpContext, EnvironmentService, Task<IResult>>)StartAsync)
             .RequirePermission("Environments.Environments.ChangeOwn")
-            .EolentOperation(Module, "environmentsEnvironmentsStart", Tenancy.TenantScoped, "Environment", "Start a stopped environment: it is wanted running and a deployment brings it back, with the refs of the last one resolved again or with other ones. Needs a place of the running limit; refused when none is free.")
+            .EolentOperation(Module, "environmentsEnvironmentsStart", Tenancy.TenantScoped, "Environment", "Start a stopped environment: it is wanted running and a deployment brings it back, with the refs of the last one resolved again or with other ones. It waits in the queue for a place of the running limit (queuePosition) and is deployed when the worker grants one. Refused for an environment that is not stopped or was destroyed (409), or when a ref cannot be resolved (422).")
             .Accepts<StartEnvironment>("application/json")
             .RequiresIfMatch()
             .EmitsETag()

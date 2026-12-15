@@ -303,6 +303,7 @@ function EnvironmentDetail(props: { readonly id: string; readonly onChanged: () 
   const date = useDate();
   const change = useChange();
   const [ask, dialog] = useAsk();
+  const [extendBy, setExtendBy] = useState(3);
   const { result, reload } = useResource((signal) => client.get("/api/v1/environments/{environmentId}", { path: { environmentId: props.id }, signal }), [client, props.id]);
   if (result.state === "loading") {
     return <Spinner label={t("shell.loading")} />;
@@ -316,12 +317,34 @@ function EnvironmentDetail(props: { readonly id: string; readonly onChanged: () 
     [t("environments.field.state"), stateLabel(t, environment.observedState)],
     [t("environments.field.hostName"), environment.hostName],
     [t("environments.field.template"), `${environment.templateName} v${String(environment.templateVersionNumber)}`],
+    [t("environments.field.expires"), environment.wantedState === "running" ? `${date(environment.expiresAt)} (${t("environments.workdaysLeft", { count: environment.workdaysLeft })})` : ""],
+    [t("environments.field.destroyAt"), date(environment.destroyAt)],
+    [t("environments.field.queue"), environment.queuePosition === null || environment.queuePosition === undefined ? "" : t("environments.queuePosition", { position: environment.queuePosition })],
     [t("environments.field.observedAt"), date(environment.observedAt)],
     [t("environments.field.note"), environment.observationNote ?? ""],
     [t("environments.field.created"), date(environment.createdAt)],
     [t("environments.field.destroyed"), date(environment.destroyedAt)],
   ];
   const destroying = environment.wantedState === "destroyed";
+  const running = environment.wantedState === "running";
+  const stopped = environment.wantedState === "stopped";
+  const lifecycle = (path: "stop" | "start" | "extend", body: Record<string, unknown> | undefined, success: string): void => {
+    void change
+      .run(
+        () =>
+          client.post(`/api/v1/environments/{environmentId}/${path}` as "/api/v1/environments/{environmentId}/stop", {
+            path: { environmentId: environment.id },
+            headers: { "If-Match": ifMatch(environment) },
+            ...(body === undefined ? {} : { body }),
+          } as never),
+        { success },
+      )
+      .then((done) => {
+        if (done === undefined) return;
+        reload();
+        props.onChanged();
+      });
+  };
   return (
     <Section
       title={environment.name}
@@ -330,6 +353,57 @@ function EnvironmentDetail(props: { readonly id: string; readonly onChanged: () 
           <Button variant="outline" size="sm" onClick={reload}>
             {t("environments.reload")}
           </Button>
+          {running ? (
+            <Allowed permission="Environments.Environments.ChangeOwn">
+              <Select
+                aria-label={t("environments.extendBy")}
+                value={String(extendBy)}
+                onChange={(event) => {
+                  setExtendBy(Number(event.target.value));
+                }}
+              >
+                {[1, 2, 3, 5].map((days) => (
+                  <option key={days} value={String(days)}>
+                    {t("environments.workdays", { count: days })}
+                  </option>
+                ))}
+              </Select>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={change.pending}
+                onClick={() => {
+                  lifecycle("extend", { workdays: extendBy }, t("environments.extended"));
+                }}
+              >
+                {t("environments.extend")}
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={change.pending}
+                onClick={() => {
+                  lifecycle("stop", undefined, t("environments.stopRequested"));
+                }}
+              >
+                {t("environments.stop")}
+              </Button>
+            </Allowed>
+          ) : null}
+          {stopped ? (
+            <Allowed permission="Environments.Environments.ChangeOwn">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={change.pending}
+                onClick={() => {
+                  lifecycle("start", {}, t("environments.startRequested"));
+                }}
+              >
+                {t("environments.start")}
+              </Button>
+            </Allowed>
+          ) : null}
           {destroying ? null : (
             <Allowed permission="Environments.Environments.ChangeOwn">
               <Button

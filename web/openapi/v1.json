@@ -594,6 +594,33 @@
                               "null"
                             ]
                           },
+                          "expiresAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "workdaysLeft": {
+                            "type": "integer"
+                          },
+                          "queuePosition": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "stoppedAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          },
+                          "destroyAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          },
                           "destroyedAt": {
                             "type": [
                               "string",
@@ -619,6 +646,12 @@
                               },
                               "state": {
                                 "type": "string"
+                              },
+                              "waitingFor": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
                               },
                               "requestedAt": {
                                 "type": "string",
@@ -708,6 +741,7 @@
                               "sequence",
                               "reason",
                               "state",
+                              "waitingFor",
                               "requestedAt",
                               "startedAt",
                               "finishedAt",
@@ -762,6 +796,11 @@
                           "observedState",
                           "observedAt",
                           "observationNote",
+                          "expiresAt",
+                          "workdaysLeft",
+                          "queuePosition",
+                          "stoppedAt",
+                          "destroyAt",
                           "destroyedAt",
                           "lastDeployment",
                           "links",
@@ -902,6 +941,13 @@
                         "branch"
                       ]
                     }
+                  },
+                  "expiryWorkdays": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "default": null
                   }
                 },
                 "required": [
@@ -968,6 +1014,33 @@
                         "null"
                       ]
                     },
+                    "expiresAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "workdaysLeft": {
+                      "type": "integer"
+                    },
+                    "queuePosition": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "stoppedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "destroyAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
                     "destroyedAt": {
                       "type": [
                         "string",
@@ -993,6 +1066,12 @@
                         },
                         "state": {
                           "type": "string"
+                        },
+                        "waitingFor": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "requestedAt": {
                           "type": "string",
@@ -1082,6 +1161,7 @@
                         "sequence",
                         "reason",
                         "state",
+                        "waitingFor",
                         "requestedAt",
                         "startedAt",
                         "finishedAt",
@@ -1136,6 +1216,11 @@
                     "observedState",
                     "observedAt",
                     "observationNote",
+                    "expiresAt",
+                    "workdaysLeft",
+                    "queuePosition",
+                    "stoppedAt",
+                    "destroyAt",
                     "destroyedAt",
                     "lastDeployment",
                     "links",
@@ -1306,6 +1391,33 @@
                         "null"
                       ]
                     },
+                    "expiresAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "workdaysLeft": {
+                      "type": "integer"
+                    },
+                    "queuePosition": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "stoppedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "destroyAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
                     "destroyedAt": {
                       "type": [
                         "string",
@@ -1331,6 +1443,12 @@
                         },
                         "state": {
                           "type": "string"
+                        },
+                        "waitingFor": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "requestedAt": {
                           "type": "string",
@@ -1420,6 +1538,7 @@
                         "sequence",
                         "reason",
                         "state",
+                        "waitingFor",
                         "requestedAt",
                         "startedAt",
                         "finishedAt",
@@ -1474,6 +1593,11 @@
                     "observedState",
                     "observedAt",
                     "observationNote",
+                    "expiresAt",
+                    "workdaysLeft",
+                    "queuePosition",
+                    "stoppedAt",
+                    "destroyAt",
                     "destroyedAt",
                     "lastDeployment",
                     "links",
@@ -1586,6 +1710,12 @@
                           "state": {
                             "type": "string"
                           },
+                          "waitingFor": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "requestedAt": {
                             "type": "string",
                             "format": "date-time"
@@ -1674,6 +1804,7 @@
                           "sequence",
                           "reason",
                           "state",
+                          "waitingFor",
                           "requestedAt",
                           "startedAt",
                           "finishedAt",
@@ -1821,6 +1952,33 @@
                         "null"
                       ]
                     },
+                    "expiresAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "workdaysLeft": {
+                      "type": "integer"
+                    },
+                    "queuePosition": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "stoppedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "destroyAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
                     "destroyedAt": {
                       "type": [
                         "string",
@@ -1846,6 +2004,12 @@
                         },
                         "state": {
                           "type": "string"
+                        },
+                        "waitingFor": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "requestedAt": {
                           "type": "string",
@@ -1935,6 +2099,7 @@
                         "sequence",
                         "reason",
                         "state",
+                        "waitingFor",
                         "requestedAt",
                         "startedAt",
                         "finishedAt",
@@ -1989,6 +2154,11 @@
                     "observedState",
                     "observedAt",
                     "observationNote",
+                    "expiresAt",
+                    "workdaysLeft",
+                    "queuePosition",
+                    "stoppedAt",
+                    "destroyAt",
                     "destroyedAt",
                     "lastDeployment",
                     "links",
@@ -2060,6 +2230,420 @@
           },
           "404": {
             "description": "The resource does not exist or is not visible to the caller.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/environments/{environmentId}/extend": {
+      "post": {
+        "operationId": "environmentsEnvironmentsExtend",
+        "tags": [
+          "environments"
+        ],
+        "summary": "Add workdays to the expiry of a running environment (or to now, when it has passed). The total from now is never more than the longest life.",
+        "x-eolent-permission": "Environments.Environments.ChangeOwn",
+        "x-eolent-tenancy": "tenantScoped",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "environmentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "description": "The version of the resource this change is based on, as a strong entity tag: the ETag of the resource.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "workdays": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "workdays"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Add workdays to the expiry of a running environment (or to now, when it has passed). The total from now is never more than the longest life.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "hostName": {
+                      "type": "string"
+                    },
+                    "templateId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "templateName": {
+                      "type": "string"
+                    },
+                    "templateVersionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "templateVersionNumber": {
+                      "type": "integer"
+                    },
+                    "ownerSubject": {
+                      "type": "string"
+                    },
+                    "wantedState": {
+                      "type": "string"
+                    },
+                    "observedState": {
+                      "type": "string"
+                    },
+                    "observedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "observationNote": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "expiresAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "workdaysLeft": {
+                      "type": "integer"
+                    },
+                    "queuePosition": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "stoppedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "destroyAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "destroyedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "lastDeployment": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "sequence": {
+                          "type": "integer"
+                        },
+                        "reason": {
+                          "type": "string"
+                        },
+                        "state": {
+                          "type": "string"
+                        },
+                        "waitingFor": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "requestedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "startedAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "finishedAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "failureCode": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "failureSummary": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "slots": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "component": {
+                                "type": "string"
+                              },
+                              "refKind": {
+                                "type": "string"
+                              },
+                              "projectKey": {
+                                "type": "string"
+                              },
+                              "branch": {
+                                "type": "string"
+                              },
+                              "commit": {
+                                "type": "string"
+                              },
+                              "pullRequestId": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "uuid"
+                              },
+                              "pullRequestNumber": {
+                                "type": [
+                                  "integer",
+                                  "null"
+                                ]
+                              },
+                              "pullRequestTitle": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "component",
+                              "refKind",
+                              "projectKey",
+                              "branch",
+                              "commit",
+                              "pullRequestId",
+                              "pullRequestNumber",
+                              "pullRequestTitle"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "sequence",
+                        "reason",
+                        "state",
+                        "waitingFor",
+                        "requestedAt",
+                        "startedAt",
+                        "finishedAt",
+                        "failureCode",
+                        "failureSummary",
+                        "slots"
+                      ]
+                    },
+                    "links": {
+                      "type": [
+                        "array",
+                        "null"
+                      ],
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "component": {
+                            "type": "string"
+                          },
+                          "url": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "component",
+                          "url"
+                        ]
+                      }
+                    },
+                    "version": {
+                      "type": "string"
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "hostName",
+                    "templateId",
+                    "templateName",
+                    "templateVersionId",
+                    "templateVersionNumber",
+                    "ownerSubject",
+                    "wantedState",
+                    "observedState",
+                    "observedAt",
+                    "observationNote",
+                    "expiresAt",
+                    "workdaysLeft",
+                    "queuePosition",
+                    "stoppedAt",
+                    "destroyAt",
+                    "destroyedAt",
+                    "lastDeployment",
+                    "links",
+                    "version",
+                    "createdAt",
+                    "updatedAt"
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "The strong entity tag of the resource: its version in double quotes.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is malformed or fails validation, or a tenant is required.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "If-Match does not match the current version of the resource.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "If-Match is required and missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired credentials.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller lacks the permission, the feature is off, or the tenant is suspended or does not match.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist or is not visible to the caller.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Add workdays to the expiry of a running environment (or to now, when it has passed). The total from now is never more than the longest life.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Add workdays to the expiry of a running environment (or to now, when it has passed). The total from now is never more than the longest life.",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -2205,6 +2789,33 @@
                         "null"
                       ]
                     },
+                    "expiresAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "workdaysLeft": {
+                      "type": "integer"
+                    },
+                    "queuePosition": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "stoppedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "destroyAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
                     "destroyedAt": {
                       "type": [
                         "string",
@@ -2230,6 +2841,12 @@
                         },
                         "state": {
                           "type": "string"
+                        },
+                        "waitingFor": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "requestedAt": {
                           "type": "string",
@@ -2319,6 +2936,7 @@
                         "sequence",
                         "reason",
                         "state",
+                        "waitingFor",
                         "requestedAt",
                         "startedAt",
                         "finishedAt",
@@ -2373,6 +2991,11 @@
                     "observedState",
                     "observedAt",
                     "observationNote",
+                    "expiresAt",
+                    "workdaysLeft",
+                    "queuePosition",
+                    "stoppedAt",
+                    "destroyAt",
                     "destroyedAt",
                     "lastDeployment",
                     "links",
@@ -2474,6 +3097,845 @@
           },
           "502": {
             "description": "Queue another deployment, with the refs of the last one resolved again or with other ones. Refused while one waits or after a destroy (409), or when a ref cannot be resolved (422).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/environments/{environmentId}/start": {
+      "post": {
+        "operationId": "environmentsEnvironmentsStart",
+        "tags": [
+          "environments"
+        ],
+        "summary": "Start a stopped environment: it is wanted running and a deployment brings it back, with the refs of the last one resolved again or with other ones. It waits in the queue for a place of the running limit (queuePosition) and is deployed when the worker grants one. Refused for an environment that is not stopped or was destroyed (409), or when a ref cannot be resolved (422).",
+        "x-eolent-permission": "Environments.Environments.ChangeOwn",
+        "x-eolent-tenancy": "tenantScoped",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "environmentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "description": "The version of the resource this change is based on, as a strong entity tag: the ETag of the resource.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "components": {
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "component": {
+                          "type": "string"
+                        },
+                        "pullRequestId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uuid"
+                        },
+                        "branch": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "component",
+                        "pullRequestId",
+                        "branch"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "components"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Start a stopped environment: it is wanted running and a deployment brings it back, with the refs of the last one resolved again or with other ones. It waits in the queue for a place of the running limit (queuePosition) and is deployed when the worker grants one. Refused for an environment that is not stopped or was destroyed (409), or when a ref cannot be resolved (422).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "hostName": {
+                      "type": "string"
+                    },
+                    "templateId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "templateName": {
+                      "type": "string"
+                    },
+                    "templateVersionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "templateVersionNumber": {
+                      "type": "integer"
+                    },
+                    "ownerSubject": {
+                      "type": "string"
+                    },
+                    "wantedState": {
+                      "type": "string"
+                    },
+                    "observedState": {
+                      "type": "string"
+                    },
+                    "observedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "observationNote": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "expiresAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "workdaysLeft": {
+                      "type": "integer"
+                    },
+                    "queuePosition": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "stoppedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "destroyAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "destroyedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "lastDeployment": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "sequence": {
+                          "type": "integer"
+                        },
+                        "reason": {
+                          "type": "string"
+                        },
+                        "state": {
+                          "type": "string"
+                        },
+                        "waitingFor": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "requestedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "startedAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "finishedAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "failureCode": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "failureSummary": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "slots": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "component": {
+                                "type": "string"
+                              },
+                              "refKind": {
+                                "type": "string"
+                              },
+                              "projectKey": {
+                                "type": "string"
+                              },
+                              "branch": {
+                                "type": "string"
+                              },
+                              "commit": {
+                                "type": "string"
+                              },
+                              "pullRequestId": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "uuid"
+                              },
+                              "pullRequestNumber": {
+                                "type": [
+                                  "integer",
+                                  "null"
+                                ]
+                              },
+                              "pullRequestTitle": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "component",
+                              "refKind",
+                              "projectKey",
+                              "branch",
+                              "commit",
+                              "pullRequestId",
+                              "pullRequestNumber",
+                              "pullRequestTitle"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "sequence",
+                        "reason",
+                        "state",
+                        "waitingFor",
+                        "requestedAt",
+                        "startedAt",
+                        "finishedAt",
+                        "failureCode",
+                        "failureSummary",
+                        "slots"
+                      ]
+                    },
+                    "links": {
+                      "type": [
+                        "array",
+                        "null"
+                      ],
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "component": {
+                            "type": "string"
+                          },
+                          "url": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "component",
+                          "url"
+                        ]
+                      }
+                    },
+                    "version": {
+                      "type": "string"
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "hostName",
+                    "templateId",
+                    "templateName",
+                    "templateVersionId",
+                    "templateVersionNumber",
+                    "ownerSubject",
+                    "wantedState",
+                    "observedState",
+                    "observedAt",
+                    "observationNote",
+                    "expiresAt",
+                    "workdaysLeft",
+                    "queuePosition",
+                    "stoppedAt",
+                    "destroyAt",
+                    "destroyedAt",
+                    "lastDeployment",
+                    "links",
+                    "version",
+                    "createdAt",
+                    "updatedAt"
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "The strong entity tag of the resource: its version in double quotes.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is malformed or fails validation, or a tenant is required.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "If-Match does not match the current version of the resource.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "If-Match is required and missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired credentials.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller lacks the permission, the feature is off, or the tenant is suspended or does not match.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist or is not visible to the caller.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Start a stopped environment: it is wanted running and a deployment brings it back, with the refs of the last one resolved again or with other ones. It waits in the queue for a place of the running limit (queuePosition) and is deployed when the worker grants one. Refused for an environment that is not stopped or was destroyed (409), or when a ref cannot be resolved (422).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Start a stopped environment: it is wanted running and a deployment brings it back, with the refs of the last one resolved again or with other ones. It waits in the queue for a place of the running limit (queuePosition) and is deployed when the worker grants one. Refused for an environment that is not stopped or was destroyed (409), or when a ref cannot be resolved (422).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Start a stopped environment: it is wanted running and a deployment brings it back, with the refs of the last one resolved again or with other ones. It waits in the queue for a place of the running limit (queuePosition) and is deployed when the worker grants one. Refused for an environment that is not stopped or was destroyed (409), or when a ref cannot be resolved (422).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/environments/{environmentId}/stop": {
+      "post": {
+        "operationId": "environmentsEnvironmentsStop",
+        "tags": [
+          "environments"
+        ],
+        "summary": "Stop an environment: a waiting deployment is cancelled and the worker stops its containers; its data, database and host name stay. Stopping a stopped environment changes nothing. Refused for a destroyed one.",
+        "x-eolent-permission": "Environments.Environments.ChangeOwn",
+        "x-eolent-tenancy": "tenantScoped",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "environmentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "description": "The version of the resource this change is based on, as a strong entity tag: the ETag of the resource.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Stop an environment: a waiting deployment is cancelled and the worker stops its containers; its data, database and host name stay. Stopping a stopped environment changes nothing. Refused for a destroyed one.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "hostName": {
+                      "type": "string"
+                    },
+                    "templateId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "templateName": {
+                      "type": "string"
+                    },
+                    "templateVersionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "templateVersionNumber": {
+                      "type": "integer"
+                    },
+                    "ownerSubject": {
+                      "type": "string"
+                    },
+                    "wantedState": {
+                      "type": "string"
+                    },
+                    "observedState": {
+                      "type": "string"
+                    },
+                    "observedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "observationNote": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "expiresAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "workdaysLeft": {
+                      "type": "integer"
+                    },
+                    "queuePosition": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "stoppedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "destroyAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "destroyedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "lastDeployment": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "sequence": {
+                          "type": "integer"
+                        },
+                        "reason": {
+                          "type": "string"
+                        },
+                        "state": {
+                          "type": "string"
+                        },
+                        "waitingFor": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "requestedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "startedAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "finishedAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "failureCode": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "failureSummary": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "slots": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "component": {
+                                "type": "string"
+                              },
+                              "refKind": {
+                                "type": "string"
+                              },
+                              "projectKey": {
+                                "type": "string"
+                              },
+                              "branch": {
+                                "type": "string"
+                              },
+                              "commit": {
+                                "type": "string"
+                              },
+                              "pullRequestId": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "uuid"
+                              },
+                              "pullRequestNumber": {
+                                "type": [
+                                  "integer",
+                                  "null"
+                                ]
+                              },
+                              "pullRequestTitle": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "component",
+                              "refKind",
+                              "projectKey",
+                              "branch",
+                              "commit",
+                              "pullRequestId",
+                              "pullRequestNumber",
+                              "pullRequestTitle"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "sequence",
+                        "reason",
+                        "state",
+                        "waitingFor",
+                        "requestedAt",
+                        "startedAt",
+                        "finishedAt",
+                        "failureCode",
+                        "failureSummary",
+                        "slots"
+                      ]
+                    },
+                    "links": {
+                      "type": [
+                        "array",
+                        "null"
+                      ],
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "component": {
+                            "type": "string"
+                          },
+                          "url": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "component",
+                          "url"
+                        ]
+                      }
+                    },
+                    "version": {
+                      "type": "string"
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "hostName",
+                    "templateId",
+                    "templateName",
+                    "templateVersionId",
+                    "templateVersionNumber",
+                    "ownerSubject",
+                    "wantedState",
+                    "observedState",
+                    "observedAt",
+                    "observationNote",
+                    "expiresAt",
+                    "workdaysLeft",
+                    "queuePosition",
+                    "stoppedAt",
+                    "destroyAt",
+                    "destroyedAt",
+                    "lastDeployment",
+                    "links",
+                    "version",
+                    "createdAt",
+                    "updatedAt"
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "The strong entity tag of the resource: its version in double quotes.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is malformed or fails validation, or a tenant is required.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "If-Match does not match the current version of the resource.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "If-Match is required and missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired credentials.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller lacks the permission, the feature is off, or the tenant is suspended or does not match.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist or is not visible to the caller.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Stop an environment: a waiting deployment is cancelled and the worker stops its containers; its data, database and host name stay. Stopping a stopped environment changes nothing. Refused for a destroyed one.",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {

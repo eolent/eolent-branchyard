@@ -37,6 +37,10 @@ const environment = {
   observedAt: null,
   observationNote: null,
   destroyedAt: null,
+  expiresAt: "2026-12-17T10:00:00Z",
+  workdaysLeft: 3,
+  destroyAt: null,
+  queuePosition: null,
   lastDeployment: deployment,
   links: [{ component: "web", url: "https://web-shopa.preview.example.test" }],
   version: "v7",
@@ -131,5 +135,47 @@ describe("the Environments screen", () => {
     const post = calls.find((c) => c.method === "POST");
     expect(post?.options?.path).toEqual({ environmentId: "e1" });
     expect((post?.options?.headers as Record<string, string>)["If-Match"]).toBe('"v7"');
+  });
+
+  it("stops a running environment and extends it by the chosen workdays", async () => {
+    const { client, calls } = fakeClient({
+      ...answers,
+      "POST /api/v1/environments/{environmentId}/stop": () => ({ ...environment, wantedState: "stopped" }),
+      "POST /api/v1/environments/{environmentId}/extend": () => environment,
+    });
+    show(client, all);
+    fireEvent.click(await screen.findByRole("link", { name: "Cart review" }));
+    expect(await screen.findByText(/3 workday\(s\) left/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Start" })).toBeNull();
+
+    fireEvent.change(screen.getByRole("combobox", { name: "Extend by" }), { target: { value: "5" } });
+    fireEvent.click(screen.getByRole("button", { name: "Extend" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
+    const extend = calls.find((c) => c.method === "POST");
+    expect(extend?.path).toBe("/api/v1/environments/{environmentId}/extend");
+    expect(extend?.options?.body).toEqual({ workdays: 5 });
+    expect((extend?.options?.headers as Record<string, string>)["If-Match"]).toBe('"v7"');
+
+    fireEvent.click(screen.getByRole("button", { name: "Stop" }));
+    await waitFor(() => expect(calls.filter((c) => c.method === "POST")).toHaveLength(2));
+    expect(calls.filter((c) => c.method === "POST")[1]?.path).toBe("/api/v1/environments/{environmentId}/stop");
+  });
+
+  it("starts a stopped environment and shows its place in the queue and when it will be destroyed", async () => {
+    const stoppedEnvironment = { ...environment, wantedState: "stopped", observedState: "stopped", destroyAt: "2026-12-22T10:00:00Z", queuePosition: 2 };
+    const { client, calls } = fakeClient({
+      ...answers,
+      "GET /api/v1/environments/{environmentId}": () => stoppedEnvironment,
+      "POST /api/v1/environments/{environmentId}/start": () => stoppedEnvironment,
+    });
+    show(client, all);
+    fireEvent.click(await screen.findByRole("link", { name: "Cart review" }));
+    expect(await screen.findByText("Waiting for a free place, position 2")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Extend" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
+    expect(calls.find((c) => c.method === "POST")?.path).toBe("/api/v1/environments/{environmentId}/start");
   });
 });

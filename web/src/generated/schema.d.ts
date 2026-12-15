@@ -120,6 +120,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/environments/{environmentId}/extend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add workdays to the expiry of a running environment (or to now, when it has passed). The total from now is never more than the longest life. */
+        post: operations["environmentsEnvironmentsExtend"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/environments/{environmentId}/redeploy": {
         parameters: {
             query?: never;
@@ -131,6 +148,40 @@ export interface paths {
         put?: never;
         /** Queue another deployment, with the refs of the last one resolved again or with other ones. Refused while one waits or after a destroy (409), or when a ref cannot be resolved (422). */
         post: operations["environmentsEnvironmentsRedeploy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/environments/{environmentId}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start a stopped environment: it is wanted running and a deployment brings it back, with the refs of the last one resolved again or with other ones. It waits in the queue for a place of the running limit (queuePosition) and is deployed when the worker grants one. Refused for an environment that is not stopped or was destroyed (409), or when a ref cannot be resolved (422). */
+        post: operations["environmentsEnvironmentsStart"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/environments/{environmentId}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop an environment: a waiting deployment is cancelled and the worker stops its containers; its data, database and host name stay. Stopping a stopped environment changes nothing. Refused for a destroyed one. */
+        post: operations["environmentsEnvironmentsStop"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1188,6 +1239,14 @@ export interface operations {
                             observedAt: string | null;
                             observationNote: string | null;
                             /** Format: date-time */
+                            expiresAt: string;
+                            workdaysLeft: number;
+                            queuePosition: number | null;
+                            /** Format: date-time */
+                            stoppedAt: string | null;
+                            /** Format: date-time */
+                            destroyAt: string | null;
+                            /** Format: date-time */
                             destroyedAt: string | null;
                             lastDeployment: {
                                 /** Format: uuid */
@@ -1195,6 +1254,7 @@ export interface operations {
                                 sequence: number;
                                 reason: string;
                                 state: string;
+                                waitingFor: string | null;
                                 /** Format: date-time */
                                 requestedAt: string;
                                 /** Format: date-time */
@@ -1283,6 +1343,8 @@ export interface operations {
                         pullRequestId: string | null;
                         branch: string | null;
                     }[] | null;
+                    /** @default null */
+                    expiryWorkdays?: number | null;
                 };
             };
         };
@@ -1313,6 +1375,14 @@ export interface operations {
                         observedAt: string | null;
                         observationNote: string | null;
                         /** Format: date-time */
+                        expiresAt: string;
+                        workdaysLeft: number;
+                        queuePosition: number | null;
+                        /** Format: date-time */
+                        stoppedAt: string | null;
+                        /** Format: date-time */
+                        destroyAt: string | null;
+                        /** Format: date-time */
                         destroyedAt: string | null;
                         lastDeployment: {
                             /** Format: uuid */
@@ -1320,6 +1390,7 @@ export interface operations {
                             sequence: number;
                             reason: string;
                             state: string;
+                            waitingFor: string | null;
                             /** Format: date-time */
                             requestedAt: string;
                             /** Format: date-time */
@@ -1454,6 +1525,14 @@ export interface operations {
                         observedAt: string | null;
                         observationNote: string | null;
                         /** Format: date-time */
+                        expiresAt: string;
+                        workdaysLeft: number;
+                        queuePosition: number | null;
+                        /** Format: date-time */
+                        stoppedAt: string | null;
+                        /** Format: date-time */
+                        destroyAt: string | null;
+                        /** Format: date-time */
                         destroyedAt: string | null;
                         lastDeployment: {
                             /** Format: uuid */
@@ -1461,6 +1540,7 @@ export interface operations {
                             sequence: number;
                             reason: string;
                             state: string;
+                            waitingFor: string | null;
                             /** Format: date-time */
                             requestedAt: string;
                             /** Format: date-time */
@@ -1555,6 +1635,7 @@ export interface operations {
                             sequence: number;
                             reason: string;
                             state: string;
+                            waitingFor: string | null;
                             /** Format: date-time */
                             requestedAt: string;
                             /** Format: date-time */
@@ -1656,6 +1737,14 @@ export interface operations {
                         observedAt: string | null;
                         observationNote: string | null;
                         /** Format: date-time */
+                        expiresAt: string;
+                        workdaysLeft: number;
+                        queuePosition: number | null;
+                        /** Format: date-time */
+                        stoppedAt: string | null;
+                        /** Format: date-time */
+                        destroyAt: string | null;
+                        /** Format: date-time */
                         destroyedAt: string | null;
                         lastDeployment: {
                             /** Format: uuid */
@@ -1663,6 +1752,7 @@ export interface operations {
                             sequence: number;
                             reason: string;
                             state: string;
+                            waitingFor: string | null;
                             /** Format: date-time */
                             requestedAt: string;
                             /** Format: date-time */
@@ -1751,6 +1841,174 @@ export interface operations {
             };
         };
     };
+    environmentsEnvironmentsExtend: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The version of the resource this change is based on, as a strong entity tag: the ETag of the resource. */
+                "If-Match": string;
+            };
+            path: {
+                environmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    workdays: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Add workdays to the expiry of a running environment (or to now, when it has passed). The total from now is never more than the longest life. */
+            200: {
+                headers: {
+                    /** @description The strong entity tag of the resource: its version in double quotes. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        hostName: string;
+                        /** Format: uuid */
+                        templateId: string;
+                        templateName: string;
+                        /** Format: uuid */
+                        templateVersionId: string;
+                        templateVersionNumber: number;
+                        ownerSubject: string;
+                        wantedState: string;
+                        observedState: string;
+                        /** Format: date-time */
+                        observedAt: string | null;
+                        observationNote: string | null;
+                        /** Format: date-time */
+                        expiresAt: string;
+                        workdaysLeft: number;
+                        queuePosition: number | null;
+                        /** Format: date-time */
+                        stoppedAt: string | null;
+                        /** Format: date-time */
+                        destroyAt: string | null;
+                        /** Format: date-time */
+                        destroyedAt: string | null;
+                        lastDeployment: {
+                            /** Format: uuid */
+                            id: string;
+                            sequence: number;
+                            reason: string;
+                            state: string;
+                            waitingFor: string | null;
+                            /** Format: date-time */
+                            requestedAt: string;
+                            /** Format: date-time */
+                            startedAt: string | null;
+                            /** Format: date-time */
+                            finishedAt: string | null;
+                            failureCode: string | null;
+                            failureSummary: string | null;
+                            slots: {
+                                component: string;
+                                refKind: string;
+                                projectKey: string;
+                                branch: string;
+                                commit: string;
+                                /** Format: uuid */
+                                pullRequestId: string | null;
+                                pullRequestNumber: number | null;
+                                pullRequestTitle: string | null;
+                            }[];
+                        } | null;
+                        links: {
+                            component: string;
+                            url: string;
+                        }[] | null;
+                        version: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            /** @description The request is malformed or fails validation, or a tenant is required. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Missing, invalid or expired credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller lacks the permission, the feature is off, or the tenant is suspended or does not match. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The resource does not exist or is not visible to the caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Add workdays to the expiry of a running environment (or to now, when it has passed). The total from now is never more than the longest life. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description If-Match does not match the current version of the resource. */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Add workdays to the expiry of a running environment (or to now, when it has passed). The total from now is never more than the longest life. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description If-Match is required and missing. */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     environmentsEnvironmentsRedeploy: {
         parameters: {
             query?: never;
@@ -1802,6 +2060,14 @@ export interface operations {
                         observedAt: string | null;
                         observationNote: string | null;
                         /** Format: date-time */
+                        expiresAt: string;
+                        workdaysLeft: number;
+                        queuePosition: number | null;
+                        /** Format: date-time */
+                        stoppedAt: string | null;
+                        /** Format: date-time */
+                        destroyAt: string | null;
+                        /** Format: date-time */
                         destroyedAt: string | null;
                         lastDeployment: {
                             /** Format: uuid */
@@ -1809,6 +2075,7 @@ export interface operations {
                             sequence: number;
                             reason: string;
                             state: string;
+                            waitingFor: string | null;
                             /** Format: date-time */
                             requestedAt: string;
                             /** Format: date-time */
@@ -1915,6 +2182,341 @@ export interface operations {
             };
             /** @description Queue another deployment, with the refs of the last one resolved again or with other ones. Refused while one waits or after a destroy (409), or when a ref cannot be resolved (422). */
             502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    environmentsEnvironmentsStart: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The version of the resource this change is based on, as a strong entity tag: the ETag of the resource. */
+                "If-Match": string;
+            };
+            path: {
+                environmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    components: {
+                        component: string;
+                        /** Format: uuid */
+                        pullRequestId: string | null;
+                        branch: string | null;
+                    }[] | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Start a stopped environment: it is wanted running and a deployment brings it back, with the refs of the last one resolved again or with other ones. It waits in the queue for a place of the running limit (queuePosition) and is deployed when the worker grants one. Refused for an environment that is not stopped or was destroyed (409), or when a ref cannot be resolved (422). */
+            200: {
+                headers: {
+                    /** @description The strong entity tag of the resource: its version in double quotes. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        hostName: string;
+                        /** Format: uuid */
+                        templateId: string;
+                        templateName: string;
+                        /** Format: uuid */
+                        templateVersionId: string;
+                        templateVersionNumber: number;
+                        ownerSubject: string;
+                        wantedState: string;
+                        observedState: string;
+                        /** Format: date-time */
+                        observedAt: string | null;
+                        observationNote: string | null;
+                        /** Format: date-time */
+                        expiresAt: string;
+                        workdaysLeft: number;
+                        queuePosition: number | null;
+                        /** Format: date-time */
+                        stoppedAt: string | null;
+                        /** Format: date-time */
+                        destroyAt: string | null;
+                        /** Format: date-time */
+                        destroyedAt: string | null;
+                        lastDeployment: {
+                            /** Format: uuid */
+                            id: string;
+                            sequence: number;
+                            reason: string;
+                            state: string;
+                            waitingFor: string | null;
+                            /** Format: date-time */
+                            requestedAt: string;
+                            /** Format: date-time */
+                            startedAt: string | null;
+                            /** Format: date-time */
+                            finishedAt: string | null;
+                            failureCode: string | null;
+                            failureSummary: string | null;
+                            slots: {
+                                component: string;
+                                refKind: string;
+                                projectKey: string;
+                                branch: string;
+                                commit: string;
+                                /** Format: uuid */
+                                pullRequestId: string | null;
+                                pullRequestNumber: number | null;
+                                pullRequestTitle: string | null;
+                            }[];
+                        } | null;
+                        links: {
+                            component: string;
+                            url: string;
+                        }[] | null;
+                        version: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            /** @description The request is malformed or fails validation, or a tenant is required. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Missing, invalid or expired credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller lacks the permission, the feature is off, or the tenant is suspended or does not match. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The resource does not exist or is not visible to the caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Start a stopped environment: it is wanted running and a deployment brings it back, with the refs of the last one resolved again or with other ones. It waits in the queue for a place of the running limit (queuePosition) and is deployed when the worker grants one. Refused for an environment that is not stopped or was destroyed (409), or when a ref cannot be resolved (422). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description If-Match does not match the current version of the resource. */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Start a stopped environment: it is wanted running and a deployment brings it back, with the refs of the last one resolved again or with other ones. It waits in the queue for a place of the running limit (queuePosition) and is deployed when the worker grants one. Refused for an environment that is not stopped or was destroyed (409), or when a ref cannot be resolved (422). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description If-Match is required and missing. */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Start a stopped environment: it is wanted running and a deployment brings it back, with the refs of the last one resolved again or with other ones. It waits in the queue for a place of the running limit (queuePosition) and is deployed when the worker grants one. Refused for an environment that is not stopped or was destroyed (409), or when a ref cannot be resolved (422). */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    environmentsEnvironmentsStop: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The version of the resource this change is based on, as a strong entity tag: the ETag of the resource. */
+                "If-Match": string;
+            };
+            path: {
+                environmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Stop an environment: a waiting deployment is cancelled and the worker stops its containers; its data, database and host name stay. Stopping a stopped environment changes nothing. Refused for a destroyed one. */
+            200: {
+                headers: {
+                    /** @description The strong entity tag of the resource: its version in double quotes. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        hostName: string;
+                        /** Format: uuid */
+                        templateId: string;
+                        templateName: string;
+                        /** Format: uuid */
+                        templateVersionId: string;
+                        templateVersionNumber: number;
+                        ownerSubject: string;
+                        wantedState: string;
+                        observedState: string;
+                        /** Format: date-time */
+                        observedAt: string | null;
+                        observationNote: string | null;
+                        /** Format: date-time */
+                        expiresAt: string;
+                        workdaysLeft: number;
+                        queuePosition: number | null;
+                        /** Format: date-time */
+                        stoppedAt: string | null;
+                        /** Format: date-time */
+                        destroyAt: string | null;
+                        /** Format: date-time */
+                        destroyedAt: string | null;
+                        lastDeployment: {
+                            /** Format: uuid */
+                            id: string;
+                            sequence: number;
+                            reason: string;
+                            state: string;
+                            waitingFor: string | null;
+                            /** Format: date-time */
+                            requestedAt: string;
+                            /** Format: date-time */
+                            startedAt: string | null;
+                            /** Format: date-time */
+                            finishedAt: string | null;
+                            failureCode: string | null;
+                            failureSummary: string | null;
+                            slots: {
+                                component: string;
+                                refKind: string;
+                                projectKey: string;
+                                branch: string;
+                                commit: string;
+                                /** Format: uuid */
+                                pullRequestId: string | null;
+                                pullRequestNumber: number | null;
+                                pullRequestTitle: string | null;
+                            }[];
+                        } | null;
+                        links: {
+                            component: string;
+                            url: string;
+                        }[] | null;
+                        version: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            /** @description The request is malformed or fails validation, or a tenant is required. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Missing, invalid or expired credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller lacks the permission, the feature is off, or the tenant is suspended or does not match. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The resource does not exist or is not visible to the caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Stop an environment: a waiting deployment is cancelled and the worker stops its containers; its data, database and host name stay. Stopping a stopped environment changes nothing. Refused for a destroyed one. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description If-Match does not match the current version of the resource. */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description If-Match is required and missing. */
+            428: {
                 headers: {
                     [name: string]: unknown;
                 };
