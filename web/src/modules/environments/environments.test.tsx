@@ -216,6 +216,15 @@ describe("the Environments screen", () => {
     await waitFor(() => expect((screen.getByLabelText("Rendered Compose file").textContent ?? "").includes("now")).toBe(true));
   });
 
+  it("offers the preview with other refs only to a person who may change the environment", async () => {
+    const { client } = fakeClient({ ...answers, "GET /api/v1/environments/{environmentId}/preview": () => ({ compose: "services:\n  now: {}", digest: "d".repeat(64), slots: deployment.slots }) });
+    show(client, ["Environments.Environments.Read", "Environments.Preview.Read"]);
+    fireEvent.click(await screen.findByRole("link", { name: "Cart review" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Preview" }));
+    await screen.findByLabelText("Rendered Compose file");
+    expect(screen.queryByRole("button", { name: "Preview with other refs" })).toBeNull();
+  });
+
   it("starts a stopped environment with another branch for one component", async () => {
     const stoppedEnvironment = { ...environment, wantedState: "stopped", observedState: "stopped", queuePosition: null };
     const { client, calls } = fakeClient({

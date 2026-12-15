@@ -662,15 +662,17 @@ function EnvironmentDetail(props: { readonly id: string; readonly onChanged: () 
       ) : null}
       {previewing && !destroying && last !== undefined && last !== null ? (
         <Stack direction="horizontal">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              setChoosingRefs(!choosingRefs);
-            }}
-          >
-            {t("environments.previewWith")}
-          </Button>
+          <Allowed permission="Environments.Environments.ChangeOwn">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setChoosingRefs(!choosingRefs);
+              }}
+            >
+              {t("environments.previewWith")}
+            </Button>
+          </Allowed>
           {previewRefs === null ? null : (
             <Button
               variant="outline"
@@ -796,10 +798,10 @@ function LogText(props: { readonly environmentId: string; readonly deploymentId:
   );
 }
 
-/** The preview (PRD D9): the rendering the environment would get if it were deployed now, with the refs resolved again and every secret as a placeholder. It changes nothing. */
 /** The refs a preview is asked for: the components of a redeploy request. */
 type PreviewComponents = { component: string; pullRequestId: string | null; branch: string | null; pinned: boolean | null }[];
 
+/** The preview (PRD D9): the rendering the environment would get if it were deployed now, with the refs resolved again and every secret as a placeholder. It changes nothing. */
 function PreviewPanel(props: { readonly id: string; readonly version: string; readonly components: PreviewComponents | null }): ReactNode {
   const t = useT();
   const client = useAppClient();
