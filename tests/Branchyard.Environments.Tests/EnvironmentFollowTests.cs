@@ -128,6 +128,7 @@ public sealed class EnvironmentFollowTests
         world.Configuration.Max = 5;
         world.Configuration.MaxRunning = 1;
         var (first, _) = await world.Service.CreateAsync(new CreateEnvironment("One", Templates.VersionId, null, null, null), CancellationToken.None);
+        world.Time.Advance(System.TimeSpan.FromMinutes(1)); // the queue is ordered by the time of the request: no tie
         var (second, _) = await world.Service.CreateAsync(new CreateEnvironment("Two", Templates.VersionId, null, [new ComponentChoice("web", Sources.OpenPullRequest, null)], null), CancellationToken.None);
         await world.Worker.RunAsync(CancellationToken.None);
 
