@@ -1,13 +1,21 @@
-// The Templates screen: the list of templates, the form that creates one with its host-name pool, and the detail of one with its versions: start a draft, edit its text, see its errors and components, publish, retire or discard.
-import { useState } from "react";
+// The Templates screen on the kit's list page: the list of templates, the dialog that creates one with its host-name pool, and the open template as a record section with its versions: start a draft, edit its text, see its errors and components, publish, retire or discard.
+import { useCallback, useState } from "react";
 import type { ReactNode } from "react";
 import { ifMatch } from "@eolent/api-client";
 import { Allowed } from "@eolent/core/react";
-import { ProblemAlert, RecordLink, useAsk, useCreateRequest, useDate, useGridLabels, useSelectedRecord, useT } from "@eolent/shell";
-import { useChange, useList, useResource } from "@eolent/shell/data";
-import { Badge, Button, DataGrid, EmptyState, FormField, Input, LoadMore, Page, Section, Select, Spinner, Stack, Textarea, Toolbar } from "@eolent/ui";
-import type { GridColumn } from "@eolent/ui";
+import { ProblemAlert, RecordLink, RecordSection, declaredColumns, useAsk, useCreateRequest, useDate, useListPage, useT } from "@eolent/shell";
+import type { FieldSpec } from "@eolent/shell/forms";
+import { FormActions } from "@eolent/shell/forms";
+import { useChange, useResource } from "@eolent/shell/data";
+import { Badge, Button, Dialog, EmptyState, FormField, Heading, Input, Select, Spinner, Stack, Text, Textarea } from "@eolent/ui";
 import { useAppClient } from "../../client-context.tsx";
+import type { operations } from "../../generated/schema.d.ts";
+import { lists } from "../../generated/lists.ts";
+
+type TemplateRow = operations["templatesTemplatesList"]["responses"][200]["content"]["application/json"]["items"][number];
+type TemplateResponse = operations["templatesTemplatesGet"]["responses"][200]["content"]["application/json"];
+/** The template as the record section shows it: the host-name pool as one text of names, the way the read view shows a value. */
+type TemplateRecord = Omit<TemplateResponse, "hostNames"> & { readonly hostNames: string };
 
 const knownStates = new Set(["draft", "published", "retired"]);
 
@@ -15,89 +23,84 @@ export function TemplatesPage(): ReactNode {
   const t = useT();
   const client = useAppClient();
   const date = useDate();
-  const labels = useGridLabels();
-  const [selected, setSelected] = useSelectedRecord("/templates");
   const [creating, setCreating] = useState(false);
   useCreateRequest(() => {
     setCreating(true);
   });
-  const list = useList((cursor, signal) => client.get("/api/v1/templates", { query: { limit: 25, ...(cursor === undefined ? {} : { cursor }) }, signal }), [client]);
-  type Row = (typeof list.items)[number];
-  const columns: GridColumn<Row>[] = [
-    {
-      id: "name",
-      header: t("templates.field.name"),
-      hideable: false,
-      cell: (template) => (
-        <RecordLink
-          base="/templates"
-          id={template.id}
-          variant="ghost"
-          size="sm"
-          onSelect={() => {
+  const declared = lists["/api/v1/templates"];
+  // The columns keep one identity while what they read stays the same, as useListPage asks.
+  const columns = useCallback(
+    (open: (id: string) => void) =>
+      declaredColumns<TemplateRow>(declared, [
+        {
+          id: "name",
+          header: t("templates.field.name"),
+          hideable: false,
+          cell: (template) => (
+            <RecordLink
+              base="/templates"
+              id={template.id}
+              variant="ghost"
+              size="sm"
+              onSelect={() => {
+                setCreating(false);
+                open(template.id);
+              }}
+            >
+              {template.name}
+            </RecordLink>
+          ),
+        },
+        { id: "status", header: t("templates.field.status"), cell: (template) => <Badge>{t(`templates.status.${template.status === "active" ? "active" : "inactive"}`)}</Badge> },
+        { id: "hostNames", header: t("templates.field.versions"), cell: (template) => String(template.hostNames.length) },
+        { id: "createdAt", header: t("templates.field.created"), cell: (template) => date(template.createdAt) },
+      ]),
+    [declared, t, date],
+  );
+  const createButton = (
+    <Allowed permission="Templates.Templates.Create">
+      <Button
+        onClick={() => {
+          setCreating(true);
+        }}
+      >
+        {t("templates.new")}
+      </Button>
+    </Allowed>
+  );
+  return useListPage<TemplateRow, (typeof declared.sortable)[number], (typeof declared.filterable)[number]>({
+    title: t("templates.title"),
+    sortable: declared.sortable,
+    filterable: declared.filterable,
+    base: "/templates",
+    deps: [client],
+    load: (query, signal) => client.get("/api/v1/templates", { query: { limit: 25, ...(query.cursor === undefined ? {} : { cursor: query.cursor }) }, sort: query.sort, signal }),
+    columns,
+    getRowId: (template) => template.id,
+    empty: { none: t("templates.none"), action: createButton },
+    actions: createButton,
+    detail: (id, close, controls) => <TemplateDetail id={id} onChanged={controls.reload} onClose={close} />,
+    dialogs: (controls) => (
+      <Dialog
+        open={creating}
+        title={t("templates.new")}
+        onClose={() => {
+          setCreating(false);
+        }}
+      >
+        <NewTemplate
+          onClose={() => {
             setCreating(false);
-            setSelected(template.id);
           }}
-        >
-          {template.name}
-        </RecordLink>
-      ),
-    },
-    { id: "status", header: t("templates.field.status"), cell: (template) => <Badge>{t(`templates.status.${template.status === "active" ? "active" : "inactive"}`)}</Badge> },
-    { id: "hostNames", header: t("templates.field.versions"), cell: (template) => String(template.hostNames.length) },
-    { id: "created", header: t("templates.field.created"), cell: (template) => date(template.createdAt) },
-  ];
-  const detail = creating ? (
-    <NewTemplate
-      onClose={() => {
-        setCreating(false);
-      }}
-      onCreated={(id) => {
-        setCreating(false);
-        list.reload();
-        setSelected(id);
-      }}
-    />
-  ) : selected === undefined ? null : (
-    <TemplateDetail
-      key={selected}
-      id={selected}
-      onChanged={list.reload}
-      onClose={() => {
-        setSelected(undefined);
-      }}
-    />
-  );
-  return (
-    <Page title={t("templates.title")} detail={detail}>
-      <Toolbar>
-        <Allowed permission="Templates.Templates.Create">
-          <Button
-            onClick={() => {
-              setSelected(undefined);
-              setCreating(true);
-            }}
-          >
-            {t("templates.new")}
-          </Button>
-        </Allowed>
-        <Button variant="outline" onClick={list.reload}>
-          {t("templates.reload")}
-        </Button>
-      </Toolbar>
-      {list.problem === undefined ? null : <ProblemAlert problem={list.problem} onRetry={list.reload} />}
-      <DataGrid
-        columns={columns}
-        rows={list.items}
-        getRowId={(template) => template.id}
-        labels={labels}
-        selectedId={selected}
-        loading={list.loading}
-        empty={list.problem === undefined ? <EmptyState>{t("templates.none")}</EmptyState> : undefined}
-      />
-      <LoadMore hasMore={list.hasMore} loading={list.loading} onMore={list.more} label={t("templates.more")} loadingLabel={t("shell.loading")} />
-    </Page>
-  );
+          onCreated={(id) => {
+            setCreating(false);
+            controls.setSelected(id);
+            controls.reload();
+          }}
+        />
+      </Dialog>
+    ),
+  }).element;
 }
 
 /** The lines of a text area as a list: trimmed, blank ones dropped. */
@@ -115,14 +118,6 @@ function NewTemplate(props: { readonly onClose: () => void; readonly onCreated: 
   const [description, setDescription] = useState("");
   const [hostNames, setHostNames] = useState("");
   return (
-    <Section
-      title={t("templates.new")}
-      actions={
-        <Button variant="outline" size="sm" onClick={props.onClose}>
-          {t("templates.close")}
-        </Button>
-      }
-    >
       <form
         noValidate
         onSubmit={(event) => {
@@ -171,95 +166,106 @@ function NewTemplate(props: { readonly onClose: () => void; readonly onCreated: 
             />
           </FormField>
           {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
-          <Button type="submit" disabled={change.pending || name.trim() === ""}>
-            {t("templates.create.submit")}
-          </Button>
+          <FormActions>
+            <Button variant="outline" onClick={props.onClose}>
+              {t("templates.close")}
+            </Button>
+            <Button type="submit" disabled={change.pending || name.trim() === ""}>
+              {t("templates.create.submit")}
+            </Button>
+          </FormActions>
         </Stack>
       </form>
-    </Section>
   );
 }
 
-/** One template: its state, Deactivate or Reactivate, its versions (the draft first) and the version that is open. */
+/** One template as a record section: its name and state, Deactivate or Reactivate, its fields, and its versions (the draft first) as a related part. */
 function TemplateDetail(props: { readonly id: string; readonly onChanged: () => void; readonly onClose: () => void }): ReactNode {
   const t = useT();
   const client = useAppClient();
-  const change = useChange();
+  const load = useCallback(
+    async (signal: AbortSignal): Promise<TemplateRecord> => {
+      const template = await client.get("/api/v1/templates/{templateId}", { path: { templateId: props.id }, signal });
+      return { ...template, hostNames: template.hostNames.join(", ") };
+    },
+    [client, props.id],
+  );
+  const fields: readonly FieldSpec[] = [
+    {
+      name: "status",
+      label: t("templates.field.status"),
+      display: "badge",
+      options: [
+        { value: "active", label: t("templates.status.active") },
+        { value: "inactive", label: t("templates.status.inactive") },
+      ],
+      tones: { active: "success" },
+      readOnly: true,
+    },
+    { name: "description", label: t("templates.field.description"), readOnly: true },
+    { name: "hostNames", label: t("templates.field.hostNames"), readOnly: true },
+  ];
+  return (
+    <RecordSection<TemplateRecord>
+      load={load}
+      title={(template) => template.name}
+      fields={fields}
+      stateField="status"
+      actions={[
+        {
+          id: "deactivate",
+          label: t("templates.deactivate"),
+          permission: "Templates.Templates.Deactivate",
+          shown: (template) => template.status === "active",
+          run: (template) => client.post("/api/v1/templates/{templateId}/deactivate", { path: { templateId: template.id }, headers: { "If-Match": ifMatch(template) } }),
+          success: t("templates.deactivate"),
+        },
+        {
+          id: "reactivate",
+          label: t("templates.reactivate"),
+          permission: "Templates.Templates.Deactivate",
+          shown: (template) => template.status !== "active",
+          run: (template) => client.post("/api/v1/templates/{templateId}/reactivate", { path: { templateId: template.id }, headers: { "If-Match": ifMatch(template) } }),
+          success: t("templates.reactivate"),
+        },
+      ]}
+      related={[
+        {
+          id: "versions",
+          title: t("templates.versions"),
+          permission: "Templates.Templates.Read",
+          render: (template, changed) => <Versions templateId={template.id} active={template.status === "active"} onChanged={changed} />,
+        },
+      ]}
+      onChanged={props.onChanged}
+      onClose={props.onClose}
+    />
+  );
+}
+
+/** The versions of a template (the draft first), the form that starts a draft, and the version that is open. */
+function Versions(props: { readonly templateId: string; readonly active: boolean; readonly onChanged: () => void }): ReactNode {
+  const t = useT();
+  const client = useAppClient();
   const [openVersion, setOpenVersion] = useState<string | undefined>(undefined);
-  const template = useResource((signal) => client.get("/api/v1/templates/{templateId}", { path: { templateId: props.id }, signal }), [client, props.id]);
-  const versions = useResource((signal) => client.get("/api/v1/templates/{templateId}/versions", { path: { templateId: props.id }, signal }), [client, props.id]);
-  if (template.result.state === "loading") {
-    return <Spinner label={t("shell.loading")} />;
-  }
-  if (template.result.state === "failed") {
-    return <ProblemAlert problem={template.result.problem} onRetry={template.reload} />;
-  }
-  const row = template.result.value;
-  const active = row.status === "active";
+  const versions = useResource((signal) => client.get("/api/v1/templates/{templateId}/versions", { path: { templateId: props.templateId }, signal }), [client, props.templateId]);
+  const items = versions.result.state === "done" ? versions.result.value.items : [];
   const reloadAll = (): void => {
-    template.reload();
     versions.reload();
     props.onChanged();
   };
-  const toggle = (): void => {
-    void change
-      .run(
-        () =>
-          client.post(`/api/v1/templates/{templateId}/${active ? "deactivate" : "reactivate"}` as "/api/v1/templates/{templateId}/deactivate", {
-            path: { templateId: row.id },
-            headers: { "If-Match": ifMatch(row) },
-          }),
-        { success: t(active ? "templates.deactivate" : "templates.reactivate") },
-      )
-      .then((done) => {
-        if (done !== undefined) reloadAll();
-      });
-  };
-  const items = versions.result.state === "done" ? versions.result.value.items : [];
   return (
-    <Section
-      title={row.name}
-      actions={
-        <Stack direction="horizontal">
-          <Allowed permission="Templates.Templates.Deactivate">
-            <Button variant="outline" size="sm" disabled={change.pending} onClick={toggle}>
-              {t(active ? "templates.deactivate" : "templates.reactivate")}
-            </Button>
-          </Allowed>
-          <Button variant="outline" size="sm" onClick={props.onClose}>
-            {t("templates.close")}
-          </Button>
-        </Stack>
-      }
-    >
-      {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
-      <dl>
-        <div>
-          <dt>{t("templates.field.status")}</dt>
-          <dd>
-            <Badge>{t(`templates.status.${active ? "active" : "inactive"}`)}</Badge>
-          </dd>
-        </div>
-        {row.description === null || row.description === undefined ? null : (
-          <div>
-            <dt>{t("templates.field.description")}</dt>
-            <dd>{row.description}</dd>
-          </div>
-        )}
-        <div>
-          <dt>{t("templates.field.hostNames")}</dt>
-          <dd>{row.hostNames.join(", ")}</dd>
-        </div>
-      </dl>
-      <Section title={t("templates.versions")}>
-        {versions.result.state === "failed" ? <ProblemAlert problem={versions.result.problem} onRetry={versions.reload} /> : null}
-        {items.length === 0 && versions.result.state === "done" ? <EmptyState>{t("templates.noVersions")}</EmptyState> : null}
-        <ul aria-label={t("templates.versions")}>
-          {items.map((version) => {
-            const label = version.number === null || version.number === undefined ? t("templates.draft") : t("templates.versionNumber", { number: version.number });
-            return (
-              <li key={version.id}>
-                {t("templates.versionLine", { label, state: knownStates.has(version.state) ? t(`templates.state.${version.state}`) : version.state, errors: version.errorCount })}{" "}
+    <Stack>
+      {versions.result.state === "failed" ? <ProblemAlert problem={versions.result.problem} onRetry={versions.reload} /> : null}
+      {versions.result.state === "loading" ? <Spinner label={t("shell.loading")} /> : null}
+      {items.length === 0 && versions.result.state === "done" ? <EmptyState>{t("templates.noVersions")}</EmptyState> : null}
+      <Stack as="ul" aria-label={t("templates.versions")} gap="sm">
+        {items.map((version) => {
+          const label = version.number === null || version.number === undefined ? t("templates.draft") : t("templates.versionNumber", { number: version.number });
+          return (
+            <li key={version.id}>
+              <Stack direction="horizontal" align="center" gap="sm">
+                <Text as="span">{t("templates.versionLine", { label, state: knownStates.has(version.state) ? t(`templates.state.${version.state}`) : version.state, errors: version.errorCount })}</Text>
                 <Button
                   variant="ghost"
                   size="sm"
@@ -269,18 +275,18 @@ function TemplateDetail(props: { readonly id: string; readonly onChanged: () => 
                 >
                   {t("templates.open")}
                 </Button>
-              </li>
-            );
-          })}
-        </ul>
-        {!active || items.some((version) => version.state === "draft") ? null : (
-          <Allowed permission="Templates.Versions.Edit">
-            <StartDraft templateId={row.id} versions={items} onDone={reloadAll} onOpen={setOpenVersion} />
-          </Allowed>
-        )}
-      </Section>
+              </Stack>
+            </li>
+          );
+        })}
+      </Stack>
+      {!props.active || items.some((version) => version.state === "draft") ? null : (
+        <Allowed permission="Templates.Versions.Edit">
+          <StartDraft templateId={props.templateId} versions={items} onDone={reloadAll} onOpen={setOpenVersion} />
+        </Allowed>
+      )}
       {openVersion === undefined ? null : <VersionDetail key={openVersion} id={openVersion} onChanged={reloadAll} onGone={() => setOpenVersion(undefined)} />}
-    </Section>
+    </Stack>
   );
 }
 
@@ -395,10 +401,11 @@ function VersionDetail(props: { readonly id: string; readonly onChanged: () => v
     });
   };
   return (
-    <Section title={version.number === null || version.number === undefined ? t("templates.draft") : t("templates.versionNumber", { number: version.number })}>
+    <Stack>
+      <Heading level={4}>{version.number === null || version.number === undefined ? t("templates.draft") : t("templates.versionNumber", { number: version.number })}</Heading>
       {dialog}
       {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
-      {draft ? null : <p>{t("templates.version.frozen")}</p>}
+      {draft ? null : <Text>{t("templates.version.frozen")}</Text>}
       <FormField htmlFor="tpl-version-text" label={t("templates.version.text")}>
         <Textarea
           id="tpl-version-text"
@@ -461,27 +468,27 @@ function VersionDetail(props: { readonly id: string; readonly onChanged: () => v
           </Allowed>
         ) : null}
       </Stack>
-      <Section title={t("templates.version.errors")}>
-        {version.errors.length === 0 ? (
-          <p>{t("templates.version.noErrors")}</p>
-        ) : (
-          <ul aria-label={t("templates.version.errors")}>
-            {version.errors.map((error) => (
-              <li key={`${error.path}:${error.code}`}>{`${error.path === "" ? "" : `${error.path}: `}${error.message}`}</li>
-            ))}
-          </ul>
-        )}
-      </Section>
+      <Heading level={5}>{t("templates.version.errors")}</Heading>
+      {version.errors.length === 0 ? (
+        <Text>{t("templates.version.noErrors")}</Text>
+      ) : (
+        <Stack as="ul" aria-label={t("templates.version.errors")} gap="sm">
+          {version.errors.map((error) => (
+            <li key={`${error.path}:${error.code}`}>{`${error.path === "" ? "" : `${error.path}: `}${error.message}`}</li>
+          ))}
+        </Stack>
+      )}
       {version.components.length === 0 ? null : (
-        <Section title={t("templates.version.components")}>
-          <ul aria-label={t("templates.version.components")}>
+        <>
+          <Heading level={5}>{t("templates.version.components")}</Heading>
+          <Stack as="ul" aria-label={t("templates.version.components")} gap="sm">
             {version.components.map((component) => (
               <li key={component.name}>{`${component.name} (${component.kind})${component.projectKey === null || component.projectKey === undefined ? "" : ` ${component.projectKey}`}`}</li>
             ))}
-          </ul>
-        </Section>
+          </Stack>
+        </>
       )}
-      {version.digest === null || version.digest === undefined ? null : <p>{`${t("templates.version.digest")}: ${version.digest}`}</p>}
-    </Section>
+      {version.digest === null || version.digest === undefined ? null : <Text>{`${t("templates.version.digest")}: ${version.digest}`}</Text>}
+    </Stack>
   );
 }

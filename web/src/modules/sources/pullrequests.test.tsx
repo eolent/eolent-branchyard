@@ -43,36 +43,35 @@ function show(client: ReturnType<typeof fakeClient>["client"], permissions: read
 const lastList = (calls: ReturnType<typeof fakeClient>["calls"]) => calls.filter((c) => c.path === "/api/v1/pull-requests").at(-1);
 
 describe("the Pull requests screen", () => {
-  it("lists the open pull requests with their project, branches and fork flag", async () => {
+  it("lists the pull requests with their project, branches and fork flag", async () => {
     const { client, calls } = fakeClient(answers);
     show(client, ["Sources.PullRequests.Read"]);
     expect(await screen.findByRole("link", { name: "#7" })).toBeTruthy();
     expect(screen.getByText("Fix the parser")).toBeTruthy();
     expect(screen.getByText("feature/x → main")).toBeTruthy();
     expect(screen.getByText("From a fork")).toBeTruthy();
-    expect(lastList(calls)?.options?.filter).toEqual({ state: "open" });
+    // No state is chosen: every state is listed, as the grid's "Any" says.
+    expect(lastList(calls)?.options?.filter).toEqual({ state: "open,merged,declined,gone" });
   });
 
-  it("asks for every state, or for one project, when the filters change", async () => {
+  it("asks for one state, or for one project, when the column filters change", async () => {
     const { client, calls } = fakeClient(answers);
     show(client, ["Sources.PullRequests.Read"]);
     await screen.findByRole("link", { name: "#7" });
-    fireEvent.change(screen.getByRole("combobox", { name: "State" }), { target: { value: "all" } });
-    await waitFor(() => expect(lastList(calls)?.options?.filter).toEqual({ state: "open,merged,declined,gone" }));
+    fireEvent.change(screen.getByLabelText("Filter by State"), { target: { value: "open" } });
+    await waitFor(() => expect(lastList(calls)?.options?.filter).toEqual({ state: "open" }));
     await screen.findByRole("option", { name: "alpha" });
-    fireEvent.change(screen.getByRole("combobox", { name: "Project" }), { target: { value: "p1" } });
-    await waitFor(() => expect(lastList(calls)?.options?.filter).toEqual({ state: "open,merged,declined,gone", projectId: "p1" }));
+    fireEvent.change(screen.getByLabelText("Filter by Project"), { target: { value: "p1" } });
+    await waitFor(() => expect(lastList(calls)?.options?.filter).toEqual({ state: "open", projectId: "p1" }));
   });
 
   it("sends the search text as q, trimmed, and nothing when it is blank", async () => {
     const { client, calls } = fakeClient(answers);
     show(client, ["Sources.PullRequests.Read"]);
     await screen.findByRole("link", { name: "#7" });
-    fireEvent.change(screen.getByLabelText(/^Search/), { target: { value: "  parser " } });
-    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Search" }), { target: { value: "  parser " } });
     await waitFor(() => expect((lastList(calls)?.options?.query as { q?: string }).q).toBe("parser"));
-    fireEvent.change(screen.getByLabelText(/^Search/), { target: { value: "   " } });
-    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Search" }), { target: { value: "   " } });
     await waitFor(() => expect((lastList(calls)?.options?.query as { q?: string }).q).toBeUndefined());
   });
 
@@ -86,7 +85,7 @@ describe("the Pull requests screen", () => {
     const { client } = fakeClient(answers);
     show(client, ["Sources.PullRequests.Read"]);
     await screen.findByRole("option", { name: "alpha" });
-    fireEvent.change(screen.getByRole("combobox", { name: "Project" }), { target: { value: "p1" } });
+    fireEvent.change(screen.getByLabelText("Filter by Project"), { target: { value: "p1" } });
     expect(screen.queryByRole("button", { name: "Refresh now" })).toBeNull();
   });
 
@@ -98,7 +97,7 @@ describe("the Pull requests screen", () => {
     show(client, ["Sources.PullRequests.Read", "Sources.PullRequests.Refresh"]);
     await screen.findByRole("option", { name: "alpha" });
     expect(screen.queryByRole("button", { name: "Refresh now" })).toBeNull();
-    fireEvent.change(screen.getByRole("combobox", { name: "Project" }), { target: { value: "p1" } });
+    fireEvent.change(screen.getByLabelText("Filter by Project"), { target: { value: "p1" } });
     const before = calls.filter((c) => c.path === "/api/v1/pull-requests").length;
     fireEvent.click(await screen.findByRole("button", { name: "Refresh now" }));
     expect(await screen.findByText("Refreshed: 2 new, 1 changed, 0 closed.")).toBeTruthy();
@@ -123,7 +122,7 @@ describe("the Pull requests screen", () => {
     });
     show(client, ["Sources.PullRequests.Read", "Sources.PullRequests.Refresh"]);
     await screen.findByRole("option", { name: "alpha" });
-    fireEvent.change(screen.getByRole("combobox", { name: "Project" }), { target: { value: "p1" } });
+    fireEvent.change(screen.getByLabelText("Filter by Project"), { target: { value: "p1" } });
     fireEvent.click(await screen.findByRole("button", { name: "Refresh now" }));
     expect((await screen.findAllByText(/Polled a moment ago|Try again in a few seconds/)).length).toBeGreaterThan(0);
   });
