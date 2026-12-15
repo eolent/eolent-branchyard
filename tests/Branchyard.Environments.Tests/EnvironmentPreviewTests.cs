@@ -71,4 +71,40 @@ public sealed class EnvironmentPreviewTests
         var failure = await Assert.ThrowsAsync<EolentException>(() => world.Service.PreviewAsync(environment, CancellationToken.None));
         Assert.Equal("Environments.Environments.Destroyed", failure.Code);
     }
+
+    [Fact]
+    [Trait("requirement", "D9")]
+    public async Task D9_the_preview_of_a_database_template_equals_the_stored_rendering_and_without_the_settings_is_refused()
+    {
+        var world = new World();
+        world.Templates.Definition = ComposeRendererTests.WithDatabase();
+        var (environment, deployment) = await world.Service.CreateAsync(new CreateEnvironment("Cart review", Templates.VersionId, null, null), CancellationToken.None);
+        await world.Worker.RunAsync(CancellationToken.None);
+
+        var preview = await world.Service.PreviewAsync(environment, CancellationToken.None);
+        Assert.Equal(deployment.ComposeText, preview.Compose);
+        Assert.Equal(deployment.ComposeDigest, preview.Digest);
+
+        world.Configuration.Database = null;
+        var failure = await Assert.ThrowsAsync<EolentException>(() => world.Service.PreviewAsync(environment, CancellationToken.None));
+        Assert.Equal("Environments.Database.NotConfigured", failure.Code);
+        Assert.Equal(422, failure.Status);
+    }
+
+    [Fact]
+    [Trait("requirement", "D9")]
+    public async Task D9_the_preview_of_a_pinned_slot_equals_the_stored_rendering_though_the_head_moved()
+    {
+        var world = new World();
+        world.Configuration.Max = 5;
+        var (environment, deployment) = await world.Service.CreateAsync(
+            new CreateEnvironment("Cart review", Templates.VersionId, null, [new ComponentChoice("web", Sources.OpenPullRequest, null, true)], null), CancellationToken.None);
+        await world.Worker.RunAsync(CancellationToken.None);
+        world.Sources.Move(NewHead);
+
+        var preview = await world.Service.PreviewAsync(environment, CancellationToken.None);
+
+        Assert.Equal(deployment.ComposeText, preview.Compose);
+        Assert.NotEqual(NewHead, preview.Slots.Single(static s => s.Component == "web").Commit);
+    }
 }

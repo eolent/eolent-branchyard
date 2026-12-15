@@ -332,7 +332,7 @@
       "operationId": "environmentsEnvironmentsPreview",
       "method": "GET",
       "path": "/api/v1/environments/{environmentId}/preview",
-      "description": "The rendering the environment would get if it were deployed now, with the refs resolved again and every secret as a placeholder. Changes nothing. Refused for a destroyed environment (409), or when the rendering cannot be made (422).",
+      "description": "The rendering the environment would get if it were deployed now, with the refs resolved again and every secret as a placeholder. Changes nothing. Refused for a destroyed environment (409), when the rendering cannot be made or a ref cannot be resolved (422), or when the code host cannot tell the head of a branch (502).",
       "permission": "Environments.Preview.Read",
       "tenancy": "tenantScoped",
       "entity": "Environment"

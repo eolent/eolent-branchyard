@@ -465,7 +465,7 @@ function EnvironmentDetail(props: { readonly id: string; readonly onChanged: () 
     >
       {dialog}
       {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
-      {previewing && !destroying ? <PreviewPanel id={environment.id} /> : null}
+      {previewing && !destroying ? <PreviewPanel id={environment.id} version={environment.version} /> : null}
       <dl>
         {rows.map(([label, value]) => (
           <div key={label}>
@@ -523,10 +523,10 @@ function EnvironmentDetail(props: { readonly id: string; readonly onChanged: () 
 }
 
 /** The preview (PRD D9): the rendering the environment would get if it were deployed now, with the refs resolved again and every secret as a placeholder. It changes nothing. */
-function PreviewPanel(props: { readonly id: string }): ReactNode {
+function PreviewPanel(props: { readonly id: string; readonly version: string }): ReactNode {
   const t = useT();
   const client = useAppClient();
-  const { result, reload } = useResource((signal) => client.get("/api/v1/environments/{environmentId}/preview", { path: { environmentId: props.id }, signal }), [client, props.id]);
+  const { result, reload } = useResource((signal) => client.get("/api/v1/environments/{environmentId}/preview", { path: { environmentId: props.id }, signal }), [client, props.id, props.version]);
   if (result.state === "loading") {
     return <Spinner label={t("shell.loading")} />;
   }
@@ -537,6 +537,9 @@ function PreviewPanel(props: { readonly id: string }): ReactNode {
   return (
     <Section title={t("environments.preview.title")}>
       <p>{t("environments.preview.note")}</p>
+      <Button variant="outline" size="sm" onClick={reload}>
+        {t("environments.reload")}
+      </Button>
       <ul aria-label={t("environments.refs")}>
         {preview.slots.map((slot) => (
           <li key={slot.component}>{`${slot.component}: ${slot.pullRequestNumber === null || slot.pullRequestNumber === undefined ? slot.branch : `#${String(slot.pullRequestNumber)} (${slot.branch})`} @ ${slot.commit.slice(0, 12)}`}</li>

@@ -2727,7 +2727,7 @@
         "tags": [
           "environments"
         ],
-        "summary": "The rendering the environment would get if it were deployed now, with the refs resolved again and every secret as a placeholder. Changes nothing. Refused for a destroyed environment (409), or when the rendering cannot be made (422).",
+        "summary": "The rendering the environment would get if it were deployed now, with the refs resolved again and every secret as a placeholder. Changes nothing. Refused for a destroyed environment (409), when the rendering cannot be made or a ref cannot be resolved (422), or when the code host cannot tell the head of a branch (502).",
         "x-eolent-permission": "Environments.Preview.Read",
         "x-eolent-tenancy": "tenantScoped",
         "security": [
@@ -2747,7 +2747,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The rendering the environment would get if it were deployed now, with the refs resolved again and every secret as a placeholder. Changes nothing. Refused for a destroyed environment (409), or when the rendering cannot be made (422).",
+            "description": "The rendering the environment would get if it were deployed now, with the refs resolved again and every secret as a placeholder. Changes nothing. Refused for a destroyed environment (409), when the rendering cannot be made or a ref cannot be resolved (422), or when the code host cannot tell the head of a branch (502).",
             "content": {
               "application/json": {
                 "schema": {
@@ -2866,7 +2866,7 @@
             }
           },
           "409": {
-            "description": "The rendering the environment would get if it were deployed now, with the refs resolved again and every secret as a placeholder. Changes nothing. Refused for a destroyed environment (409), or when the rendering cannot be made (422).",
+            "description": "The rendering the environment would get if it were deployed now, with the refs resolved again and every secret as a placeholder. Changes nothing. Refused for a destroyed environment (409), when the rendering cannot be made or a ref cannot be resolved (422), or when the code host cannot tell the head of a branch (502).",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -2876,7 +2876,17 @@
             }
           },
           "422": {
-            "description": "The rendering the environment would get if it were deployed now, with the refs resolved again and every secret as a placeholder. Changes nothing. Refused for a destroyed environment (409), or when the rendering cannot be made (422).",
+            "description": "The rendering the environment would get if it were deployed now, with the refs resolved again and every secret as a placeholder. Changes nothing. Refused for a destroyed environment (409), when the rendering cannot be made or a ref cannot be resolved (422), or when the code host cannot tell the head of a branch (502).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The rendering the environment would get if it were deployed now, with the refs resolved again and every secret as a placeholder. Changes nothing. Refused for a destroyed environment (409), when the rendering cannot be made or a ref cannot be resolved (422), or when the code host cannot tell the head of a branch (502).",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {

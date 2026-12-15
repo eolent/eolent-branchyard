@@ -115,9 +115,10 @@ public static class EnvironmentEndpoints
             .Produces<EnvironmentResponse>(StatusCodes.Status200OK);
         endpoints.MapGet("/api/v1/environments/{environmentId}/preview", (Func<string, HttpContext, EnvironmentService, Task<IResult>>)PreviewAsync)
             .RequirePermission("Environments.Preview.Read")
-            .EolentOperation(Module, "environmentsEnvironmentsPreview", Tenancy.TenantScoped, "Environment", "The rendering the environment would get if it were deployed now, with the refs resolved again and every secret as a placeholder. Changes nothing. Refused for a destroyed environment (409), or when the rendering cannot be made (422).")
+            .EolentOperation(Module, "environmentsEnvironmentsPreview", Tenancy.TenantScoped, "Environment", "The rendering the environment would get if it were deployed now, with the refs resolved again and every secret as a placeholder. Changes nothing. Refused for a destroyed environment (409), when the rendering cannot be made or a ref cannot be resolved (422), or when the code host cannot tell the head of a branch (502).")
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
+            .ProducesProblem(StatusCodes.Status502BadGateway)
             .Produces<PreviewResponse>(StatusCodes.Status200OK);
         endpoints.MapGet("/api/v1/environments/{environmentId}/deployments", (Func<string, HttpContext, EnvironmentService, Task<IResult>>)DeploymentsAsync)
             .RequirePermission("Environments.Environments.Read")
