@@ -307,6 +307,13 @@ Caddy compressed every response, the API's included, and it changes the ETag of 
 - **Decisions:** one event when a state begins, as for the disk; no names and no engine text in the data (the report page has them behind its permission).
 - **Gaps:** no reminder while a state lasts; an engine that cannot be read for a night makes the differences announce again afterwards.
 
+## Entry 40: the web, Code hosts on the list page and the record section
+
+- **What Eolent gave for free:** `useListPage` (sorting by the declared columns, paging, the open record in the address), `RecordSection` (state badge, actions, Edit as a form in place, a write-only secret field, related parts) and the dialog for creating.
+- **What we had to write:** the page moved from a grid with its own detail to `useListPage` and `RecordSection`: the connect form in a dialog; Test the connection, Poll now, Switch polling off or on as record actions (the answer of a test or a poll is shown as a message above the record); the change form as `update` (name, address, user name, and the password as a secret field, sent only when typed); the projects and the repositories the host offers as a related part.
+- **Decisions:** no backend change. The warning that a new address or user name clears the credential is now the help text of the password field, shown whenever the form is open, not only after the address was changed. Edit replaces the old Change button.
+- **Gaps:** the project lines are still a plain list, not a grid; the answer of a test or a poll is not a toast.
+
 ## Fix: every environment with a one-time step showed as degraded
 
 A one-time step (a migration, a seed) exits when it is done, and Komodo counts a stack whose containers are partly running and partly exited as unhealthy, which Branchyard shows as degraded. So every environment with such a step looked broken while it ran fine. The engine now gives Komodo the one-time steps as the stack's ignored services, which leaves them out of the stack's state; Komodo's own documentation describes exactly this case. Ignoring them must not hide a step that failed, and one that nothing waits for would leave the rest running; so when Komodo says running, the engine also reads the containers of the one-time steps and reports degraded if one exited with a code other than 0. The change takes effect at an environment's next deployment.
