@@ -95,8 +95,8 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: host-image
-      - name: Load, tag and push the image
-        id: push
+      - name: Load the image and refuse a version that is published already
+        id: load
         env:
           VERSION: ${{ needs.build.outputs.version }}
           GH_TOKEN: ${{ github.token }}
@@ -105,16 +105,37 @@ jobs:
           set -euo pipefail
           # The name of a registry repository is lower case.
           image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/branchyard-host"
-          gunzip -c host-image.tar.gz | docker load
-          docker tag "branchyard-host:$VERSION" "$image:$VERSION"
           echo "$GH_TOKEN" | docker login ghcr.io --username "$ACTOR" --password-stdin
-          docker push "$image:$VERSION"
-          digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$image:$VERSION")
+          # The registry would accept a push to a tag that exists and repoint it, so a published version is refused here (a version is never reused).
+          if docker manifest inspect "$image:$VERSION" > /dev/null 2>&1; then
+            echo "The version $VERSION is published already ($image:$VERSION). Release a new version."
+            exit 1
+          fi
+          gunzip -c host-image.tar.gz | docker load
           echo "name=$image" >> "$GITHUB_OUTPUT"
+      # The image goes up under a staging tag first and is attested by its digest; the version tag is set only after that, so a version tag never points at an image without an attestation.
+      - name: Push the image under a staging tag
+        id: push
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+          IMAGE: ${{ steps.load.outputs.name }}
+        run: |
+          set -euo pipefail
+          docker tag "branchyard-host:$VERSION" "$IMAGE:staging-$GITHUB_RUN_ID"
+          docker push "$IMAGE:staging-$GITHUB_RUN_ID"
+          digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE:staging-$GITHUB_RUN_ID")
           echo "digest=${digest#*@}" >> "$GITHUB_OUTPUT"
       - name: Attest the origin of the image (GitHub artifact attestation, signed without a key of ours)
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-name: ${{ steps.push.outputs.name }}
+          subject-name: ${{ steps.load.outputs.name }}
           subject-digest: ${{ steps.push.outputs.digest }}
           push-to-registry: true
+      - name: Set the version tag
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+          IMAGE: ${{ steps.load.outputs.name }}
+        run: |
+          set -euo pipefail
+          docker tag "branchyard-host:$VERSION" "$IMAGE:$VERSION"
+          docker push "$IMAGE:$VERSION"
