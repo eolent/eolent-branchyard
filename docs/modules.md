@@ -79,7 +79,7 @@ Each module declares its own permissions following the permission contract; the 
 3. **Set a slot.** The tester picks a pull request or branch per component; `environments` resolves it through `sources` and stores the snapshot in the Slot.
 4. **Deploy.** `environments` renders the Compose file, asks the engine to clone, build and start, and follows the status. Failure is recorded on the Deployment; it never changes the Slot.
 5. **Follow.** On `sources.pull-request.updated`, `environments` redeploys the slots that follow that pull request.
-6. **Expire.** A job stops environments past their expiry (counted in workdays), then destroys them after a grace period.
+6. **Expire.** A job stops environments past their expiry (counted in workdays), then destroys them after a grace period. An administrator can keep an environment without an expiry.
 
 ## 7. Open questions
 

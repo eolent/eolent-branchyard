@@ -247,6 +247,17 @@ namespace Branchyard.Host.Migrations.PostgreSql
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
+                    b.Property<DateTimeOffset?>("KeptAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("KeptBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("KeptReason")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -276,6 +287,9 @@ namespace Branchyard.Host.Migrations.PostgreSql
 
                     b.Property<string>("ProtectedSecret")
                         .HasColumnType("text");
+
+                    b.Property<DateTimeOffset?>("ReleasedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTimeOffset?>("StoppedAt")
                         .HasColumnType("timestamp with time zone");
@@ -329,6 +343,8 @@ namespace Branchyard.Host.Migrations.PostgreSql
                     b.ToTable("environments_environments", null, t =>
                         {
                             t.HasCheckConstraint("ck_environments_environments_destroyed", "\"DestroyedAt\" is null or \"WantedState\" = 'destroyed'");
+
+                            t.HasCheckConstraint("ck_environments_environments_kept", "(\"KeptAt\" is null and \"KeptBy\" is null and \"KeptReason\" is null) or (\"KeptAt\" is not null and \"KeptBy\" is not null and \"KeptReason\" is not null)");
 
                             t.HasCheckConstraint("ck_environments_environments_observed", "\"ObservedState\" in ('unknown','creating','running','degraded','stopped','failed','destroyed')");
 

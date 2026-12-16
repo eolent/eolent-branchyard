@@ -50,7 +50,16 @@ Pushed to the branch? Deploy the environment again to run the new head. This is 
 its newest commit; list a component in `components` to switch it to another branch or pull request. The database stays:
 only the new migrations run.
 
-## 5. Destroy it when you are done
+## 5. Keep it as long as you need it
+
+An environment has an expiry, shown as **Stops on**. Then it is stopped with its data kept, and destroyed if nobody starts
+it again within the grace period. **Extend** adds workdays, up to the longest life.
+
+For one that has to run for a whole project, an administrator opens it, writes the reason and chooses **Keep running**. It
+then has no expiry until **Let it expire again** is chosen. It still takes one of the places for running environments, so
+others may have to wait for one.
+
+## 6. Destroy it when you are done
 
 Open the environment and choose **Destroy**. Its containers, its stack and its clones are removed and its host name is
 free again. This cannot be undone.

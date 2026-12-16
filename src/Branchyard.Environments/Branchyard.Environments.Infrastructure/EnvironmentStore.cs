@@ -25,6 +25,7 @@ public sealed class EnvironmentModel : IModuleModel
                 t.HasCheckConstraint("ck_environments_environments_wanted", "\"WantedState\" in ('running','stopped','destroyed')");
                 t.HasCheckConstraint("ck_environments_environments_observed", "\"ObservedState\" in ('unknown','creating','running','degraded','stopped','failed','destroyed')");
                 t.HasCheckConstraint("ck_environments_environments_destroyed", "\"DestroyedAt\" is null or \"WantedState\" = 'destroyed'");
+                t.HasCheckConstraint("ck_environments_environments_kept", "(\"KeptAt\" is null and \"KeptBy\" is null and \"KeptReason\" is null) or (\"KeptAt\" is not null and \"KeptBy\" is not null and \"KeptReason\" is not null)");
             });
             e.HasKey(static x => x.Id);
             e.HasAlternateKey(static x => new { x.TenantId, x.Id });
@@ -45,6 +46,9 @@ public sealed class EnvironmentModel : IModuleModel
             e.Property(static x => x.EngineStackName).HasMaxLength(100).IsRequired();
             e.Property(static x => x.DatabaseName).HasMaxLength(100);
             e.Property(static x => x.DatabaseLogin).HasMaxLength(100);
+            e.Property(static x => x.KeptBy).HasMaxLength(200);
+            e.Property(static x => x.KeptReason).HasMaxLength(EnvironmentLimits.KeptReason);
+            e.Ignore(static x => x.IsKept);
             e.Ignore(static x => x.IsLiving);
 
             // PRD E2: one name and one host name among the environments whose removal has not finished.

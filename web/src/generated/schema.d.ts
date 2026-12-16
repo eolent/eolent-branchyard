@@ -188,6 +188,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/environments/{environmentId}/keep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Keep an environment running without an expiry: it is neither stopped for its age nor destroyed after a stop, until it is released. Needs a reason; keeping it again replaces the reason and who keeps it, not since when. It still takes its place of the running limit, and can be stopped or destroyed by hand. Refused for a destroyed one (409). */
+        post: operations["environmentsEnvironmentsKeep"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/environments/{environmentId}/preview": {
         parameters: {
             query?: never;
@@ -217,6 +234,23 @@ export interface paths {
         put?: never;
         /** Queue another deployment, with the refs of the last one resolved again or with other ones. Refused while one waits or after a destroy (409), or when a ref cannot be resolved (422). */
         post: operations["environmentsEnvironmentsRedeploy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/environments/{environmentId}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop keeping an environment: it expires again, with the default life from now; a stopped one is destroyed when the grace period from now has passed. Releasing one that is not kept changes nothing. Refused for a destroyed one (409). */
+        post: operations["environmentsEnvironmentsRelease"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1432,8 +1466,12 @@ export interface operations {
                             observationNote: string | null;
                             followNotice: string | null;
                             /** Format: date-time */
-                            expiresAt: string;
-                            workdaysLeft: number;
+                            expiresAt: string | null;
+                            workdaysLeft: number | null;
+                            /** Format: date-time */
+                            keptAt: string | null;
+                            keptBy: string | null;
+                            keptReason: string | null;
                             queuePosition?: number | null;
                             /** Format: date-time */
                             stoppedAt: string | null;
@@ -1543,6 +1581,8 @@ export interface operations {
                     }[] | null;
                     /** @default null */
                     expiryWorkdays?: number | null;
+                    /** @default null */
+                    keepReason?: string | null;
                 };
             };
         };
@@ -1574,8 +1614,12 @@ export interface operations {
                         observationNote: string | null;
                         followNotice: string | null;
                         /** Format: date-time */
-                        expiresAt: string;
-                        workdaysLeft: number;
+                        expiresAt: string | null;
+                        workdaysLeft: number | null;
+                        /** Format: date-time */
+                        keptAt: string | null;
+                        keptBy: string | null;
+                        keptReason: string | null;
                         queuePosition?: number | null;
                         /** Format: date-time */
                         stoppedAt: string | null;
@@ -1728,8 +1772,12 @@ export interface operations {
                         observationNote: string | null;
                         followNotice: string | null;
                         /** Format: date-time */
-                        expiresAt: string;
-                        workdaysLeft: number;
+                        expiresAt: string | null;
+                        workdaysLeft: number | null;
+                        /** Format: date-time */
+                        keptAt: string | null;
+                        keptBy: string | null;
+                        keptReason: string | null;
                         queuePosition?: number | null;
                         /** Format: date-time */
                         stoppedAt: string | null;
@@ -2010,8 +2058,12 @@ export interface operations {
                         observationNote: string | null;
                         followNotice: string | null;
                         /** Format: date-time */
-                        expiresAt: string;
-                        workdaysLeft: number;
+                        expiresAt: string | null;
+                        workdaysLeft: number | null;
+                        /** Format: date-time */
+                        keptAt: string | null;
+                        keptBy: string | null;
+                        keptReason: string | null;
                         queuePosition?: number | null;
                         /** Format: date-time */
                         stoppedAt: string | null;
@@ -2164,8 +2216,12 @@ export interface operations {
                         observationNote: string | null;
                         followNotice: string | null;
                         /** Format: date-time */
-                        expiresAt: string;
-                        workdaysLeft: number;
+                        expiresAt: string | null;
+                        workdaysLeft: number | null;
+                        /** Format: date-time */
+                        keptAt: string | null;
+                        keptBy: string | null;
+                        keptReason: string | null;
                         queuePosition?: number | null;
                         /** Format: date-time */
                         stoppedAt: string | null;
@@ -2271,6 +2327,173 @@ export interface operations {
             };
             /** @description Add workdays to the expiry of a running environment (or to now, when it has passed). The total from now is never more than the longest life. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description If-Match is required and missing. */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    environmentsEnvironmentsKeep: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The version of the resource this change is based on, as a strong entity tag: the ETag of the resource. */
+                "If-Match": string;
+            };
+            path: {
+                environmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Keep an environment running without an expiry: it is neither stopped for its age nor destroyed after a stop, until it is released. Needs a reason; keeping it again replaces the reason and who keeps it, not since when. It still takes its place of the running limit, and can be stopped or destroyed by hand. Refused for a destroyed one (409). */
+            200: {
+                headers: {
+                    /** @description The strong entity tag of the resource: its version in double quotes. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        hostName: string;
+                        /** Format: uuid */
+                        templateId: string;
+                        templateName: string;
+                        /** Format: uuid */
+                        templateVersionId: string;
+                        templateVersionNumber: number;
+                        ownerSubject: string;
+                        wantedState: string;
+                        observedState: string;
+                        /** Format: date-time */
+                        observedAt: string | null;
+                        observationNote: string | null;
+                        followNotice: string | null;
+                        /** Format: date-time */
+                        expiresAt: string | null;
+                        workdaysLeft: number | null;
+                        /** Format: date-time */
+                        keptAt: string | null;
+                        keptBy: string | null;
+                        keptReason: string | null;
+                        queuePosition?: number | null;
+                        /** Format: date-time */
+                        stoppedAt: string | null;
+                        /** Format: date-time */
+                        destroyAt: string | null;
+                        /** Format: date-time */
+                        destroyedAt: string | null;
+                        lastDeployment?: {
+                            /** Format: uuid */
+                            id: string;
+                            sequence: number;
+                            reason: string;
+                            state: string;
+                            waitingFor: string | null;
+                            /** Format: date-time */
+                            requestedAt: string;
+                            /** Format: date-time */
+                            startedAt: string | null;
+                            /** Format: date-time */
+                            finishedAt: string | null;
+                            failureCode: string | null;
+                            failureSummary: string | null;
+                            slots: {
+                                component: string;
+                                refKind: string;
+                                projectKey: string;
+                                branch: string;
+                                commit: string;
+                                /** Format: uuid */
+                                pullRequestId: string | null;
+                                pullRequestNumber: number | null;
+                                pullRequestTitle: string | null;
+                                pinned: boolean;
+                                /** Format: uuid */
+                                projectId: string;
+                            }[];
+                        } | null;
+                        links?: {
+                            component: string;
+                            url: string;
+                        }[] | null;
+                        version: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            /** @description The request is malformed or fails validation, or a tenant is required. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Missing, invalid or expired credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller lacks the permission, the feature is off, or the tenant is suspended or does not match. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The resource does not exist or is not visible to the caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Keep an environment running without an expiry: it is neither stopped for its age nor destroyed after a stop, until it is released. Needs a reason; keeping it again replaces the reason and who keeps it, not since when. It still takes its place of the running limit, and can be stopped or destroyed by hand. Refused for a destroyed one (409). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description If-Match does not match the current version of the resource. */
+            412: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2560,8 +2783,12 @@ export interface operations {
                         observationNote: string | null;
                         followNotice: string | null;
                         /** Format: date-time */
-                        expiresAt: string;
-                        workdaysLeft: number;
+                        expiresAt: string | null;
+                        workdaysLeft: number | null;
+                        /** Format: date-time */
+                        keptAt: string | null;
+                        keptBy: string | null;
+                        keptReason: string | null;
                         queuePosition?: number | null;
                         /** Format: date-time */
                         stoppedAt: string | null;
@@ -2694,6 +2921,167 @@ export interface operations {
             };
         };
     };
+    environmentsEnvironmentsRelease: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The version of the resource this change is based on, as a strong entity tag: the ETag of the resource. */
+                "If-Match": string;
+            };
+            path: {
+                environmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Stop keeping an environment: it expires again, with the default life from now; a stopped one is destroyed when the grace period from now has passed. Releasing one that is not kept changes nothing. Refused for a destroyed one (409). */
+            200: {
+                headers: {
+                    /** @description The strong entity tag of the resource: its version in double quotes. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        hostName: string;
+                        /** Format: uuid */
+                        templateId: string;
+                        templateName: string;
+                        /** Format: uuid */
+                        templateVersionId: string;
+                        templateVersionNumber: number;
+                        ownerSubject: string;
+                        wantedState: string;
+                        observedState: string;
+                        /** Format: date-time */
+                        observedAt: string | null;
+                        observationNote: string | null;
+                        followNotice: string | null;
+                        /** Format: date-time */
+                        expiresAt: string | null;
+                        workdaysLeft: number | null;
+                        /** Format: date-time */
+                        keptAt: string | null;
+                        keptBy: string | null;
+                        keptReason: string | null;
+                        queuePosition?: number | null;
+                        /** Format: date-time */
+                        stoppedAt: string | null;
+                        /** Format: date-time */
+                        destroyAt: string | null;
+                        /** Format: date-time */
+                        destroyedAt: string | null;
+                        lastDeployment?: {
+                            /** Format: uuid */
+                            id: string;
+                            sequence: number;
+                            reason: string;
+                            state: string;
+                            waitingFor: string | null;
+                            /** Format: date-time */
+                            requestedAt: string;
+                            /** Format: date-time */
+                            startedAt: string | null;
+                            /** Format: date-time */
+                            finishedAt: string | null;
+                            failureCode: string | null;
+                            failureSummary: string | null;
+                            slots: {
+                                component: string;
+                                refKind: string;
+                                projectKey: string;
+                                branch: string;
+                                commit: string;
+                                /** Format: uuid */
+                                pullRequestId: string | null;
+                                pullRequestNumber: number | null;
+                                pullRequestTitle: string | null;
+                                pinned: boolean;
+                                /** Format: uuid */
+                                projectId: string;
+                            }[];
+                        } | null;
+                        links?: {
+                            component: string;
+                            url: string;
+                        }[] | null;
+                        version: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            /** @description The request is malformed or fails validation, or a tenant is required. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Missing, invalid or expired credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller lacks the permission, the feature is off, or the tenant is suspended or does not match. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The resource does not exist or is not visible to the caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Stop keeping an environment: it expires again, with the default life from now; a stopped one is destroyed when the grace period from now has passed. Releasing one that is not kept changes nothing. Refused for a destroyed one (409). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description If-Match does not match the current version of the resource. */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description If-Match is required and missing. */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     environmentsEnvironmentsStart: {
         parameters: {
             query?: never;
@@ -2748,8 +3136,12 @@ export interface operations {
                         observationNote: string | null;
                         followNotice: string | null;
                         /** Format: date-time */
-                        expiresAt: string;
-                        workdaysLeft: number;
+                        expiresAt: string | null;
+                        workdaysLeft: number | null;
+                        /** Format: date-time */
+                        keptAt: string | null;
+                        keptBy: string | null;
+                        keptReason: string | null;
                         queuePosition?: number | null;
                         /** Format: date-time */
                         stoppedAt: string | null;
@@ -2923,8 +3315,12 @@ export interface operations {
                         observationNote: string | null;
                         followNotice: string | null;
                         /** Format: date-time */
-                        expiresAt: string;
-                        workdaysLeft: number;
+                        expiresAt: string | null;
+                        workdaysLeft: number | null;
+                        /** Format: date-time */
+                        keptAt: string | null;
+                        keptBy: string | null;
+                        keptReason: string | null;
                         queuePosition?: number | null;
                         /** Format: date-time */
                         stoppedAt: string | null;

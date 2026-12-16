@@ -13,5 +13,6 @@
   "Environments.Environments.DeploymentWaiting.Detail": "A deployment of this environment waits already.",
   "Environments.Database.NotConfigured.Detail": "The template needs a database: set the settings Environments.Database.Address and Environments.Database.Network.",
   "Environments.Environments.PreviewFailed.Detail": "The rendering cannot be made now: {detail} ({reason}).",
+  "Environments.Environments.Kept.Detail": "The environment is kept running: it has no expiry to extend.",
   "Environments.Environments.Destroyed.Detail": "The environment is destroyed or being destroyed."
 }

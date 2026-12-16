@@ -49,6 +49,9 @@ public sealed partial class EnvironmentService : IEnvironmentLookup
     /// <summary>The permission to change anyone's environment (PRD E3).</summary>
     public const string ChangeAny = "Environments.Environments.ChangeAny";
 
+    /// <summary>The permission to keep an environment running without an expiry (PRD E9).</summary>
+    public const string Keep = "Environments.Environments.Keep";
+
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     private readonly IEnvironmentStore _store;
@@ -160,7 +163,8 @@ public sealed partial class EnvironmentService : IEnvironmentLookup
     {
         ArgumentNullException.ThrowIfNull(request);
         new CreateEnvironmentValidator().Validate(request).ThrowIfInvalid();
-        var caller = RequireCaller();
+        var caller = request.KeepReason is null ? RequireCaller() : await RequireKeepAsync(cancellationToken).ConfigureAwait(false);
+
         var version = await _versions.GetAsync(request.TemplateVersionId, cancellationToken).ConfigureAwait(false);
         if (version is null || version.State != TemplateVersionStates.Published)
         {
@@ -219,6 +223,11 @@ public sealed partial class EnvironmentService : IEnvironmentLookup
             CreatedAt = now,
             UpdatedAt = now,
         };
+        if (request.KeepReason is { } keepReason)
+        {
+            MarkKept(environment, caller, keepReason, now);
+        }
+
         var secretNames = ComposeRenderer.SecretNames(version.Definition);
         var generated = secretNames.ToDictionary(static n => n, static _ => GeneratedSecrets.New(), StringComparer.Ordinal);
         if (version.Definition.DatabaseEngine == "sqlserver")
@@ -373,6 +382,11 @@ public sealed partial class EnvironmentService : IEnvironmentLookup
             throw EolentException.Of(environment.WantedState == WantedStates.Stopped ? "Environments.Environments.Stopped" : "Environments.Environments.Destroyed", 409);
         }
 
+        if (environment.IsKept)
+        {
+            throw EolentException.Of("Environments.Environments.Kept", 409); // nothing to extend: it has no expiry
+        }
+
         var now = _time.GetUtcNow();
         var max = (await _configuration.GetExpiryAsync(cancellationToken).ConfigureAwait(false)).Max;
         var extended = Workdays.Add(environment.ExpiresAt > now ? environment.ExpiresAt : now, request.Workdays);
@@ -385,6 +399,70 @@ public sealed partial class EnvironmentService : IEnvironmentLookup
         EnvironmentsEvents.Publish(_outbox, EnvironmentsEvents.EnvironmentExtended, environment);
         environment.UpdatedAt = now;
         await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Keeps an environment without an expiry (PRD E9): the worker no longer stops it for its age, nor destroys it after a stop. A running or a stopped environment can be kept; keeping one again replaces the
+    /// reason. Whoever holds the permission can keep anyone's environment. It still takes its place of the running limit, and a person can still stop or destroy it.
+    /// </summary>
+    public async Task KeepAsync(Environment environment, KeepEnvironment request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(environment);
+        ArgumentNullException.ThrowIfNull(request);
+        new KeepEnvironmentValidator().Validate(request).ThrowIfInvalid();
+        var caller = await RequireKeepAsync(cancellationToken).ConfigureAwait(false);
+        if (environment.WantedState == WantedStates.Destroyed)
+        {
+            throw EolentException.Of("Environments.Environments.Destroyed", 409);
+        }
+
+        MarkKept(environment, caller, request.Reason, _time.GetUtcNow());
+        await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Stops keeping an environment (PRD E9): it expires again, with the default life from now, and the grace period of a stopped one starts now, so it is never stopped or destroyed at once. Releasing an
+    /// environment that is not kept changes nothing.
+    /// </summary>
+    public async Task ReleaseAsync(Environment environment, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(environment);
+        await RequireKeepAsync(cancellationToken).ConfigureAwait(false);
+        if (environment.WantedState == WantedStates.Destroyed)
+        {
+            throw EolentException.Of("Environments.Environments.Destroyed", 409);
+        }
+
+        if (!environment.IsKept)
+        {
+            return;
+        }
+
+        var now = _time.GetUtcNow();
+        environment.KeptAt = null;
+        environment.KeptBy = null;
+        environment.KeptReason = null;
+        environment.ReleasedAt = now;
+        environment.ExpiresAt = Workdays.Add(now, (await _configuration.GetExpiryAsync(cancellationToken).ConfigureAwait(false)).Default);
+        environment.UpdatedAt = now;
+        EnvironmentsEvents.Publish(_outbox, EnvironmentsEvents.EnvironmentReleased, environment);
+        await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private void MarkKept(Environment environment, Caller caller, string reason, DateTimeOffset now)
+    {
+        environment.KeptAt ??= now; // keeping again replaces the reason and the keeper, not the moment it was first kept
+        environment.KeptBy = caller.Id.ToString();
+        environment.KeptReason = reason.Trim();
+        environment.UpdatedAt = now;
+        EnvironmentsEvents.Publish(_outbox, EnvironmentsEvents.EnvironmentKept, environment);
+    }
+
+    // PRD E9: checked here as well as at the endpoint, because creating a kept environment comes through another operation.
+    private async Task<Caller> RequireKeepAsync(CancellationToken cancellationToken)
+    {
+        var caller = RequireCaller();
+        return await _permissions.HasAsync(caller, Keep, cancellationToken).ConfigureAwait(false) ? caller : throw EolentException.Forbidden();
     }
 
     /// <summary>

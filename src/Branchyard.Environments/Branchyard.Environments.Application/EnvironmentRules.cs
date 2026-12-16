@@ -16,8 +16,13 @@ public sealed record ComponentChoice(string Component, Guid? PullRequestId, stri
 /// <param name="TemplateVersionId">A published version of an active template.</param>
 /// <param name="HostName">The host name asked for, or null for the first free one of the pool.</param>
 /// <param name="Components">The refs of the built components; a component that is not listed runs its repository's default branch.</param>
-/// <param name="ExpiryWorkdays">How many workdays it lives (PRD E5), or null for the default; at most the longest life.</param>
-public sealed record CreateEnvironment(string Name, Guid TemplateVersionId, string? HostName, IReadOnlyList<ComponentChoice>? Components, int? ExpiryWorkdays = null);
+/// <param name="ExpiryWorkdays">How many workdays it lives (PRD E5), or null for the default; at most the longest life. Not together with <paramref name="KeepReason"/>.</param>
+/// <param name="KeepReason">Why it is kept running without an expiry (PRD E9), or null for one that expires. Needs the permission to keep environments.</param>
+public sealed record CreateEnvironment(string Name, Guid TemplateVersionId, string? HostName, IReadOnlyList<ComponentChoice>? Components, int? ExpiryWorkdays = null, string? KeepReason = null);
+
+/// <summary>What a client sends to keep an environment running without an expiry (PRD E9).</summary>
+/// <param name="Reason">Why, for the people who wonder later whether it can go.</param>
+public sealed record KeepEnvironment(string Reason);
 
 /// <summary>The moment, the grace period and the queue that what is shown with an environment is computed from.</summary>
 /// <param name="Now">The moment.</param>
@@ -84,6 +89,9 @@ public static class EnvironmentLimits
     /// <summary>The longest follow notice.</summary>
     public const int FollowNotice = 200;
 
+    /// <summary>The longest reason for keeping an environment.</summary>
+    public const int KeptReason = 200;
+
     /// <summary>The longest name.</summary>
     public const int Name = 100;
 
@@ -111,6 +119,8 @@ public sealed class CreateEnvironmentValidator : AbstractValidator<CreateEnviron
         RuleFor(static e => e.HostName).MaximumLength(EnvironmentLimits.HostName);
         RuleForEach(static e => e.Components).SetValidator(new ComponentChoiceValidator());
         RuleFor(static e => e.ExpiryWorkdays).GreaterThan(0).When(static e => e.ExpiryWorkdays is not null);
+        RuleFor(static e => e.ExpiryWorkdays).Null().When(static e => e.KeepReason is not null); // kept means no expiry: asking for both is a mistake
+        RuleFor(static e => e.KeepReason).NotEmpty().MaximumLength(EnvironmentLimits.KeptReason).When(static e => e.KeepReason is not null);
     }
 }
 
@@ -119,6 +129,13 @@ public sealed class ExtendEnvironmentValidator : AbstractValidator<ExtendEnviron
 {
     /// <summary>Creates the validator.</summary>
     public ExtendEnvironmentValidator() => RuleFor(static e => e.Workdays).InclusiveBetween(1, 100); // a sanity cap: the longest life is the setting, checked against the total from now by the use case
+}
+
+/// <summary>The rules of keeping an environment that need nothing but the request.</summary>
+public sealed class KeepEnvironmentValidator : AbstractValidator<KeepEnvironment>
+{
+    /// <summary>Creates the validator.</summary>
+    public KeepEnvironmentValidator() => RuleFor(static e => e.Reason).NotEmpty().MaximumLength(EnvironmentLimits.KeptReason);
 }
 
 /// <summary>The rules of a redeploy that need nothing but the request.</summary>

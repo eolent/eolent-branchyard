@@ -135,6 +135,18 @@ public sealed class Environment : ITenantScoped, IVersioned
     /// <summary>The expiry for which the <c>expiring</c> event was published (PRD section 7): one notice per expiry; an extension moves <see cref="ExpiresAt"/> and so allows the next one.</summary>
     public DateTimeOffset? ExpiringNoticeFor { get; set; }
 
+    /// <summary>When it was set to keep running (PRD E9); null for an environment that expires. While it is set, <see cref="ExpiresAt"/> means nothing and the worker neither stops nor destroys the environment for its age.</summary>
+    public DateTimeOffset? KeptAt { get; set; }
+
+    /// <summary>The principal id of the person who set it to keep running.</summary>
+    public string? KeptBy { get; set; }
+
+    /// <summary>Why it is kept, as that person wrote it.</summary>
+    public string? KeptReason { get; set; }
+
+    /// <summary>When it last stopped being kept (PRD E9): a stopped environment's grace period counts from here when this is later than its stop, so letting go never destroys it at once.</summary>
+    public DateTimeOffset? ReleasedAt { get; set; }
+
     /// <summary>When it was last stopped (PRD E5, E6); null while it is wanted running.</summary>
     public DateTimeOffset? StoppedAt { get; set; }
 
@@ -155,8 +167,12 @@ public sealed class Environment : ITenantScoped, IVersioned
     /// <summary>Whether the environment still holds its name and host name (PRD E2, E6).</summary>
     public bool IsLiving => DestroyedAt is null;
 
-    /// <summary>When a stopped environment is destroyed (PRD E5): the grace period in workdays after its last stop; null unless it is wanted stopped.</summary>
-    public DateTimeOffset? DestroyAtOf(int graceWorkdays) => WantedState == WantedStates.Stopped && StoppedAt is { } stopped ? Workdays.Add(stopped, graceWorkdays) : null;
+    /// <summary>Whether it is kept without an expiry (PRD E9).</summary>
+    public bool IsKept => KeptAt is not null;
+
+    /// <summary>When a stopped environment is destroyed (PRD E5): the grace period in workdays after its last stop, or after it stopped being kept when that is later (PRD E9); null unless it is wanted stopped, and for one that is kept.</summary>
+    public DateTimeOffset? DestroyAtOf(int graceWorkdays)
+        => !IsKept && WantedState == WantedStates.Stopped && StoppedAt is { } stopped ? Workdays.Add(ReleasedAt is { } released && released > stopped ? released : stopped, graceWorkdays) : null;
 
     /// <summary>
     /// Whether the environment holds a place of the running limit (ERD section 5, the one definition): it is wanted running, or it is wanted stopped or destroyed and the engine has not yet confirmed it,
