@@ -95,6 +95,13 @@ export function EnvironmentsPage(): ReactNode {
         { id: "hostName", header: t("environments.field.hostName"), cell: (environment) => environment.hostName },
         { id: "template", header: t("environments.field.template"), cell: (environment) => `${environment.templateName} v${String(environment.templateVersionNumber)}` },
         { id: "state", header: t("environments.field.state"), cell: (environment) => <Badge>{stateLabel(t, environment.observedState)}</Badge> },
+        {
+          id: "expires",
+          header: t("environments.field.expires"),
+          // A kept environment says so in one word (since when and why are in the record); a running one shows the day and the workdays left.
+          cell: (environment) =>
+            environment.wantedState === "destroyed" ? "" : isKept(environment) ? t("environments.keptShort") : environment.wantedState === "running" && environment.expiresAt !== null ? `${date(environment.expiresAt)} (${t("environments.workdaysLeft", { count: environment.workdaysLeft ?? 0 })})` : "",
+        },
         { id: "createdAt", header: t("environments.field.created"), cell: (environment) => date(environment.createdAt) },
       ]),
     [declared, t, date],
