@@ -300,6 +300,13 @@ Caddy compressed every response, the API's included, and it changes the ETag of 
 - **Decisions:** no backend change; a deactivated project stays in the list of its host so it can be brought back.
 - **Gaps:** the confirmation does not say which templates use the project (the server refuses to publish against a deactivated one); the project lines are still a plain list, not a grid.
 
+## Entry 39: the environments module, keep running without an expiry
+
+- **What Eolent gave for free:** a permission of its own from one line of the manifest (the administrator role holds it at once), `If-Match` and the ETag, the outbox for the two events, the generated client, `Allowed` in the form and the permission of a related part.
+- **What we had to write:** `keep` and `release` (PRD E9), `keepReason` on create, four columns and a check constraint, one line in the worker's expiry step, the response without an expiry while an environment is kept, and the switch on the record and in the form.
+- **Decisions:** a separate mark and not a far-away date, so a screen can say why and since when, and the longest life stays as it is for everyone else. A permission of its own, because a kept environment takes a place of the running limit from everyone. The grace period after a release counts from the release (`releasedAt`), and the real time of the stop is not changed.
+- **Gaps:** the list does not mark kept environments, and the screen shows since when and why but not who (`keptBy` is an id; the API and the audit trail have it). Nothing reminds anyone that a kept environment may no longer be needed.
+
 ## Fix: every environment with a one-time step showed as degraded
 
 A one-time step (a migration, a seed) exits when it is done, and Komodo counts a stack whose containers are partly running and partly exited as unhealthy, which Branchyard shows as degraded. So every environment with such a step looked broken while it ran fine. The engine now gives Komodo the one-time steps as the stack's ignored services, which leaves them out of the stack's state; Komodo's own documentation describes exactly this case. Ignoring them must not hide a step that failed, and one that nothing waits for would leave the rest running; so when Komodo says running, the engine also reads the containers of the one-time steps and reports degraded if one exited with a code other than 0. The change takes effect at an environment's next deployment.

@@ -40,6 +40,9 @@ const environment = {
   destroyedAt: null,
   expiresAt: "2026-12-17T10:00:00Z",
   workdaysLeft: 3,
+  keptAt: null,
+  keptBy: null,
+  keptReason: null,
   destroyAt: null,
   queuePosition: null,
   lastDeployment: deployment,
@@ -161,6 +164,64 @@ describe("the Environments screen", () => {
     fireEvent.click(screen.getByRole("button", { name: "Stop" }));
     await waitFor(() => expect(calls.filter((c) => c.method === "POST")).toHaveLength(2));
     expect(calls.filter((c) => c.method === "POST")[1]?.path).toBe("/api/v1/environments/{environmentId}/stop");
+  });
+
+  it("keeps an environment running with a reason, and only then", async () => {
+    const { client, calls } = fakeClient({ ...answers, "POST /api/v1/environments/{environmentId}/keep": () => environment });
+    show(client, [...all, "Environments.Environments.Keep"]);
+    fireEvent.click(await screen.findByRole("link", { name: "Cart review" }));
+    const button = await screen.findByRole("button", { name: "Keep running" });
+    expect((button as HTMLButtonElement).disabled).toBe(true);
+
+    fireEvent.change(screen.getByRole("textbox", { name: /Reason to keep it running/ }), { target: { value: " The whole project " } });
+    fireEvent.click(button);
+    await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
+    const keep = calls.find((c) => c.method === "POST");
+    expect(keep?.path).toBe("/api/v1/environments/{environmentId}/keep");
+    expect(keep?.options?.body).toEqual({ reason: "The whole project" });
+    expect((keep?.options?.headers as Record<string, string>)["If-Match"]).toBe('"v7"');
+  });
+
+  it("shows why a kept environment has no expiry, offers no Extend, and lets it expire again", async () => {
+    const kept = { ...environment, expiresAt: null, workdaysLeft: null, keptAt: "2026-12-16T10:00:00Z", keptBy: "u1", keptReason: "The whole project" };
+    const { client, calls } = fakeClient({
+      ...answers,
+      "GET /api/v1/environments/{environmentId}": () => kept,
+      "POST /api/v1/environments/{environmentId}/release": () => environment,
+    });
+    show(client, [...all, "Environments.Environments.Keep"]);
+    fireEvent.click(await screen.findByRole("link", { name: "Cart review" }));
+    expect(await screen.findByText(/No expiry since .*: The whole project/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Extend" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Let it expire again" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
+    expect(calls.find((c) => c.method === "POST")?.path).toBe("/api/v1/environments/{environmentId}/release");
+  });
+
+  it("creates a kept environment from the form when a reason is given", async () => {
+    const { client, calls } = fakeClient({ ...answers, "POST /api/v1/environments": () => environment });
+    show(client, [...all, "Environments.Environments.Keep"]);
+    fireEvent.click(await screen.findByRole("button", { name: "New environment" }));
+    fireEvent.change(await screen.findByRole("textbox", { name: "Name" }), { target: { value: "Project" } });
+    fireEvent.change(screen.getByRole("textbox", { name: /Keep running without an expiry/ }), { target: { value: "The whole project" } });
+    fireEvent.click(screen.getByRole("button", { name: "Deploy" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
+    expect(calls.find((c) => c.method === "POST")?.options?.body).toMatchObject({ name: "Project", keepReason: "The whole project" });
+  });
+
+  it("offers to keep an environment only with the permission, in the form and in the record", async () => {
+    const { client } = fakeClient(answers);
+    show(client, all);
+    fireEvent.click(await screen.findByRole("button", { name: "New environment" }));
+    await screen.findByRole("textbox", { name: "Name" });
+    expect(screen.queryByRole("textbox", { name: /Keep running without an expiry/ })).toBeNull();
+    cleanup();
+
+    show(client, all);
+    fireEvent.click(await screen.findByRole("link", { name: "Cart review" }));
+    await screen.findByRole("button", { name: "Extend" });
+    expect(screen.queryByRole("button", { name: "Keep running" })).toBeNull();
   });
 
   it("starts a stopped environment and shows its place in the queue and when it will be destroyed", async () => {

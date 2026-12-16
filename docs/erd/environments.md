@@ -56,9 +56,13 @@ Every table below also has the columns of section 2 (`id`, `tenantId`, `createdA
 | `observedState` | text | no | `unknown`, `creating`, `running`, `degraded`, `stopped`, `failed` or `destroyed` |
 | `observedAt` | timestamp | yes | When the engine last answered |
 | `observationNote` | text(500) | yes | A difference between the record and the engine, shown to the user. Engine-derived text: secret values are replaced by the secret's name before it is stored (D5) |
-| `expiresAt` | timestamp | no | E5 |
+| `expiresAt` | timestamp | no | E5. Means nothing while `keptAt` is set |
+| `keptAt` | timestamp | yes | Since when it is kept without an expiry (E9); null for one that expires |
+| `keptBy` | text(200) | yes | The identity's subject of the person who keeps it |
+| `keptReason` | text(200) | yes | Why |
+| `releasedAt` | timestamp | yes | When it last stopped being kept; the grace period counts from it when it is later than `stoppedAt` |
 | `stoppedAt` | timestamp | yes | When it was last stopped; the grace period counts from it |
-| `destroyAt` | timestamp | yes | Computed from `stoppedAt` and the grace period |
+| `destroyAt` | timestamp | yes | Computed from the later of `stoppedAt` and `releasedAt`, and the grace period; null while it is kept |
 | `destroyedAt` | timestamp | yes | Set when the removal is **finished** (stack, clones, database and login gone); the name and the host name are held until then |
 | `definitionSnapshot` | text (unbounded) | no | The normalised definition of the template version it runs now (components, build and wiring, database, as `templates` returns it), copied when the environment is created and again when it is moved (E8). Rendering uses this copy, so a retired version is not needed |
 | `definitionDigest` | text(64) | no | SHA-256 of `definitionSnapshot` |
@@ -66,7 +70,7 @@ Every table below also has the columns of section 2 (`id`, `tenantId`, `createdA
 | `databaseLogin` | text(100) | yes | The **name** of the environment's own login: an identifier, not a secret (derived from the host name). Its password is a secret in `EnvironmentSecret` (D5) |
 | `engineStackName` | text(100) | yes | The engine's name for the environment's running files |
 
-Constraints: `wantedState` and `observedState` in their sets; `destroyedAt` is not null only when `wantedState` is `destroyed` (it is null while the removal is still running); `destroyAt` is null unless `wantedState` is `stopped`.
+Constraints: `wantedState` and `observedState` in their sets; `destroyedAt` is not null only when `wantedState` is `destroyed` (it is null while the removal is still running); `destroyAt` is null unless `wantedState` is `stopped`; `keptAt`, `keptBy` and `keptReason` are all null or all set.
 Indexes: unique `(tenantId, nameKey)` where `destroyedAt is null` (E2); unique `(tenantId, hostName)` where `destroyedAt is null` (E2); `(tenantId, wantedState, expiresAt)` for the expiry job; `(tenantId, wantedState, destroyAt)` for the destroy job.
 
 ### Slot

@@ -83,6 +83,21 @@ public sealed class EnvironmentEventTests
 
     [Fact]
     [Trait("requirement", "EV1")]
+    public async Task EV1_kept_and_released_are_published_and_releasing_again_publishes_nothing()
+    {
+        var (world, environment) = await CreatedAsync();
+        world.Permissions.Held.Add(EnvironmentService.Keep);
+
+        await world.Service.KeepAsync(environment, new KeepEnvironment("Project"), CancellationToken.None);
+        Assert.Single(Types(world), EnvironmentsEvents.EnvironmentKept);
+
+        await world.Service.ReleaseAsync(environment, CancellationToken.None);
+        await world.Service.ReleaseAsync(environment, CancellationToken.None);
+        Assert.Single(Types(world), EnvironmentsEvents.EnvironmentReleased);
+    }
+
+    [Fact]
+    [Trait("requirement", "EV1")]
     public async Task EV1_expiring_is_published_once_per_expiry_one_workday_before_it_stops_and_again_after_an_extension()
     {
         var (world, environment) = await CreatedAsync(3);

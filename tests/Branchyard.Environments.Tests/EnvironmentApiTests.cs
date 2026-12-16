@@ -176,6 +176,37 @@ public sealed class EnvironmentApiTests
     }
 
     [Fact]
+    [Trait("requirement", "E9")]
+    public async Task E9_a_kept_environment_shows_no_expiry_but_the_reason_and_gets_an_expiry_again_when_released()
+    {
+        await using var host = new EnvironmentsApiHost();
+        using var client = host.Client(EnvironmentsApiHost.AdminA, EnvironmentsApiHost.TenantA);
+        var (id, etag) = await CreateAsync(host, EnvironmentsApiHost.AdminA, EnvironmentsApiHost.TenantA);
+
+        async Task<(HttpStatusCode Status, System.Text.Json.JsonElement Json, string? ETag)> PostAsync(string operation, string? ifMatch, Dictionary<string, object?>? body = null)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, new Uri($"/api/v1/environments/{id}/{operation}", UriKind.Relative));
+            request.Content = body is null ? null : EnvironmentsApiHost.Json(body);
+            request.Headers.TryAddWithoutValidation("If-Match", ifMatch);
+            using var response = await client.SendAsync(request);
+            return (response.StatusCode, await EnvironmentsApiHost.ReadAsync(response), response.Headers.ETag?.Tag);
+        }
+
+        Assert.Equal(HttpStatusCode.PreconditionFailed, (await PostAsync("keep", "\"stale\"", new() { ["reason"] = "Project" })).Status);
+
+        var kept = await PostAsync("keep", etag, new() { ["reason"] = "Project" });
+        Assert.Equal(HttpStatusCode.OK, kept.Status);
+        Assert.Equal("Project", kept.Json.GetProperty("keptReason").GetString());
+        Assert.Equal(System.Text.Json.JsonValueKind.Null, kept.Json.GetProperty("expiresAt").ValueKind);
+        Assert.Equal(System.Text.Json.JsonValueKind.Null, kept.Json.GetProperty("workdaysLeft").ValueKind);
+
+        var released = await PostAsync("release", kept.ETag);
+        Assert.Equal(HttpStatusCode.OK, released.Status);
+        Assert.Equal(System.Text.Json.JsonValueKind.Null, released.Json.GetProperty("keptAt").ValueKind);
+        Assert.True(released.Json.GetProperty("expiresAt").GetDateTimeOffset() > DateTimeOffset.UtcNow);
+    }
+
+    [Fact]
     public async Task D2_the_log_of_a_deployment_is_read_with_the_read_permission_and_is_not_found_for_another_tenant_or_another_deployment()
     {
         await using var host = new EnvironmentsApiHost();
