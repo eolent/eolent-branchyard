@@ -36,6 +36,23 @@ public sealed partial class EnvironmentMaintenance
         _ids = ids ?? throw new ArgumentNullException(nameof(ids));
     }
 
+    /// <summary>
+    /// Asks the engine one read-only question (the disks of its server, which also proves the server named in the settings) to show whether the connection works (PRD M4). It changes nothing and stores nothing.
+    /// An <see cref="EngineException"/> is an answer, with its stable code and never the engine's text; any other failure is not hidden.
+    /// </summary>
+    public async Task<EngineTestResult> TestEngineAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            var disks = await _engine.DisksAsync(cancellationToken).ConfigureAwait(false);
+            return new EngineTestResult(true, null, disks.Count);
+        }
+        catch (EngineException failure)
+        {
+            return new EngineTestResult(false, failure.Code, 0);
+        }
+    }
+
     /// <summary>The most tails cleared in one commit: a long gap is worked off page by page, so one run never holds them all in memory.</summary>
     public const int PageSize = 50;
 
@@ -244,3 +261,9 @@ public sealed class MaintenanceJob : IJob
         }
     }
 }
+
+/// <summary>The answer of the test of the engine connection (PRD M4).</summary>
+/// <param name="Success">Whether the engine answered.</param>
+/// <param name="ErrorCode">A stable code (for example <c>Environments.Engine.Unauthorised</c>) when it did not.</param>
+/// <param name="Disks">How many disks the engine's server reported.</param>
+public sealed record EngineTestResult(bool Success, string? ErrorCode, int Disks);

@@ -63,6 +63,11 @@
       "name": "Environments.EngineReport.Read",
       "displayName": "Read the report on what the engine has and Branchyard records",
       "parent": "Environments.EngineReport"
+    },
+    {
+      "name": "Environments.EngineReport.Test",
+      "displayName": "Test the connection to the container engine",
+      "parent": "Environments.EngineReport"
     }
   ],
   "settings": [
@@ -317,6 +322,15 @@
       "path": "/api/v1/environment-engine-report",
       "description": "What the engine has under Branchyard's names and Branchyard has no record of, and what Branchyard records and the engine lacks, as the daily maintenance job last found it. It only reports; nothing is deleted. ranAt is null before the first comparison; engineError says why the engine could not be read; prunedAt and pruneError tell how the last cleaning of unused images and build cache went; disk shows the use of the data disk with a warning over 80 %.",
       "permission": "Environments.EngineReport.Read",
+      "tenancy": "tenantScoped",
+      "entity": "EngineReport"
+    },
+    {
+      "operationId": "environmentsEngineTestConnection",
+      "method": "POST",
+      "path": "/api/v1/environment-engine/test-connection",
+      "description": "Test the connection to the container engine with one read-only question: it answers success with the number of disks the engine's server reported, or a stable error code (not configured, unreachable, unauthorised, refused, an answer it does not understand). Nothing is changed or stored.",
+      "permission": "Environments.EngineReport.Test",
       "tenancy": "tenantScoped",
       "entity": "EngineReport"
     },

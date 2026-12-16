@@ -465,6 +465,8 @@ export function EngineReportPage(): ReactNode {
   const client = useAppClient();
   const date = useDate();
   const { result, reload } = useResource((signal) => client.get("/api/v1/environment-engine-report", { signal }), [client]);
+  const test = useChange();
+  const [tested, setTested] = useState<string | undefined>(undefined);
   let body: ReactNode;
   if (result.state === "loading") {
     body = <Spinner label={t("shell.loading")} />;
@@ -494,7 +496,24 @@ export function EngineReportPage(): ReactNode {
         <Button variant="outline" onClick={reload}>
           {t("environments.reload")}
         </Button>
+        <Allowed permission="Environments.EngineReport.Test">
+          <Button
+            variant="outline"
+            disabled={test.pending}
+            onClick={() => {
+              setTested(undefined);
+              void test.run(() => client.post("/api/v1/environment-engine/test-connection"), {}).then((answer) => {
+                if (answer === undefined) return;
+                setTested(answer.success ? t("environments.engineTest.ok", { disks: answer.disks }) : t("environments.engineTest.failed", { code: answer.errorCode ?? "?" }));
+              });
+            }}
+          >
+            {t("environments.engineTest")}
+          </Button>
+        </Allowed>
       </Toolbar>
+      {test.problem === undefined ? null : <ProblemAlert problem={test.problem} />}
+      {tested === undefined ? null : <p role="status">{tested}</p>}
       {body}
     </Page>
   );

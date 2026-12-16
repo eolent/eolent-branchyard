@@ -44,6 +44,9 @@ public sealed record EngineOnlyItemResponse(string Kind, string Name);
 /// <summary>A stack or clone a deployed environment owns and the engine lacks (PRD M1).</summary>
 public sealed record RecordsOnlyItemResponse(string Kind, string Name, Guid EnvironmentId);
 
+/// <summary>The answer of the test of the engine connection (PRD M4): success with the number of disks the engine's server reported, or a stable error code.</summary>
+public sealed record EngineTestResponse(bool Success, string? ErrorCode, int Disks);
+
 /// <summary>The last comparison of the engine with the records (PRD M1); <c>RanAt</c> is null before the first run.</summary>
 public sealed record EngineReportResponse(
     DateTimeOffset? RanAt,
@@ -140,6 +143,10 @@ public static class EnvironmentEndpoints
             .RequirePermission("Environments.EngineReport.Read")
             .EolentOperation(Module, "environmentsEngineReportGet", Tenancy.TenantScoped, "EngineReport", "What the engine has under Branchyard's names and Branchyard has no record of, and what Branchyard records and the engine lacks, as the daily maintenance job last found it. It only reports; nothing is deleted. ranAt is null before the first comparison; engineError says why the engine could not be read; prunedAt and pruneError tell how the last cleaning of unused images and build cache went; disk shows the use of the data disk with a warning over 80 %.")
             .Produces<EngineReportResponse>(StatusCodes.Status200OK);
+        endpoints.MapPost("/api/v1/environment-engine/test-connection", (Func<HttpContext, EnvironmentMaintenance, Task<IResult>>)TestEngineAsync)
+            .RequirePermission("Environments.EngineReport.Test")
+            .EolentOperation(Module, "environmentsEngineTestConnection", Tenancy.TenantScoped, "EngineReport", "Test the connection to the container engine with one read-only question: it answers success with the number of disks the engine's server reported, or a stable error code (not configured, unreachable, unauthorised, refused, an answer it does not understand). Nothing is changed or stored.")
+            .Produces<EngineTestResponse>(StatusCodes.Status200OK);
         endpoints.MapGet("/api/v1/environments/{environmentId}/deployments/{deploymentId}/log", (Func<string, string, HttpContext, EnvironmentService, Task<IResult>>)DeploymentLogAsync)
             .RequirePermission("Environments.Environments.Read")
             .EolentOperation(Module, "environmentsDeploymentsLog", Tenancy.TenantScoped, "Deployment", "The end of the engine's log of one deployment, with every secret replaced by its name. It is kept for the days of the setting Environments.LogRetentionDays after the deployment finished and then cleared (logTail is null); it stays after the environment is destroyed. Not found when the deployment is not one of the environment.")
@@ -304,6 +311,12 @@ public static class EnvironmentEndpoints
     }
 
     private static readonly System.Text.Json.JsonSerializerOptions ReportJson = new(System.Text.Json.JsonSerializerDefaults.Web);
+
+    private static async Task<IResult> TestEngineAsync(HttpContext context, EnvironmentMaintenance maintenance)
+    {
+        var result = await maintenance.TestEngineAsync(context.RequestAborted).ConfigureAwait(false);
+        return Results.Ok(new EngineTestResponse(result.Success, result.ErrorCode, result.Disks));
+    }
 
     private static async Task<IResult> EngineReportAsync(HttpContext context, EnvironmentService service)
     {

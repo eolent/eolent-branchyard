@@ -512,6 +512,83 @@
         }
       }
     },
+    "/api/v1/environment-engine/test-connection": {
+      "post": {
+        "operationId": "environmentsEngineTestConnection",
+        "tags": [
+          "environments"
+        ],
+        "summary": "Test the connection to the container engine with one read-only question: it answers success with the number of disks the engine\u0027s server reported, or a stable error code (not configured, unreachable, unauthorised, refused, an answer it does not understand). Nothing is changed or stored.",
+        "x-eolent-permission": "Environments.EngineReport.Test",
+        "x-eolent-tenancy": "tenantScoped",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Test the connection to the container engine with one read-only question: it answers success with the number of disks the engine\u0027s server reported, or a stable error code (not configured, unreachable, unauthorised, refused, an answer it does not understand). Nothing is changed or stored.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "errorCode": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "disks": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "errorCode",
+                    "disks"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is malformed or fails validation, or a tenant is required.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired credentials.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller lacks the permission, the feature is off, or the tenant is suspended or does not match.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/environment-options": {
       "get": {
         "operationId": "environmentsOptionsList",
