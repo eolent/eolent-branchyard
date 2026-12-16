@@ -1,0 +1,147 @@
+name: Release image
+
+# Builds the container image of the host (the Dockerfile at the root: the application, with the modules of this repository) on every tag host-v<version> and on request, and publishes it to the GitHub container registry only when the repository variable
+# PUBLISH_ENABLED is "true" AND a maintainer approves the "release" environment. The web image is not published: it bakes the sign-in settings of an installation into its files, so each installation builds its own (deploy/compose.yaml). See docs/releasing.md.
+on:
+  push:
+    tags: ["host-v*"]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Also publish to ghcr.io (only from a tag; still needs PUBLISH_ENABLED and the approval of the release environment)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: build the image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: The version of the image
+        id: version
+        run: |
+          # A tag names the version: host-v<version>. A manual run from a branch builds a throw-away version and publishes nothing.
+          if [[ "$GITHUB_REF" == refs/tags/host-v* ]]; then
+            version="${GITHUB_REF_NAME#host-v}"
+          else
+            version="0.0.0-alpha.0"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      # Until the maintainer records a clearance of the name (the repository variable TRADEMARK_CLEARED is "true"), only X.Y.Z-alpha.N passes.
+      - name: Only an alpha before the clearance
+        env:
+          TRADEMARK_CLEARED: ${{ vars.TRADEMARK_CLEARED }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: build/check-release-version.sh "$VERSION"
+      - name: Build the image
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: docker build --tag "branchyard-host:$VERSION" .
+      - name: Keep the image for the publish job (what is published is what was built here)
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: docker save "branchyard-host:$VERSION" | gzip > host-image.tar.gz
+      - uses: actions/upload-artifact@v7
+        with:
+          name: host-image
+          path: host-image.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: publish to ghcr.io
+    needs: build
+    # Only a tag publishes, never a branch: the variable must be on, a pushed tag publishes, and a manual run publishes only from a tag and with the input.
+    if: ${{ !cancelled() && !failure() && vars.PUBLISH_ENABLED == 'true' && startsWith(github.ref, 'refs/tags/host-v') && (github.event_name == 'push' || inputs.publish) }}
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+      actions: read
+    steps:
+      # The tag must point at a commit whose CI run succeeded: the release does not re-run the tests.
+      - name: CI is green on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The newest CI run of the commit decides; one that is still running, or none at all, fails closed.
+          conclusion=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$GITHUB_SHA" --limit 1 --json status,conclusion --jq '.[0] | if . == null then "none" elif .status != "completed" then "pending" else .conclusion end')
+          if [[ "$conclusion" != "success" ]]; then
+            echo "The CI workflow has not succeeded on $GITHUB_SHA ($conclusion). Fix it, then tag a green commit."
+            exit 1
+          fi
+      # Only a commit of the default branch is released: a tag on a commit of another branch, even a green one, stops here.
+      - name: The tagged commit is on the default branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          status=$(gh api "repos/$GITHUB_REPOSITORY/compare/$DEFAULT_BRANCH...$GITHUB_SHA" --jq .status)
+          if [[ "$status" != "identical" && "$status" != "behind" ]]; then
+            echo "The tagged commit $GITHUB_SHA is not on $DEFAULT_BRANCH ($status). Tag a merge commit of $DEFAULT_BRANCH."
+            exit 1
+          fi
+      - uses: actions/download-artifact@v8
+        with:
+          name: host-image
+      - name: Load the image and refuse a version that is published already
+        id: load
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          set -euo pipefail
+          # The name of a registry repository is lower case.
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/branchyard-host"
+          echo "$GH_TOKEN" | docker login ghcr.io --username "$ACTOR" --password-stdin
+          # The registry would accept a push to a tag that exists and repoint it, so a published version is refused here (a version is never reused).
+          # The tags are asked from the packages API of the organisation: a 404 means the package does not exist yet (the first release); any other failure (a refused token, a rate limit, the network) stops the release, so an error is never taken for absence.
+          if tags=$(gh api --paginate "/orgs/$GITHUB_REPOSITORY_OWNER/packages/container/branchyard-host/versions" --jq '.[].metadata.container.tags[]' 2>&1); then
+            if grep -qxF "$VERSION" <<< "$tags"; then
+              echo "The version $VERSION is published already ($image:$VERSION). Release a new version."
+              exit 1
+            fi
+          elif ! grep -qE "HTTP 404|Not Found" <<< "$tags"; then
+            echo "Could not list the published versions: $tags"
+            exit 1
+          fi
+          gunzip -c host-image.tar.gz | docker load
+          echo "name=$image" >> "$GITHUB_OUTPUT"
+      # The image goes up under a staging tag first and is attested by its digest; the version tag is set only after that, so a version tag never points at an image without an attestation.
+      - name: Push the image under a staging tag
+        id: push
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+          IMAGE: ${{ steps.load.outputs.name }}
+        run: |
+          set -euo pipefail
+          docker tag "branchyard-host:$VERSION" "$IMAGE:staging-$GITHUB_RUN_ID"
+          docker push "$IMAGE:staging-$GITHUB_RUN_ID"
+          digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE:staging-$GITHUB_RUN_ID")
+          echo "digest=${digest#*@}" >> "$GITHUB_OUTPUT"
+      - name: Attest the origin of the image (GitHub artifact attestation, signed without a key of ours)
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ steps.load.outputs.name }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+      - name: Set the version tag
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+          IMAGE: ${{ steps.load.outputs.name }}
+        run: |
+          set -euo pipefail
+          docker tag "branchyard-host:$VERSION" "$IMAGE:$VERSION"
+          docker push "$IMAGE:$VERSION"
