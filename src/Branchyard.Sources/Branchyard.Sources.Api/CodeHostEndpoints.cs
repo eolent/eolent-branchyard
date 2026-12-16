@@ -37,6 +37,8 @@ public static class CodeHostEndpoints
         endpoints.MapGet("/api/v1/sources/{sourceId}/repositories", (Func<string, HttpContext, CodeHostService, Task<IResult>>)RepositoriesAsync)
             .RequirePermission("Sources.Projects.Discover")
             .EolentOperation(Module, "sourcesSourcesRepositories", Tenancy.TenantScoped, "Source", "The repositories a code host offers, one page from the offset 'start', of one host key when 'hostKey' is given. Nothing is stored.")
+            .WithQueryParameter("start", "integer", "The offset of the page to read; 0 when absent.")
+            .WithQueryParameter("hostKey", "string", "Only the repositories of this host key (a project key or a user).")
             .Produces<HostRepositoryPageResponse>(StatusCodes.Status200OK);
         return endpoints;
     }

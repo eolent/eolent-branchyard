@@ -987,12 +987,9 @@
                           "followNotice",
                           "expiresAt",
                           "workdaysLeft",
-                          "queuePosition",
                           "stoppedAt",
                           "destroyAt",
                           "destroyedAt",
-                          "lastDeployment",
-                          "links",
                           "version",
                           "createdAt",
                           "updatedAt"
@@ -1430,12 +1427,9 @@
                     "followNotice",
                     "expiresAt",
                     "workdaysLeft",
-                    "queuePosition",
                     "stoppedAt",
                     "destroyAt",
                     "destroyedAt",
-                    "lastDeployment",
-                    "links",
                     "version",
                     "createdAt",
                     "updatedAt"
@@ -1823,12 +1817,9 @@
                     "followNotice",
                     "expiresAt",
                     "workdaysLeft",
-                    "queuePosition",
                     "stoppedAt",
                     "destroyAt",
                     "destroyedAt",
-                    "lastDeployment",
-                    "links",
                     "version",
                     "createdAt",
                     "updatedAt"
@@ -2514,12 +2505,9 @@
                     "followNotice",
                     "expiresAt",
                     "workdaysLeft",
-                    "queuePosition",
                     "stoppedAt",
                     "destroyAt",
                     "destroyedAt",
-                    "lastDeployment",
-                    "links",
                     "version",
                     "createdAt",
                     "updatedAt"
@@ -2924,12 +2912,9 @@
                     "followNotice",
                     "expiresAt",
                     "workdaysLeft",
-                    "queuePosition",
                     "stoppedAt",
                     "destroyAt",
                     "destroyedAt",
-                    "lastDeployment",
-                    "links",
                     "version",
                     "createdAt",
                     "updatedAt"
@@ -3806,12 +3791,9 @@
                     "followNotice",
                     "expiresAt",
                     "workdaysLeft",
-                    "queuePosition",
                     "stoppedAt",
                     "destroyAt",
                     "destroyedAt",
-                    "lastDeployment",
-                    "links",
                     "version",
                     "createdAt",
                     "updatedAt"
@@ -4282,12 +4264,9 @@
                     "followNotice",
                     "expiresAt",
                     "workdaysLeft",
-                    "queuePosition",
                     "stoppedAt",
                     "destroyAt",
                     "destroyedAt",
-                    "lastDeployment",
-                    "links",
                     "version",
                     "createdAt",
                     "updatedAt"
@@ -4704,12 +4683,9 @@
                     "followNotice",
                     "expiresAt",
                     "workdaysLeft",
-                    "queuePosition",
                     "stoppedAt",
                     "destroyAt",
                     "destroyedAt",
-                    "lastDeployment",
-                    "links",
                     "version",
                     "createdAt",
                     "updatedAt"
@@ -5240,17 +5216,10 @@
                         "required": [
                           "id",
                           "job",
-                          "tenantId",
                           "scheduledAt",
                           "trigger",
-                          "startedBy",
                           "status",
-                          "attempt",
-                          "startedAt",
-                          "finishedAt",
-                          "nextAttemptAt",
-                          "error",
-                          "traceparent"
+                          "attempt"
                         ]
                       }
                     },
@@ -5427,17 +5396,10 @@
                   "required": [
                     "id",
                     "job",
-                    "tenantId",
                     "scheduledAt",
                     "trigger",
-                    "startedBy",
                     "status",
-                    "attempt",
-                    "startedAt",
-                    "finishedAt",
-                    "nextAttemptAt",
-                    "error",
-                    "traceparent"
+                    "attempt"
                   ]
                 }
               }
@@ -5552,8 +5514,7 @@
                             },
                             "required": [
                               "cron",
-                              "timeZone",
-                              "calendar"
+                              "timeZone"
                             ]
                           },
                           "nextOccurrenceAt": {
@@ -5572,11 +5533,7 @@
                         },
                         "required": [
                           "name",
-                          "displayName",
-                          "description",
                           "tenancy",
-                          "schedule",
-                          "nextOccurrenceAt",
                           "paused",
                           "canBeStarted"
                         ]
@@ -5701,8 +5658,7 @@
                       },
                       "required": [
                         "cron",
-                        "timeZone",
-                        "calendar"
+                        "timeZone"
                       ]
                     },
                     "nextOccurrenceAt": {
@@ -5721,11 +5677,7 @@
                   },
                   "required": [
                     "name",
-                    "displayName",
-                    "description",
                     "tenancy",
-                    "schedule",
-                    "nextOccurrenceAt",
                     "paused",
                     "canBeStarted"
                   ]
@@ -5847,8 +5799,7 @@
                       },
                       "required": [
                         "cron",
-                        "timeZone",
-                        "calendar"
+                        "timeZone"
                       ]
                     },
                     "nextOccurrenceAt": {
@@ -5867,11 +5818,7 @@
                   },
                   "required": [
                     "name",
-                    "displayName",
-                    "description",
                     "tenancy",
-                    "schedule",
-                    "nextOccurrenceAt",
                     "paused",
                     "canBeStarted"
                   ]
@@ -6051,17 +5998,10 @@
                   "required": [
                     "id",
                     "job",
-                    "tenantId",
                     "scheduledAt",
                     "trigger",
-                    "startedBy",
                     "status",
-                    "attempt",
-                    "startedAt",
-                    "finishedAt",
-                    "nextAttemptAt",
-                    "error",
-                    "traceparent"
+                    "attempt"
                   ]
                 }
               }
@@ -9146,9 +9086,7 @@
                           "name",
                           "valueType",
                           "scope",
-                          "value",
-                          "isSet",
-                          "updatedAt"
+                          "isSet"
                         ]
                       }
                     },
@@ -9326,9 +9264,7 @@
                     "name",
                     "valueType",
                     "scope",
-                    "value",
-                    "isSet",
-                    "updatedAt"
+                    "isSet"
                   ]
                 }
               }
@@ -9448,9 +9384,7 @@
                     "name",
                     "valueType",
                     "scope",
-                    "value",
-                    "isSet",
-                    "updatedAt"
+                    "isSet"
                   ]
                 }
               }
@@ -10949,6 +10883,22 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            },
+            "description": "The offset of the page to read; 0 when absent."
+          },
+          {
+            "name": "hostKey",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Only the repositories of this host key (a project key or a user)."
           }
         ],
         "responses": {

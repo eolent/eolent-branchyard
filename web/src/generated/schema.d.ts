@@ -1366,14 +1366,14 @@ export interface operations {
                             /** Format: date-time */
                             expiresAt: string;
                             workdaysLeft: number;
-                            queuePosition: number | null;
+                            queuePosition?: number | null;
                             /** Format: date-time */
                             stoppedAt: string | null;
                             /** Format: date-time */
                             destroyAt: string | null;
                             /** Format: date-time */
                             destroyedAt: string | null;
-                            lastDeployment: {
+                            lastDeployment?: {
                                 /** Format: uuid */
                                 id: string;
                                 sequence: number;
@@ -1403,7 +1403,7 @@ export interface operations {
                                     projectId: string;
                                 }[];
                             } | null;
-                            links: {
+                            links?: {
                                 component: string;
                                 url: string;
                             }[] | null;
@@ -1508,14 +1508,14 @@ export interface operations {
                         /** Format: date-time */
                         expiresAt: string;
                         workdaysLeft: number;
-                        queuePosition: number | null;
+                        queuePosition?: number | null;
                         /** Format: date-time */
                         stoppedAt: string | null;
                         /** Format: date-time */
                         destroyAt: string | null;
                         /** Format: date-time */
                         destroyedAt: string | null;
-                        lastDeployment: {
+                        lastDeployment?: {
                             /** Format: uuid */
                             id: string;
                             sequence: number;
@@ -1545,7 +1545,7 @@ export interface operations {
                                 projectId: string;
                             }[];
                         } | null;
-                        links: {
+                        links?: {
                             component: string;
                             url: string;
                         }[] | null;
@@ -1662,14 +1662,14 @@ export interface operations {
                         /** Format: date-time */
                         expiresAt: string;
                         workdaysLeft: number;
-                        queuePosition: number | null;
+                        queuePosition?: number | null;
                         /** Format: date-time */
                         stoppedAt: string | null;
                         /** Format: date-time */
                         destroyAt: string | null;
                         /** Format: date-time */
                         destroyedAt: string | null;
-                        lastDeployment: {
+                        lastDeployment?: {
                             /** Format: uuid */
                             id: string;
                             sequence: number;
@@ -1699,7 +1699,7 @@ export interface operations {
                                 projectId: string;
                             }[];
                         } | null;
-                        links: {
+                        links?: {
                             component: string;
                             url: string;
                         }[] | null;
@@ -1944,14 +1944,14 @@ export interface operations {
                         /** Format: date-time */
                         expiresAt: string;
                         workdaysLeft: number;
-                        queuePosition: number | null;
+                        queuePosition?: number | null;
                         /** Format: date-time */
                         stoppedAt: string | null;
                         /** Format: date-time */
                         destroyAt: string | null;
                         /** Format: date-time */
                         destroyedAt: string | null;
-                        lastDeployment: {
+                        lastDeployment?: {
                             /** Format: uuid */
                             id: string;
                             sequence: number;
@@ -1981,7 +1981,7 @@ export interface operations {
                                 projectId: string;
                             }[];
                         } | null;
-                        links: {
+                        links?: {
                             component: string;
                             url: string;
                         }[] | null;
@@ -2098,14 +2098,14 @@ export interface operations {
                         /** Format: date-time */
                         expiresAt: string;
                         workdaysLeft: number;
-                        queuePosition: number | null;
+                        queuePosition?: number | null;
                         /** Format: date-time */
                         stoppedAt: string | null;
                         /** Format: date-time */
                         destroyAt: string | null;
                         /** Format: date-time */
                         destroyedAt: string | null;
-                        lastDeployment: {
+                        lastDeployment?: {
                             /** Format: uuid */
                             id: string;
                             sequence: number;
@@ -2135,7 +2135,7 @@ export interface operations {
                                 projectId: string;
                             }[];
                         } | null;
-                        links: {
+                        links?: {
                             component: string;
                             url: string;
                         }[] | null;
@@ -2494,14 +2494,14 @@ export interface operations {
                         /** Format: date-time */
                         expiresAt: string;
                         workdaysLeft: number;
-                        queuePosition: number | null;
+                        queuePosition?: number | null;
                         /** Format: date-time */
                         stoppedAt: string | null;
                         /** Format: date-time */
                         destroyAt: string | null;
                         /** Format: date-time */
                         destroyedAt: string | null;
-                        lastDeployment: {
+                        lastDeployment?: {
                             /** Format: uuid */
                             id: string;
                             sequence: number;
@@ -2531,7 +2531,7 @@ export interface operations {
                                 projectId: string;
                             }[];
                         } | null;
-                        links: {
+                        links?: {
                             component: string;
                             url: string;
                         }[] | null;
@@ -2682,14 +2682,14 @@ export interface operations {
                         /** Format: date-time */
                         expiresAt: string;
                         workdaysLeft: number;
-                        queuePosition: number | null;
+                        queuePosition?: number | null;
                         /** Format: date-time */
                         stoppedAt: string | null;
                         /** Format: date-time */
                         destroyAt: string | null;
                         /** Format: date-time */
                         destroyedAt: string | null;
-                        lastDeployment: {
+                        lastDeployment?: {
                             /** Format: uuid */
                             id: string;
                             sequence: number;
@@ -2719,7 +2719,7 @@ export interface operations {
                                 projectId: string;
                             }[];
                         } | null;
-                        links: {
+                        links?: {
                             component: string;
                             url: string;
                         }[] | null;
@@ -2857,14 +2857,14 @@ export interface operations {
                         /** Format: date-time */
                         expiresAt: string;
                         workdaysLeft: number;
-                        queuePosition: number | null;
+                        queuePosition?: number | null;
                         /** Format: date-time */
                         stoppedAt: string | null;
                         /** Format: date-time */
                         destroyAt: string | null;
                         /** Format: date-time */
                         destroyedAt: string | null;
-                        lastDeployment: {
+                        lastDeployment?: {
                             /** Format: uuid */
                             id: string;
                             sequence: number;
@@ -2894,7 +2894,7 @@ export interface operations {
                                 projectId: string;
                             }[];
                         } | null;
-                        links: {
+                        links?: {
                             component: string;
                             url: string;
                         }[] | null;
@@ -3174,11 +3174,11 @@ export interface operations {
                             id: string;
                             job: string;
                             /** Format: uuid */
-                            tenantId: string | null;
+                            tenantId?: string | null;
                             /** Format: date-time */
                             scheduledAt: string;
                             trigger: string;
-                            startedBy: {
+                            startedBy?: {
                                 type: string;
                                 /** Format: uuid */
                                 id: string | null;
@@ -3186,13 +3186,13 @@ export interface operations {
                             status: string;
                             attempt: number;
                             /** Format: date-time */
-                            startedAt: string | null;
+                            startedAt?: string | null;
                             /** Format: date-time */
-                            finishedAt: string | null;
+                            finishedAt?: string | null;
                             /** Format: date-time */
-                            nextAttemptAt: string | null;
-                            error: string | null;
-                            traceparent: string | null;
+                            nextAttemptAt?: string | null;
+                            error?: string | null;
+                            traceparent?: string | null;
                         }[];
                         nextCursor: string | null;
                         /** @default null */
@@ -3251,11 +3251,11 @@ export interface operations {
                         id: string;
                         job: string;
                         /** Format: uuid */
-                        tenantId: string | null;
+                        tenantId?: string | null;
                         /** Format: date-time */
                         scheduledAt: string;
                         trigger: string;
-                        startedBy: {
+                        startedBy?: {
                             type: string;
                             /** Format: uuid */
                             id: string | null;
@@ -3263,13 +3263,13 @@ export interface operations {
                         status: string;
                         attempt: number;
                         /** Format: date-time */
-                        startedAt: string | null;
+                        startedAt?: string | null;
                         /** Format: date-time */
-                        finishedAt: string | null;
+                        finishedAt?: string | null;
                         /** Format: date-time */
-                        nextAttemptAt: string | null;
-                        error: string | null;
-                        traceparent: string | null;
+                        nextAttemptAt?: string | null;
+                        error?: string | null;
+                        traceparent?: string | null;
                     };
                 };
             };
@@ -3329,16 +3329,16 @@ export interface operations {
                     "application/json": {
                         items: {
                             name: string;
-                            displayName: string | null;
-                            description: string | null;
+                            displayName?: string | null;
+                            description?: string | null;
                             tenancy: string;
-                            schedule: {
+                            schedule?: {
                                 cron: string;
                                 timeZone: string;
-                                calendar: string | null;
+                                calendar?: string | null;
                             } | null;
                             /** Format: date-time */
-                            nextOccurrenceAt: string | null;
+                            nextOccurrenceAt?: string | null;
                             paused: boolean;
                             canBeStarted: boolean;
                         }[];
@@ -3394,16 +3394,16 @@ export interface operations {
                 content: {
                     "application/json": {
                         name: string;
-                        displayName: string | null;
-                        description: string | null;
+                        displayName?: string | null;
+                        description?: string | null;
                         tenancy: string;
-                        schedule: {
+                        schedule?: {
                             cron: string;
                             timeZone: string;
-                            calendar: string | null;
+                            calendar?: string | null;
                         } | null;
                         /** Format: date-time */
-                        nextOccurrenceAt: string | null;
+                        nextOccurrenceAt?: string | null;
                         paused: boolean;
                         canBeStarted: boolean;
                     };
@@ -3466,16 +3466,16 @@ export interface operations {
                 content: {
                     "application/json": {
                         name: string;
-                        displayName: string | null;
-                        description: string | null;
+                        displayName?: string | null;
+                        description?: string | null;
                         tenancy: string;
-                        schedule: {
+                        schedule?: {
                             cron: string;
                             timeZone: string;
-                            calendar: string | null;
+                            calendar?: string | null;
                         } | null;
                         /** Format: date-time */
-                        nextOccurrenceAt: string | null;
+                        nextOccurrenceAt?: string | null;
                         paused: boolean;
                         canBeStarted: boolean;
                     };
@@ -3544,11 +3544,11 @@ export interface operations {
                         id: string;
                         job: string;
                         /** Format: uuid */
-                        tenantId: string | null;
+                        tenantId?: string | null;
                         /** Format: date-time */
                         scheduledAt: string;
                         trigger: string;
-                        startedBy: {
+                        startedBy?: {
                             type: string;
                             /** Format: uuid */
                             id: string | null;
@@ -3556,13 +3556,13 @@ export interface operations {
                         status: string;
                         attempt: number;
                         /** Format: date-time */
-                        startedAt: string | null;
+                        startedAt?: string | null;
                         /** Format: date-time */
-                        finishedAt: string | null;
+                        finishedAt?: string | null;
                         /** Format: date-time */
-                        nextAttemptAt: string | null;
-                        error: string | null;
-                        traceparent: string | null;
+                        nextAttemptAt?: string | null;
+                        error?: string | null;
+                        traceparent?: string | null;
                     };
                 };
             };
@@ -5142,10 +5142,10 @@ export interface operations {
                             name: string;
                             valueType: string;
                             scope: string;
-                            value: unknown;
+                            value?: unknown;
                             isSet: boolean;
                             /** Format: date-time */
-                            updatedAt: string | null;
+                            updatedAt?: string | null;
                         }[];
                         nextCursor: string | null;
                     };
@@ -5201,10 +5201,10 @@ export interface operations {
                         name: string;
                         valueType: string;
                         scope: string;
-                        value: unknown;
+                        value?: unknown;
                         isSet: boolean;
                         /** Format: date-time */
-                        updatedAt: string | null;
+                        updatedAt?: string | null;
                     };
                 };
             };
@@ -5273,10 +5273,10 @@ export interface operations {
                         name: string;
                         valueType: string;
                         scope: string;
-                        value: unknown;
+                        value?: unknown;
                         isSet: boolean;
                         /** Format: date-time */
-                        updatedAt: string | null;
+                        updatedAt?: string | null;
                     };
                 };
             };
@@ -6037,7 +6037,12 @@ export interface operations {
     };
     sourcesSourcesRepositories: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The offset of the page to read; 0 when absent. */
+                start?: number;
+                /** @description Only the repositories of this host key (a project key or a user). */
+                hostKey?: string;
+            };
             header?: never;
             path: {
                 sourceId: string;
