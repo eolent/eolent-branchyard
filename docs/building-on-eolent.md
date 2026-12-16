@@ -300,6 +300,13 @@ Caddy compressed every response, the API's included, and it changes the ETag of 
 - **Decisions:** no backend change; a deactivated project stays in the list of its host so it can be brought back.
 - **Gaps:** the confirmation does not say which templates use the project (the server refuses to publish against a deactivated one); the project lines are still a plain list, not a grid.
 
+## Entry 39: events for engine differences and a failed cleaning (M6)
+
+- **What Eolent gave for free:** the outbox and the platform webhooks (as for the disk warning, entry 36).
+- **What we had to write:** `environments.engine.differences` (counts) and `environments.engine.cleaning-failed` (part `prune` or `disk`), published by `ReconcileAsync` and `CleanEngineAsync` on the change from none to some, with the manifest events, data records, PRD M6 and two tests.
+- **Decisions:** one event when a state begins, as for the disk; no names and no engine text in the data (the report page has them behind its permission).
+- **Gaps:** no reminder while a state lasts; an engine that cannot be read for a night makes the differences announce again afterwards.
+
 ## Fix: every environment with a one-time step showed as degraded
 
 A one-time step (a migration, a seed) exits when it is done, and Komodo counts a stack whose containers are partly running and partly exited as unhealthy, which Branchyard shows as degraded. So every environment with such a step looked broken while it ran fine. The engine now gives Komodo the one-time steps as the stack's ignored services, which leaves them out of the stack's state; Komodo's own documentation describes exactly this case. Ignoring them must not hide a step that failed, and one that nothing waits for would leave the rest running; so when Komodo says running, the engine also reads the containers of the one-time steps and reports degraded if one exited with a code other than 0. The change takes effect at an environment's next deployment.

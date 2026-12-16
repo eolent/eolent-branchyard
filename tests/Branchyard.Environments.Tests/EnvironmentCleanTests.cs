@@ -197,4 +197,29 @@ public sealed class EnvironmentCleanTests
         await world.Maintenance.CleanEngineAsync(CancellationToken.None);
         Assert.Equal(3, world.Outbox.Published.Count(static e => e.Type == EnvironmentsEvents.EngineDiskWarning));
     }
+
+    [Fact]
+    [Trait("requirement", "M6")]
+    public async Task M6_a_failing_part_of_the_cleaning_is_announced_once_when_it_starts_to_fail()
+    {
+        var world = new World();
+        int Sent(string part) => world.Outbox.Published.Count(e => e.Type == EnvironmentsEvents.EngineCleaningFailed && e.Subject.Contains(part, StringComparison.Ordinal));
+
+        await world.Maintenance.CleanEngineAsync(CancellationToken.None);
+        Assert.Equal(0, Sent("prune") + Sent("disk"));
+
+        world.Engine.PruneFailure = new EngineException("Environments.Engine.PruneFailed", "docker said no");
+        await world.Maintenance.CleanEngineAsync(CancellationToken.None);
+        await world.Maintenance.CleanEngineAsync(CancellationToken.None); // still failing: nothing new
+        Assert.Equal(1, Sent("prune"));
+        Assert.Equal(0, Sent("disk"));
+
+        world.Engine.PruneFailure = null;
+        await world.Maintenance.CleanEngineAsync(CancellationToken.None);
+        world.Engine.PruneFailure = new EngineException("Environments.Engine.PruneFailed", "again");
+        world.Engine.DisksFailure = new EngineException("Environments.Engine.Unreachable", "down");
+        await world.Maintenance.CleanEngineAsync(CancellationToken.None);
+        Assert.Equal(2, Sent("prune")); // a new failure after a good run
+        Assert.Equal(1, Sent("disk"));
+    }
 }
