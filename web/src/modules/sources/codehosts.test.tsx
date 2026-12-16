@@ -95,18 +95,30 @@ describe("the Code hosts screen", () => {
     expect(await screen.findByText("The connection failed: Sources.Host.Unauthorized.")).toBeTruthy();
   });
 
-  it("changes only what was typed, warns that a new address clears the credential, and sends the version", async () => {
+  it("changes only what was typed, says that a new address clears the credential, and sends the version", async () => {
     const { client, calls } = fakeClient({ ...answers, "PATCH /api/v1/sources/{sourceId}": () => host });
     show(client, all);
     await open();
-    fireEvent.click(await screen.findByRole("button", { name: "Change" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
     fireEvent.change(await screen.findByRole("textbox", { name: "Address" }), { target: { value: "https://other.example.test" } });
-    expect(screen.getByText("Changing the address or the user name clears the credential.")).toBeTruthy();
+    expect(screen.getByText("Changing the address or the user name clears the credential.")).toBeTruthy(); // the help of the password field
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(calls.some((c) => c.method === "PATCH" && c.path === "/api/v1/sources/{sourceId}")).toBe(true));
     const patch = calls.find((c) => c.method === "PATCH");
     expect(patch?.options?.body).toEqual({ baseUrl: "https://other.example.test" });
     expect((patch?.options?.headers as Record<string, string>)["If-Match"]).toBe('"v5"');
+  });
+
+  it("reads the projects again after a poll", async () => {
+    let polled = false;
+    const { client, calls } = fakeClient({ ...answers, "POST /api/v1/sources/{sourceId}/refresh": () => { polled = true; return { projectsPolled: 1, projectsFailed: 0, created: 0, updated: 0 }; } });
+    show(client, all);
+    await open();
+    await screen.findByText("web (Not followed)", { exact: false });
+    const before = calls.filter((c) => c.path === "/api/v1/projects").length;
+    fireEvent.click(await screen.findByRole("button", { name: "Poll now" }));
+    await waitFor(() => expect(polled).toBe(true));
+    await waitFor(() => expect(calls.filter((c) => c.path === "/api/v1/projects").length).toBeGreaterThan(before));
   });
 
   it("follows a project and adds a repository the host offers, but not one that has no clone address", async () => {
@@ -130,7 +142,7 @@ describe("the Code hosts screen", () => {
     expect(screen.queryByRole("button", { name: "Connect a code host" })).toBeNull();
     await open();
     await screen.findByText("robot");
-    for (const name of ["Test the connection", "Poll now", "Switch polling off", "Change", "Follow", "Show the repositories of the host"]) {
+    for (const name of ["Test the connection", "Poll now", "Switch polling off", "Edit", "Follow", "Show the repositories of the host"]) {
       expect(screen.queryByRole("button", { name })).toBeNull();
     }
   });
