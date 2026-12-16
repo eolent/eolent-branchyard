@@ -286,6 +286,13 @@ Caddy compressed every response, the API's included, and it changes the ETag of 
 - **Decisions:** one event when the disk crosses the line, not one a day while it stays over (the report page shows that); a night the disk cannot be read keeps no measure, so the next over-the-line measure sends again. A repeat is better than a missed warning. The data holds the mount, the gigabytes and the percent, nothing else.
 - **Gaps:** no event for a non-empty engine report (stacks only in the engine, records only in the records) or for a failed cleaning; no reminder while the disk stays full.
 
+## Entry 37: the web, editing a template
+
+- **What Eolent gave for free:** the `update` of `RecordSection` (Edit turns the read view into a form, sends the merge patch of the changed fields, shows field errors), the typed PATCH operation of the Templates module that was already there.
+- **What we had to write:** `update` on the template record: the name, the description and the host-name pool (one name per line, lower-cased as when creating, sent only when it was changed because a pool is replaced as a whole), gated by `Templates.Templates.Update`; `If-Match` carries the version of the record.
+- **Decisions:** no backend change. An emptied description is sent as `null`; an emptied pool as an empty list, and the server decides whether that is allowed.
+- **Gaps:** the screen does not warn that a smaller pool cannot free a name that a running environment uses (the server refuses it, and the refusal is shown); projects still have no edit screen of their own.
+
 ## Fix: every environment with a one-time step showed as degraded
 
 A one-time step (a migration, a seed) exits when it is done, and Komodo counts a stack whose containers are partly running and partly exited as unhealthy, which Branchyard shows as degraded. So every environment with such a step looked broken while it ran fine. The engine now gives Komodo the one-time steps as the stack's ignored services, which leaves them out of the stack's state; Komodo's own documentation describes exactly this case. Ignoring them must not hide a step that failed, and one that nothing waits for would leave the rest running; so when Komodo says running, the engine also reads the containers of the one-time steps and reports degraded if one exited with a code other than 0. The change takes effect at an environment's next deployment.

@@ -202,8 +202,9 @@ function TemplateDetail(props: { readonly id: string; readonly onChanged: () => 
       tones: { active: "success" },
       readOnly: true,
     },
-    { name: "description", label: t("templates.field.description"), readOnly: true },
-    { name: "hostNames", label: t("templates.field.hostNames"), readOnly: true },
+    { name: "name", label: t("templates.field.name"), required: true, maxLength: 100, formOnly: true },
+    { name: "description", label: t("templates.field.description") },
+    { name: "hostNames", label: t("templates.field.hostNames"), type: "textarea" },
   ];
   return (
     <RecordSection<TemplateRecord>
@@ -211,6 +212,19 @@ function TemplateDetail(props: { readonly id: string; readonly onChanged: () => 
       title={(template) => template.name}
       fields={fields}
       stateField="status"
+      update={{
+        permission: "Templates.Templates.Update",
+        // The pool is shown as one text and edited one name per line; a pool is replaced as a whole (the PATCH of the template), so it is sent only when it was changed.
+        valuesOf: (template) => ({ name: template.name, description: template.description ?? "", hostNames: template.hostNames.split(", ").filter((name) => name !== "").join("\n") }),
+        save: (template, changes) => {
+          const { hostNames, ...rest } = changes;
+          return client.patch("/api/v1/templates/{templateId}", {
+            path: { templateId: template.id },
+            headers: { "If-Match": ifMatch(template) },
+            body: { ...rest, ...(hostNames === undefined ? {} : { hostNames: linesOf(hostNames ?? "") }) },
+          });
+        },
+      }}
       actions={[
         {
           id: "deactivate",
