@@ -133,4 +133,18 @@ describe("the Code hosts screen", () => {
       expect(screen.queryByRole("button", { name })).toBeNull();
     }
   });
+
+  it("reads every page of the projects, so a repository on a later page is marked Added", async () => {
+    const later = { ...project, id: "p2", repoKey: "api", name: "api" };
+    const { client } = fakeClient({
+      ...answers,
+      "GET /api/v1/projects": (options: Record<string, unknown> | undefined) => ((options?.query as { cursor?: string } | undefined)?.cursor === undefined ? { items: [project], nextCursor: "c2" } : { items: [later], nextCursor: null }),
+    });
+    show(client, all);
+    await open();
+    fireEvent.click(await screen.findByRole("button", { name: "Show the repositories of the host" }));
+    await screen.findByText("No clone address");
+    expect(screen.getAllByText("Added")).toHaveLength(2); // web on the first page, api on the second
+    expect(screen.queryByRole("button", { name: "Add" })).toBeNull();
+  });
 });

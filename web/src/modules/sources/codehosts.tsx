@@ -178,7 +178,17 @@ function CodeHostDetail(props: { readonly id: string; readonly onChanged: () => 
   const [message, setMessage] = useState<string | undefined>(undefined);
   const [editing, setEditing] = useState(false);
   const host = useResource((signal) => client.get("/api/v1/sources/{sourceId}", { path: { sourceId: props.id }, signal }), [client, props.id]);
-  const projects = useResource((signal) => client.get("/api/v1/projects", { query: { limit: 100 }, filter: { sourceId: props.id }, signal }), [client, props.id]);
+  // Every project of the host, a page at a time: the "Added" mark of the discovery list must know them all.
+  const projects = useResource(async (signal) => {
+    const all: Awaited<ReturnType<typeof client.get<"/api/v1/projects">>>["items"] = [];
+    let cursor: string | undefined;
+    do {
+      const page = await client.get("/api/v1/projects", { query: { limit: 100, ...(cursor === undefined ? {} : { cursor }) }, filter: { sourceId: props.id }, signal });
+      all.push(...page.items);
+      cursor = page.nextCursor ?? undefined;
+    } while (cursor !== undefined);
+    return { items: all };
+  }, [client, props.id]);
   if (host.result.state === "loading") {
     return <Spinner label={t("shell.loading")} />;
   }
