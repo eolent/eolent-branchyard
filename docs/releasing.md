@@ -1,6 +1,6 @@
 # Releasing
 
-Today one package of this repository is published: **`Branchyard.Sources.Contracts`**, the types that other modules and add-ons use of the `sources` module (for example the reviews add-on, [eolent-branchyard-reviews](https://github.com/eolent/eolent-branchyard-reviews)). The modules, a host builder and the container image will be released the same way later.
+Today one package of this repository is published: **`Branchyard.Sources.Contracts`**, the types that other modules and add-ons use of the `sources` module (for example the reviews add-on, [eolent-branchyard-reviews](https://github.com/eolent/eolent-branchyard-reviews)). The container image of the host is released the same way (below, "The image of the host"); the modules and a host builder will follow later.
 
 The release workflow (`.github/workflows/release.yml`) packs, checks and attests the package on every tag `sources-contracts-v<version>`, and publishes it to nuget.org only when the two switches below are on.
 
@@ -23,3 +23,11 @@ The publish job asks nuget.org for a short-lived API key with **trusted publishi
 3. Approve the `release` environment. The package appears on nuget.org after its validation.
 
 A published version cannot be changed or reused. A mistake is fixed with a new version, and the bad one is unlisted.
+
+## The image of the host
+
+The workflow `.github/workflows/release-image.yml` builds the image of the host (the `Dockerfile` at the root: the application with the modules of this repository) on every tag `host-v<version>` and on request, and publishes it to `ghcr.io/eolent/branchyard-host:<version>` under the same two switches as the package: `PUBLISH_ENABLED` is `true` and the maintainer approves the `release` environment. The alpha gate applies to the version of the tag. The publish job checks that CI is green on the tagged commit and that the commit is on the default branch, pushes the image that the build job made (not a second build) and attests where it was built (GitHub artifact attestation, pushed to the registry beside the image). No key is stored: the registry login is the job's own token.
+
+The web image is **not** published: it bakes the sign-in settings of an installation (`VITE_AUTHORITY`, `VITE_CLIENT_ID`) into its files, so each installation builds its own from `web/Dockerfile` (`deploy/compose.yaml`).
+
+To release it: tag a green merge commit of the default branch `host-v<version>` (for example `host-v0.1.0-alpha.1`), push the tag and approve the `release` environment. The first push creates the package in the registry as private: the maintainer makes it public once in the settings of the package (GitHub does not allow it from a workflow). A published tag cannot be reused; a mistake is fixed with a new version.

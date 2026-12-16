@@ -321,6 +321,13 @@ Caddy compressed every response, the API's included, and it changes the ETag of 
 - **Decisions:** no backend change. The warning that a new address or user name clears the credential is now the help text of the password field, shown whenever the form is open, not only after the address was changed. Edit replaces the old Change button.
 - **Gaps:** the project lines are still a plain list, not a grid; the answer of a test or a poll is not a toast.
 
+## Entry 42: the release of the host image
+
+- **What Eolent gave for free:** nothing for the registry; the host's `Dockerfile` and the deployment kit (entry 2) already build the image that CI starts and migrates.
+- **What we had to write:** `.github/workflows/release-image.yml`: on a tag `host-v<version>` the build job checks the version against the alpha gate, builds the image and keeps it as an artifact; the publish job, behind the same two switches as the package release (`PUBLISH_ENABLED` and the approval of the `release` environment), checks that CI is green and the commit is on the default branch, pushes that very image to the GitHub container registry and attests its origin. `docs/releasing.md` says how to release it.
+- **Decisions:** only the host image is published; the web image bakes the sign-in settings of an installation, so each installation builds its own. No third-party action (the push is `docker push` with the job's token), so nothing new to pin. The first push makes a private package: making it public is one click of the maintainer.
+- **Gaps:** the workflow has not run yet (it needs a tag and the switches, which are the maintainer's); no multi-architecture image (amd64 only); no SBOM beyond the provenance attestation.
+
 ## Fix: every environment with a one-time step showed as degraded
 
 A one-time step (a migration, a seed) exits when it is done, and Komodo counts a stack whose containers are partly running and partly exited as unhealthy, which Branchyard shows as degraded. So every environment with such a step looked broken while it ran fine. The engine now gives Komodo the one-time steps as the stack's ignored services, which leaves them out of the stack's state; Komodo's own documentation describes exactly this case. Ignoring them must not hide a step that failed, and one that nothing waits for would leave the rest running; so when Komodo says running, the engine also reads the containers of the one-time steps and reports degraded if one exited with a code other than 0. The change takes effect at an environment's next deployment.
