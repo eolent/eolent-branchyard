@@ -279,6 +279,13 @@ Caddy compressed every response, the API's included, and it changes the ETag of 
 - **Decisions:** the settings of the connection (`Environments.Komodo.*`, the secret write-only) stay on the platform Settings screen, so there is no screen of our own for them; the test is a read the person asks for, so the worker is still the only code that deploys, stops and removes. The migration is not needed (no entity changed).
 - **Gaps:** the test does not check that Komodo can clone from the git provider or that the git account is right (a deploy shows that); no history of tests.
 
+## Entry 36: the disk warning as an event (M5)
+
+- **What Eolent gave for free:** the outbox (an event is saved with the change that causes it) and the webhooks module that delivers events to subscriptions, with its own screen: a person who wants the warning in a chat or a mailbox subscribes there, so this module needs no channel of its own.
+- **What we had to write:** `environments.engine.disk-warning` (manifest, `EnvironmentsEvents`, `EngineDiskWarningData`), published by `EnvironmentMaintenance.CleanEngineAsync` when the measure is over 80 % and the report's previous measure was not. `EnvironmentMaintenance` takes the outbox.
+- **Decisions:** one event when the disk crosses the line, not one a day while it stays over (the report page shows that); a night the disk cannot be read keeps no measure, so the next over-the-line measure sends again. A repeat is better than a missed warning. The data holds the mount, the gigabytes and the percent, nothing else.
+- **Gaps:** no event for a non-empty engine report (stacks only in the engine, records only in the records) or for a failed cleaning; no reminder while the disk stays full.
+
 ## Fix: every environment with a one-time step showed as degraded
 
 A one-time step (a migration, a seed) exits when it is done, and Komodo counts a stack whose containers are partly running and partly exited as unhealthy, which Branchyard shows as degraded. So every environment with such a step looked broken while it ran fine. The engine now gives Komodo the one-time steps as the stack's ignored services, which leaves them out of the stack's state; Komodo's own documentation describes exactly this case. Ignoring them must not hide a step that failed, and one that nothing waits for would leave the rest running; so when Komodo says running, the engine also reads the containers of the one-time steps and reports degraded if one exited with a code other than 0. The change takes effect at an environment's next deployment.

@@ -460,6 +460,12 @@
   },
   "events": [
     {
+      "name": "environments.engine.disk-warning",
+      "direction": "publishes",
+      "entity": "EngineReport",
+      "description": "The data disk of the engine's server crossed 80 % full at the daily cleaning; sent once when it crosses, not every day it stays over."
+    },
+    {
       "name": "environments.environment.created",
       "direction": "publishes",
       "entity": "Environment",

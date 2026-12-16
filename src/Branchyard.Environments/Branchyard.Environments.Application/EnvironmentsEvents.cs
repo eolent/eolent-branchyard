@@ -41,6 +41,9 @@ public static class EnvironmentsEvents
     /// <summary>A deployment failed.</summary>
     public const string DeploymentFailed = "environments.deployment.failed";
 
+    /// <summary>The data disk of the engine's server crossed the warning line (PRD M5).</summary>
+    public const string EngineDiskWarning = "environments.engine.disk-warning";
+
     internal static void Publish(IOutbox outbox, string type, Environment environment)
         => outbox.Publish(type, new EnvironmentEventData(environment.Id, environment.HostName, environment.WantedState, environment.ObservedState), environment.Id.ToString());
 
@@ -62,3 +65,10 @@ public sealed record EnvironmentEventData(Guid EnvironmentId, string HostName, s
 /// <param name="State">The deployment's state.</param>
 /// <param name="Reason">Why it was made: create, redeploy or start.</param>
 public sealed record DeploymentEventData(Guid DeploymentId, Guid EnvironmentId, string HostName, string State, string Reason);
+
+/// <summary>The data of the disk warning (PRD M5): which disk and how full. No address, no name of a person.</summary>
+/// <param name="Mount">The mount of the disk.</param>
+/// <param name="UsedGb">The gigabytes used.</param>
+/// <param name="TotalGb">The gigabytes in all.</param>
+/// <param name="Percent">The share used, in percent, with one decimal.</param>
+public sealed record EngineDiskWarningData(string Mount, double UsedGb, double TotalGb, double Percent);

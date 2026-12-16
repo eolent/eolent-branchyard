@@ -1,6 +1,8 @@
 using System;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Branchyard.Environments.Application;
 using Branchyard.Environments.Application.Engine;
 using Branchyard.Environments.Domain;
 
@@ -154,5 +156,45 @@ public sealed class EnvironmentCleanTests
         Assert.Null(report.PruneError); // a deliberate wait is not a failure
         Assert.Null(report.PrunedAt);
         Assert.NotNull(report.DiskUsedGb);
+    }
+
+    [Fact]
+    [Trait("requirement", "M5")]
+    public async Task M5_the_disk_warning_event_is_sent_once_when_the_disk_crosses_the_line_and_again_after_it_dropped_below_or_could_not_be_read()
+    {
+        var world = new World();
+        void SetUsed(double used)
+        {
+            world.Engine.Disks.Clear();
+            world.Engine.Disks.Add(new EngineDisk("/", used, 100));
+        }
+
+        SetUsed(70);
+        await world.Maintenance.CleanEngineAsync(CancellationToken.None);
+        Assert.DoesNotContain(world.Outbox.Published, static e => e.Type == EnvironmentsEvents.EngineDiskWarning);
+
+        SetUsed(85);
+        await world.Maintenance.CleanEngineAsync(CancellationToken.None);
+        var sent = Assert.Single(world.Outbox.Published, static e => e.Type == EnvironmentsEvents.EngineDiskWarning);
+        Assert.Contains("85", sent.Subject, StringComparison.Ordinal); // the data carries the percent
+        Assert.DoesNotContain("password", sent.Subject, StringComparison.OrdinalIgnoreCase);
+
+        SetUsed(90); // still over: no second event
+        await world.Maintenance.CleanEngineAsync(CancellationToken.None);
+        Assert.Single(world.Outbox.Published, static e => e.Type == EnvironmentsEvents.EngineDiskWarning);
+
+        // A night the disk could not be read forgets the measure (the report shows the error), so the next measure over the line is a new crossing: the event may come again after such a gap.
+        world.Engine.DisksFailure = new EngineException("Environments.Engine.Unreachable", "down");
+        await world.Maintenance.CleanEngineAsync(CancellationToken.None);
+        world.Engine.DisksFailure = null;
+        SetUsed(95);
+        await world.Maintenance.CleanEngineAsync(CancellationToken.None);
+        Assert.Equal(2, world.Outbox.Published.Count(static e => e.Type == EnvironmentsEvents.EngineDiskWarning));
+
+        SetUsed(50);
+        await world.Maintenance.CleanEngineAsync(CancellationToken.None);
+        SetUsed(88);
+        await world.Maintenance.CleanEngineAsync(CancellationToken.None);
+        Assert.Equal(3, world.Outbox.Published.Count(static e => e.Type == EnvironmentsEvents.EngineDiskWarning));
     }
 }

@@ -8,6 +8,7 @@ using Branchyard.Environments.Application.Engine;
 using Branchyard.Environments.Domain;
 using Eolent.Kernel.Identifiers;
 using Eolent.Kernel.Jobs;
+using Eolent.Kernel.Outbox;
 using Eolent.Kernel.Persistence;
 
 namespace Branchyard.Environments.Application;
@@ -24,9 +25,10 @@ public sealed partial class EnvironmentMaintenance
     private readonly IEnvironmentsConfiguration _configuration;
     private readonly IEnvironmentEngine _engine;
     private readonly IIdGenerator _ids;
+    private readonly IOutbox _outbox;
 
     /// <summary>Creates the maintenance.</summary>
-    public EnvironmentMaintenance(IEnvironmentStore store, IUnitOfWork unit, TimeProvider time, IEnvironmentsConfiguration configuration, IEnvironmentEngine engine, IIdGenerator ids)
+    public EnvironmentMaintenance(IEnvironmentStore store, IUnitOfWork unit, TimeProvider time, IEnvironmentsConfiguration configuration, IEnvironmentEngine engine, IIdGenerator ids, IOutbox outbox)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _unit = unit ?? throw new ArgumentNullException(nameof(unit));
@@ -34,6 +36,7 @@ public sealed partial class EnvironmentMaintenance
         _configuration = configuration ?? throw new ArgumentNullException(nameof(configuration));
         _engine = engine ?? throw new ArgumentNullException(nameof(engine));
         _ids = ids ?? throw new ArgumentNullException(nameof(ids));
+        _outbox = outbox ?? throw new ArgumentNullException(nameof(outbox));
     }
 
     /// <summary>
@@ -113,6 +116,7 @@ public sealed partial class EnvironmentMaintenance
 
         var report = await ReportRowAsync(now, cancellationToken).ConfigureAwait(false);
         report.UpdatedAt = now;
+        var wasWarning = report.DiskWarning;
         if (pruned)
         {
             report.PrunedAt = now;
@@ -124,6 +128,12 @@ public sealed partial class EnvironmentMaintenance
         report.DiskMount = measured?.Mount;
         report.DiskUsedGb = measured?.UsedGb;
         report.DiskTotalGb = measured?.TotalGb;
+        if (measured is not null && report.DiskWarning && !wasWarning)
+        {
+            // Once when the disk crosses the line (PRD M5); while it stays over, the report page shows it. A failed measure changes nothing and sends nothing.
+            _outbox.Publish(EnvironmentsEvents.EngineDiskWarning, new EngineDiskWarningData(measured.Mount, measured.UsedGb, measured.TotalGb, Math.Round(report.DiskPercent ?? 0, 1)), report.Id.ToString());
+        }
+
         await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
         return report;
     }
