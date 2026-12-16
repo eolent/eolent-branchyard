@@ -197,7 +197,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Keep an environment running without an expiry: it is neither stopped for its age nor destroyed after a stop, until it is released. Needs a reason; keeping it again replaces the reason. It still takes its place of the running limit, and can be stopped or destroyed by hand. Refused for a destroyed one (409). */
+        /** Keep an environment running without an expiry: it is neither stopped for its age nor destroyed after a stop, until it is released. Needs a reason; keeping it again replaces the reason and who keeps it, not since when. It still takes its place of the running limit, and can be stopped or destroyed by hand. Refused for a destroyed one (409). */
         post: operations["environmentsEnvironmentsKeep"];
         delete?: never;
         options?: never;
@@ -2365,7 +2365,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Keep an environment running without an expiry: it is neither stopped for its age nor destroyed after a stop, until it is released. Needs a reason; keeping it again replaces the reason. It still takes its place of the running limit, and can be stopped or destroyed by hand. Refused for a destroyed one (409). */
+            /** @description Keep an environment running without an expiry: it is neither stopped for its age nor destroyed after a stop, until it is released. Needs a reason; keeping it again replaces the reason and who keeps it, not since when. It still takes its place of the running limit, and can be stopped or destroyed by hand. Refused for a destroyed one (409). */
             200: {
                 headers: {
                     /** @description The strong entity tag of the resource: its version in double quotes. */
@@ -2483,7 +2483,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Keep an environment running without an expiry: it is neither stopped for its age nor destroyed after a stop, until it is released. Needs a reason; keeping it again replaces the reason. It still takes its place of the running limit, and can be stopped or destroyed by hand. Refused for a destroyed one (409). */
+            /** @description Keep an environment running without an expiry: it is neither stopped for its age nor destroyed after a stop, until it is released. Needs a reason; keeping it again replaces the reason and who keeps it, not since when. It still takes its place of the running limit, and can be stopped or destroyed by hand. Refused for a destroyed one (409). */
             409: {
                 headers: {
                     [name: string]: unknown;

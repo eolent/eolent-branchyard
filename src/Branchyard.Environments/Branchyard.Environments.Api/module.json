@@ -415,7 +415,7 @@
       "operationId": "environmentsEnvironmentsKeep",
       "method": "POST",
       "path": "/api/v1/environments/{environmentId}/keep",
-      "description": "Keep an environment running without an expiry: it is neither stopped for its age nor destroyed after a stop, until it is released. Needs a reason; keeping it again replaces the reason. It still takes its place of the running limit, and can be stopped or destroyed by hand. Refused for a destroyed one (409).",
+      "description": "Keep an environment running without an expiry: it is neither stopped for its age nor destroyed after a stop, until it is released. Needs a reason; keeping it again replaces the reason and who keeps it, not since when. It still takes its place of the running limit, and can be stopped or destroyed by hand. Refused for a destroyed one (409).",
       "permission": "Environments.Environments.Keep",
       "tenancy": "tenantScoped",
       "entity": "Environment"

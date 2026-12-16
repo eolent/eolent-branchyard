@@ -3244,7 +3244,7 @@
         "tags": [
           "environments"
         ],
-        "summary": "Keep an environment running without an expiry: it is neither stopped for its age nor destroyed after a stop, until it is released. Needs a reason; keeping it again replaces the reason. It still takes its place of the running limit, and can be stopped or destroyed by hand. Refused for a destroyed one (409).",
+        "summary": "Keep an environment running without an expiry: it is neither stopped for its age nor destroyed after a stop, until it is released. Needs a reason; keeping it again replaces the reason and who keeps it, not since when. It still takes its place of the running limit, and can be stopped or destroyed by hand. Refused for a destroyed one (409).",
         "x-eolent-permission": "Environments.Environments.Keep",
         "x-eolent-tenancy": "tenantScoped",
         "security": [
@@ -3291,7 +3291,7 @@
         },
         "responses": {
           "200": {
-            "description": "Keep an environment running without an expiry: it is neither stopped for its age nor destroyed after a stop, until it is released. Needs a reason; keeping it again replaces the reason. It still takes its place of the running limit, and can be stopped or destroyed by hand. Refused for a destroyed one (409).",
+            "description": "Keep an environment running without an expiry: it is neither stopped for its age nor destroyed after a stop, until it is released. Needs a reason; keeping it again replaces the reason and who keeps it, not since when. It still takes its place of the running limit, and can be stopped or destroyed by hand. Refused for a destroyed one (409).",
             "content": {
               "application/json": {
                 "schema": {
@@ -3671,7 +3671,7 @@
             }
           },
           "409": {
-            "description": "Keep an environment running without an expiry: it is neither stopped for its age nor destroyed after a stop, until it is released. Needs a reason; keeping it again replaces the reason. It still takes its place of the running limit, and can be stopped or destroyed by hand. Refused for a destroyed one (409).",
+            "description": "Keep an environment running without an expiry: it is neither stopped for its age nor destroyed after a stop, until it is released. Needs a reason; keeping it again replaces the reason and who keeps it, not since when. It still takes its place of the running limit, and can be stopped or destroyed by hand. Refused for a destroyed one (409).",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {

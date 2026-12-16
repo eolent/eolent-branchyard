@@ -451,7 +451,7 @@ public sealed partial class EnvironmentService : IEnvironmentLookup
 
     private void MarkKept(Environment environment, Caller caller, string reason, DateTimeOffset now)
     {
-        environment.KeptAt = now;
+        environment.KeptAt ??= now; // keeping again replaces the reason and the keeper, not the moment it was first kept
         environment.KeptBy = caller.Id.ToString();
         environment.KeptReason = reason.Trim();
         environment.UpdatedAt = now;

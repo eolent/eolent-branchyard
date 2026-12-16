@@ -57,8 +57,8 @@ Every table below also has the columns of section 2 (`id`, `tenantId`, `createdA
 | `observedAt` | timestamp | yes | When the engine last answered |
 | `observationNote` | text(500) | yes | A difference between the record and the engine, shown to the user. Engine-derived text: secret values are replaced by the secret's name before it is stored (D5) |
 | `expiresAt` | timestamp | no | E5. Means nothing while `keptAt` is set |
-| `keptAt` | timestamp | yes | Since when it is kept without an expiry (E9); null for one that expires |
-| `keptBy` | text(200) | yes | The identity's subject of the person who keeps it |
+| `keptAt` | timestamp | yes | Since when it is kept without an expiry (E9), not moved by keeping it again; null for one that expires |
+| `keptBy` | text(200) | yes | The principal id of the person who keeps it (the last one to keep it) |
 | `keptReason` | text(200) | yes | Why |
 | `releasedAt` | timestamp | yes | When it last stopped being kept; the grace period counts from it when it is later than `stoppedAt` |
 | `stoppedAt` | timestamp | yes | When it was last stopped; the grace period counts from it |

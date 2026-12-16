@@ -252,6 +252,25 @@ public sealed class EnvironmentExpiryTests
 
     [Fact]
     [Trait("requirement", "E9")]
+    public async Task E9_keeping_again_replaces_the_reason_and_leaves_since_when_as_it_was()
+    {
+        var (world, environment) = await RunningAsync();
+        await KeepAsync(world, environment, "First reason");
+        var since = environment.KeptAt;
+        world.Time.Set(Monday.AddDays(30));
+
+        await KeepAsync(world, environment, "Second reason");
+
+        Assert.Equal("Second reason", environment.KeptReason);
+        Assert.Equal(since, environment.KeptAt);
+
+        await world.Service.ReleaseAsync(environment, CancellationToken.None);
+        await KeepAsync(world, environment, "Third reason");
+        Assert.Equal(world.Time.GetUtcNow(), environment.KeptAt); // after a release it is a new keeping
+    }
+
+    [Fact]
+    [Trait("requirement", "E9")]
     public async Task E9_releasing_gives_a_running_environment_the_default_life_from_now()
     {
         var (world, environment) = await RunningAsync(1);

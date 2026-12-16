@@ -201,7 +201,7 @@ public static class EnvironmentEndpoints
             .Produces<EnvironmentResponse>(StatusCodes.Status200OK);
         endpoints.MapPost("/api/v1/environments/{environmentId}/keep", (Func<string, HttpContext, EnvironmentService, Task<IResult>>)KeepAsync)
             .RequirePermission("Environments.Environments.Keep")
-            .EolentOperation(Module, "environmentsEnvironmentsKeep", Tenancy.TenantScoped, "Environment", "Keep an environment running without an expiry: it is neither stopped for its age nor destroyed after a stop, until it is released. Needs a reason; keeping it again replaces the reason. It still takes its place of the running limit, and can be stopped or destroyed by hand. Refused for a destroyed one (409).")
+            .EolentOperation(Module, "environmentsEnvironmentsKeep", Tenancy.TenantScoped, "Environment", "Keep an environment running without an expiry: it is neither stopped for its age nor destroyed after a stop, until it is released. Needs a reason; keeping it again replaces the reason and who keeps it, not since when. It still takes its place of the running limit, and can be stopped or destroyed by hand. Refused for a destroyed one (409).")
             .Accepts<KeepEnvironment>("application/json")
             .RequiresIfMatch()
             .EmitsETag()
