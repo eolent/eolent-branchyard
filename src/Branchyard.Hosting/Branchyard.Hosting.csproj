@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Branchyard.Hosting</RootNamespace>
+    <Description>The host builder of Branchyard: AddBranchyard and MapBranchyard wire its three modules into an Eolent host, so a host that composes Branchyard with add-ons is a few lines.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Eolent.Kernel" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Branchyard.Sources\Branchyard.Sources\Branchyard.Sources.csproj" />
+    <ProjectReference Include="..\Branchyard.Templates\Branchyard.Templates\Branchyard.Templates.csproj" />
+    <ProjectReference Include="..\Branchyard.Environments\Branchyard.Environments\Branchyard.Environments.csproj" />
+  </ItemGroup>
+
+</Project>

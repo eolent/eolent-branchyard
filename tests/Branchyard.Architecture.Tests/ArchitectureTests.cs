@@ -11,7 +11,7 @@ namespace Branchyard.Architecture.Tests;
 /// <summary>The architecture rules of Eolent modules (ADR 0004 and 0009) applied to this solution. They pass today and fail the pull request that breaks them.</summary>
 public sealed class ArchitectureTests
 {
-    private static readonly ArchitectureOptions Options = new() { Prefix = "Branchyard", HostProjects = ["Branchyard.Host"], SolutionTestProjects = ["Branchyard.Architecture.Tests"] };
+    private static readonly ArchitectureOptions Options = new() { Prefix = "Branchyard", HostProjects = ["Branchyard.Host", "Branchyard.Hosting"], SolutionTestProjects = ["Branchyard.Architecture.Tests"] };
     private static readonly ArchitectureChecks Rules = new(Options);
     private static readonly string Root = ProjectGraph.FindRoot("Branchyard.slnx");
     private static readonly ProjectGraph Graph = ProjectGraph.Load(Root, Options);

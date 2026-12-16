@@ -1147,6 +1147,15 @@
           "Microsoft.Data.SqlClient": "[6.1.8, )"
         }
       },
+      "branchyard.hosting": {
+        "type": "Project",
+        "dependencies": {
+          "Branchyard.Environments": "[1.0.0, )",
+          "Branchyard.Sources": "[1.0.0, )",
+          "Branchyard.Templates": "[1.0.0, )",
+          "Eolent.Kernel": "[0.2.0-alpha.10, )"
+        }
+      },
       "branchyard.sources": {
         "type": "Project",
         "dependencies": {
