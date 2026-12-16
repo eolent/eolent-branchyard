@@ -335,6 +335,13 @@ Caddy compressed every response, the API's included, and it changes the ETag of 
 - **Decisions:** no backend change and no sort or filter by expiry (the declared sortable list is the API's to extend); the grid says only "No expiry", the reason is in the record.
 - **Gaps:** nothing marks a kept environment that may no longer be needed (the earlier gap, entry 40); no filter for the kept ones.
 
+## Entry 44: the host builder
+
+- **What Eolent gave for free:** `AddEolent(modules => ...)` and the `MapEolent<Module>` convention; the architecture rules, which treat a project that composes modules as a host.
+- **What we had to write:** the project `Branchyard.Hosting` with two extension methods: `modules.AddBranchyard()` (adds the sources, templates and environments modules) and `app.MapBranchyard()` (maps their endpoints). `Branchyard.Host` uses them, so its `Program.cs` no longer names the modules, and a host that composes Branchyard with an add-on is the platform modules, `AddBranchyard()`, the add-on's module, and the matching maps. The architecture test lists the project as a host.
+- **Decisions:** the platform modules (identity, audit, localization, jobs, settings), tenancy, authorization, the data context and the migrations stay in the application: they are the application's own in every Eolent host, and the migrations belong to it. The project is not packed yet: publishing it needs the three module packages under it (each layer project is a package then), which is the next step of the release work and the maintainer's decision about the package names.
+- **Gaps:** not a package; no template for a composed host; the web side (the React pieces an add-on's screens need) is still to publish.
+
 ## Fix: every environment with a one-time step showed as degraded
 
 A one-time step (a migration, a seed) exits when it is done, and Komodo counts a stack whose containers are partly running and partly exited as unhealthy, which Branchyard shows as degraded. So every environment with such a step looked broken while it ran fine. The engine now gives Komodo the one-time steps as the stack's ignored services, which leaves them out of the stack's state; Komodo's own documentation describes exactly this case. Ignoring them must not hide a step that failed, and one that nothing waits for would leave the rest running; so when Komodo says running, the engine also reads the containers of the one-time steps and reports degraded if one exited with a code other than 0. The change takes effect at an environment's next deployment.

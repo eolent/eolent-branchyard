@@ -1106,9 +1106,7 @@
       "branchyard.host": {
         "type": "Project",
         "dependencies": {
-          "Branchyard.Environments": "[1.0.0, )",
-          "Branchyard.Sources": "[1.0.0, )",
-          "Branchyard.Templates": "[1.0.0, )",
+          "Branchyard.Hosting": "[1.0.0, )",
           "Eolent.Audit": "[0.2.0-alpha.10, )",
           "Eolent.Identity": "[0.2.0-alpha.10, )",
           "Eolent.Jobs": "[0.2.0-alpha.10, )",
@@ -1123,6 +1121,15 @@
           "OpenTelemetry.Extensions.Hosting": "[1.22.0, )",
           "OpenTelemetry.Instrumentation.AspNetCore": "[1.21.0, )",
           "OpenTelemetry.Instrumentation.Http": "[1.21.0, )"
+        }
+      },
+      "branchyard.hosting": {
+        "type": "Project",
+        "dependencies": {
+          "Branchyard.Environments": "[1.0.0, )",
+          "Branchyard.Sources": "[1.0.0, )",
+          "Branchyard.Templates": "[1.0.0, )",
+          "Eolent.Kernel": "[0.2.0-alpha.10, )"
         }
       },
       "branchyard.sources": {
