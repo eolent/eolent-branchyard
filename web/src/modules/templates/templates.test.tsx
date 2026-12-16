@@ -19,7 +19,7 @@ const answers = {
   "GET /api/v1/templates/{templateId}/versions": () => ({ items: [draft, published] }),
   "GET /api/v1/template-versions/{versionId}": (options: Record<string, unknown> | undefined) => ((options?.path as { versionId?: string } | undefined)?.versionId === "v1" ? publishedVersion : draftVersion),
 };
-const all = ["Templates.Templates.Read", "Templates.Templates.Create", "Templates.Templates.Deactivate", "Templates.Versions.Edit", "Templates.Versions.Publish", "Templates.Versions.Retire"];
+const all = ["Templates.Templates.Read", "Templates.Templates.Create", "Templates.Templates.Deactivate", "Templates.Templates.Update", "Templates.Versions.Edit", "Templates.Versions.Publish", "Templates.Versions.Retire"];
 
 function show(client: ReturnType<typeof fakeClient>["client"], permissions: readonly string[]) {
   render(
@@ -157,5 +157,40 @@ describe("the Templates screen", () => {
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Publish" }));
     await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
     expect(calls.find((c) => c.method === "POST")?.path).toBe("/api/v1/template-versions/{versionId}/publish");
+  });
+
+  it("edits the pool one name per line, lower-cased, and sends only what changed with the version of the record", async () => {
+    const { client, calls } = fakeClient({ ...answers, "PATCH /api/v1/templates/{templateId}": () => template });
+    show(client, all);
+    fireEvent.click(await screen.findByRole("link", { name: "web-shop" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    const pool = (await screen.findByLabelText("Host names (one per line)")) as HTMLTextAreaElement;
+    expect(pool.value).toBe("shopa\nshopb"); // the pool as it is, one name per line
+    fireEvent.change(pool, { target: { value: "shopa\nshopb\nShopC" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "PATCH")).toBe(true));
+    const patch = calls.find((c) => c.method === "PATCH");
+    expect(patch?.options?.body).toEqual({ hostNames: ["shopa", "shopb", "shopc"] });
+    expect((patch?.options?.headers as Record<string, string>)["If-Match"]).toBe('"v2"');
+  });
+
+  it("changes the name and the description without sending the pool", async () => {
+    const { client, calls } = fakeClient({ ...answers, "PATCH /api/v1/templates/{templateId}": () => template });
+    show(client, all);
+    fireEvent.click(await screen.findByRole("link", { name: "web-shop" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    fireEvent.change(await screen.findByRole("textbox", { name: "Name" }), { target: { value: "web-shop-2" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Description" }), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "PATCH")).toBe(true));
+    expect(calls.find((c) => c.method === "PATCH")?.options?.body).toEqual({ name: "web-shop-2", description: null });
+  });
+
+  it("offers no Edit to a person without the update right", async () => {
+    const { client } = fakeClient(answers);
+    show(client, ["Templates.Templates.Read"]);
+    fireEvent.click(await screen.findByRole("link", { name: "web-shop" }));
+    await screen.findByText("The shop");
+    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
   });
 });
