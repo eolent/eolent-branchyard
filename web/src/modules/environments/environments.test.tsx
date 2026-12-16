@@ -407,6 +407,29 @@ describe("the Environments screen", () => {
     expect(screen.getByText("The comparison did not run, so what the engine has and what is recorded is not known.")).toBeTruthy();
   });
 
+  it("tests the engine connection and says what it answered, only to a person who may", async () => {
+    let answer: { success: boolean; errorCode: string | null; disks: number } = { success: true, errorCode: null, disks: 2 };
+    const { client, calls } = fakeClient({ ...answers, "GET /api/v1/environment-engine-report": () => ({ ranAt: null, engineError: null, onlyInEngine: [], onlyInRecords: [] }), "POST /api/v1/environment-engine/test-connection": () => answer });
+    const showReport = (permissions: string[]) =>
+      render(
+        <Providers client={client} permissions={permissions} messages={environmentsMessages.en}>
+          <EngineReportPage />
+        </Providers>,
+      );
+    showReport(["Environments.EngineReport.Read"]);
+    await screen.findByText("The report has not been made yet. It is made once a day, on workdays.");
+    expect(screen.queryByRole("button", { name: "Test the engine connection" })).toBeNull();
+    cleanup();
+
+    showReport(["Environments.EngineReport.Read", "Environments.EngineReport.Test"]);
+    fireEvent.click(await screen.findByRole("button", { name: "Test the engine connection" }));
+    expect(await screen.findByText("The engine answered (2 disks reported).")).toBeTruthy();
+    answer = { success: false, errorCode: "Environments.Engine.Unauthorised", disks: 0 };
+    fireEvent.click(screen.getByRole("button", { name: "Test the engine connection" }));
+    expect(await screen.findByText("The engine connection failed: Environments.Engine.Unauthorised.")).toBeTruthy();
+    expect(calls.filter((c) => c.method === "POST")).toHaveLength(2);
+  });
+
   it("shows the cleaning of the engine and warns when the data disk is over 80 percent full", async () => {
     let report: Record<string, unknown> = { ranAt: null, engineError: null, onlyInEngine: [], onlyInRecords: [], prunedAt: null, pruneError: null, disk: null, diskError: null };
     const { client } = fakeClient({ ...answers, "GET /api/v1/environment-engine-report": () => report });

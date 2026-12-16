@@ -274,6 +274,33 @@ public sealed class EnvironmentApiTests
     }
 
     [Fact]
+    [Trait("requirement", "M4")]
+    public async Task M4_the_engine_connection_test_answers_with_a_code_never_the_engine_text_and_needs_its_permission()
+    {
+        await using var host = new EnvironmentsApiHost();
+        var test = new Uri("/api/v1/environment-engine/test-connection", UriKind.Relative);
+        using (var admin = host.Client(EnvironmentsApiHost.AdminA, EnvironmentsApiHost.TenantA))
+        {
+            using var ok = await admin.PostAsync(test, null);
+            Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
+            var json = await EnvironmentsApiHost.ReadAsync(ok);
+            Assert.True(json.GetProperty("success").GetBoolean());
+            Assert.Equal(host.Engine.Disks.Count, json.GetProperty("disks").GetInt32());
+
+            host.Engine.DisksFailure = new Application.Engine.EngineException("Environments.Engine.Unauthorised", "secret text of the engine");
+            using var failed = await admin.PostAsync(test, null);
+            Assert.Equal(HttpStatusCode.OK, failed.StatusCode);
+            var text = await failed.Content.ReadAsStringAsync();
+            Assert.Contains("Environments.Engine.Unauthorised", text, StringComparison.Ordinal);
+            Assert.DoesNotContain("secret text", text, StringComparison.Ordinal);
+        }
+
+        using var noRole = host.Client(EnvironmentsApiHost.NoRoleA, EnvironmentsApiHost.TenantA);
+        using var refused = await noRole.PostAsync(test, null);
+        Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+    }
+
+    [Fact]
     public async Task A_person_without_the_permission_is_refused()
     {
         await using var host = new EnvironmentsApiHost();
