@@ -107,12 +107,14 @@ jobs:
           image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/branchyard-host"
           echo "$GH_TOKEN" | docker login ghcr.io --username "$ACTOR" --password-stdin
           # The registry would accept a push to a tag that exists and repoint it, so a published version is refused here (a version is never reused).
-          # Only an answer that says the tag is missing means "not published": any other failure (a refused login, a rate limit, the network) stops the release, so an error is never taken for absence.
-          if answer=$(docker manifest inspect "$image:$VERSION" 2>&1); then
-            echo "The version $VERSION is published already ($image:$VERSION). Release a new version."
-            exit 1
-          elif ! grep -qiE "no such manifest|manifest unknown|not found" <<< "$answer"; then
-            echo "Could not tell whether $image:$VERSION exists: $answer"
+          # The tags are asked from the packages API of the organisation: a 404 means the package does not exist yet (the first release); any other failure (a refused token, a rate limit, the network) stops the release, so an error is never taken for absence.
+          if tags=$(gh api --paginate "/orgs/$GITHUB_REPOSITORY_OWNER/packages/container/branchyard-host/versions" --jq '.[].metadata.container.tags[]' 2>&1); then
+            if grep -qxF "$VERSION" <<< "$tags"; then
+              echo "The version $VERSION is published already ($image:$VERSION). Release a new version."
+              exit 1
+            fi
+          elif ! grep -qE "HTTP 404|Not Found" <<< "$tags"; then
+            echo "Could not list the published versions: $tags"
             exit 1
           fi
           gunzip -c host-image.tar.gz | docker load
