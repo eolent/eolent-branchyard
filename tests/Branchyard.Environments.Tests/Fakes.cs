@@ -402,7 +402,7 @@ internal sealed class World
 
     public EnvironmentService Service => new(Store, Unit, new Ids(), Time, Templates, Templates, Sources, Sources, Sources, Configuration, Secrets, Callers, Permissions, Outbox);
 
-    public EnvironmentMaintenance Maintenance => new(Store, Unit, Time, Configuration, Engine, new Ids());
+    public EnvironmentMaintenance Maintenance => new(Store, Unit, Time, Configuration, Engine, new Ids(), Outbox);
 
     public EnvironmentWorker Worker => new(Store, Unit, Time, Engine, Configuration, Secrets, Database, Outbox, Service);
 }
