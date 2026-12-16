@@ -107,8 +107,12 @@ jobs:
           image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/branchyard-host"
           echo "$GH_TOKEN" | docker login ghcr.io --username "$ACTOR" --password-stdin
           # The registry would accept a push to a tag that exists and repoint it, so a published version is refused here (a version is never reused).
-          if docker manifest inspect "$image:$VERSION" > /dev/null 2>&1; then
+          # Only an answer that says the tag is missing means "not published": any other failure (a refused login, a rate limit, the network) stops the release, so an error is never taken for absence.
+          if answer=$(docker manifest inspect "$image:$VERSION" 2>&1); then
             echo "The version $VERSION is published already ($image:$VERSION). Release a new version."
+            exit 1
+          elif ! grep -qiE "no such manifest|manifest unknown|not found" <<< "$answer"; then
+            echo "Could not tell whether $image:$VERSION exists: $answer"
             exit 1
           fi
           gunzip -c host-image.tar.gz | docker load
