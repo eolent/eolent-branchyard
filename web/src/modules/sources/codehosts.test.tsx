@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { Providers, fakeClient, stubDialogs } from "../../test-support.tsx";
 import { CodeHostsPage } from "./codehosts.tsx";
@@ -27,7 +27,7 @@ const host = {
   createdAt: "2026-12-01T10:00:00Z",
   updatedAt: "2026-12-10T10:00:00Z",
 };
-const project = { id: "p1", sourceId: "s1", hostKey: "SHOP", repoKey: "web", name: "web", isFollowed: false, version: "v2" };
+const project = { id: "p1", sourceId: "s1", hostKey: "SHOP", repoKey: "web", name: "web", isFollowed: false, status: "active", version: "v2" };
 const answers = {
   "GET /api/v1/sources": () => ({ items: [host], nextCursor: null }),
   "GET /api/v1/sources/{sourceId}": () => host,
@@ -51,6 +51,7 @@ const all = [
   "Sources.Projects.Read",
   "Sources.Projects.Create",
   "Sources.Projects.Update",
+  "Sources.Projects.Deactivate",
   "Sources.Projects.Discover",
 ];
 
@@ -146,5 +147,44 @@ describe("the Code hosts screen", () => {
     await screen.findByText("No clone address");
     expect(screen.getAllByText("Added")).toHaveLength(2); // web on the first page, api on the second
     expect(screen.queryByRole("button", { name: "Add" })).toBeNull();
+  });
+
+  it("renames a project with the version of the record", async () => {
+    const { client, calls } = fakeClient({ ...answers, "PATCH /api/v1/projects/{projectId}": () => project });
+    show(client, all);
+    await open();
+    fireEvent.click(await screen.findByRole("button", { name: "Rename" }));
+    fireEvent.change(await screen.findByRole("textbox", { name: "Name of the project" }), { target: { value: " web shop " } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "PATCH")).toBe(true));
+    const patch = calls.find((c) => c.method === "PATCH");
+    expect(patch?.options?.body).toEqual({ name: "web shop" });
+    expect((patch?.options?.headers as Record<string, string>)["If-Match"]).toBe('"v2"');
+  });
+
+  it("deactivates a project after asking, and offers only Reactivate on a deactivated one", async () => {
+    const { client, calls } = fakeClient({ ...answers, "POST /api/v1/projects/{projectId}/deactivate": () => project });
+    show(client, all);
+    await open();
+    fireEvent.click(await screen.findByRole("button", { name: "Deactivate" }));
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Deactivate" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
+    expect(calls.find((c) => c.method === "POST")?.path).toBe("/api/v1/projects/{projectId}/deactivate");
+    cleanup();
+
+    const off = fakeClient({ ...answers, "GET /api/v1/projects": () => ({ items: [{ ...project, status: "deactivated" }], nextCursor: null }) });
+    show(off.client, all);
+    await open();
+    expect(await screen.findByText("web (Deactivated)", { exact: false })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Reactivate" })).toBeTruthy();
+    for (const name of ["Follow", "Rename", "Deactivate"]) expect(screen.queryByRole("button", { name })).toBeNull();
+  });
+
+  it("offers no Rename or Deactivate to a person who may only read", async () => {
+    const { client } = fakeClient(answers);
+    show(client, ["Sources.CodeHosts.Read", "Sources.Projects.Read"]);
+    await open();
+    await screen.findByText("web (Not followed)", { exact: false });
+    for (const name of ["Rename", "Deactivate", "Follow"]) expect(screen.queryByRole("button", { name })).toBeNull();
   });
 });

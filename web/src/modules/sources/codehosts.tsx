@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { ifMatch } from "@eolent/api-client";
 import { Allowed } from "@eolent/core/react";
-import { ProblemAlert, RecordLink, useCreateRequest, useDate, useGridLabels, useSelectedRecord, useT } from "@eolent/shell";
+import { ProblemAlert, RecordLink, useAsk, useCreateRequest, useDate, useGridLabels, useSelectedRecord, useT } from "@eolent/shell";
 import { useChange, useList, useResource } from "@eolent/shell/data";
 import { Badge, Button, DataGrid, Detail, DetailList, EmptyState, FormField, Input, LoadMore, Page, Section, Spinner, Stack, Toolbar } from "@eolent/ui";
 import type { GridColumn } from "@eolent/ui";
@@ -379,34 +379,118 @@ function EditCodeHost(props: {
   );
 }
 
-/** A project of the host with the button that follows it or stops following it. */
+/** A project of the host: Follow or Stop following, Rename, and Deactivate (after asking) or Reactivate. A deactivated project is not polled and cannot be followed (PRD P4). */
 function ProjectLine(props: {
-  readonly project: { readonly id: string; readonly name: string; readonly isFollowed: boolean; readonly version: string };
+  readonly project: { readonly id: string; readonly name: string; readonly isFollowed: boolean; readonly status: string; readonly version: string };
   readonly onChanged: () => void;
 }): ReactNode {
   const t = useT();
   const client = useAppClient();
   const change = useChange();
+  const [ask, dialog] = useAsk();
+  const [renaming, setRenaming] = useState<string | undefined>(undefined);
   const { project } = props;
+  const active = project.status !== "deactivated";
+  const patch = (body: { name?: string; isFollowed?: boolean }, after?: () => void): void => {
+    void change.run(() => client.patch("/api/v1/projects/{projectId}", { path: { projectId: project.id }, headers: { "If-Match": ifMatch(project) }, body }), {}).then((done) => {
+      if (done === undefined) return;
+      after?.();
+      props.onChanged();
+    });
+  };
+  const switchTo = (what: "deactivate" | "reactivate"): void => {
+    void change
+      .run(() => client.post(`/api/v1/projects/{projectId}/${what}` as "/api/v1/projects/{projectId}/deactivate", { path: { projectId: project.id }, headers: { "If-Match": ifMatch(project) } }), {})
+      .then((done) => {
+        if (done !== undefined) props.onChanged();
+      });
+  };
   return (
     <li>
-      {`${project.name} (${t(project.isFollowed ? "sources.codeHosts.projects.followed" : "sources.codeHosts.projects.notFollowed")}) `}
-      <Allowed permission="Sources.Projects.Update">
-        <Button
-          variant="ghost"
-          size="sm"
-          disabled={change.pending}
-          onClick={() => {
-            void change
-              .run(() => client.patch("/api/v1/projects/{projectId}", { path: { projectId: project.id }, headers: { "If-Match": ifMatch(project) }, body: { isFollowed: !project.isFollowed } }), {})
-              .then((done) => {
-                if (done !== undefined) props.onChanged();
-              });
+      {dialog}
+      {renaming === undefined ? (
+        `${project.name} (${active ? t(project.isFollowed ? "sources.codeHosts.projects.followed" : "sources.codeHosts.projects.notFollowed") : t("sources.codeHosts.projects.deactivated")}) `
+      ) : (
+        <form
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            patch({ name: renaming.trim() }, () => {
+              setRenaming(undefined);
+            });
           }}
         >
-          {t(project.isFollowed ? "sources.codeHosts.projects.unfollow" : "sources.codeHosts.projects.follow")}
-        </Button>
-      </Allowed>
+          <Input
+            aria-label={t("sources.codeHosts.projects.name")}
+            value={renaming}
+            maxLength={255}
+            onChange={(event) => {
+              setRenaming(event.target.value);
+            }}
+          />
+          <Button type="submit" size="sm" disabled={change.pending || renaming.trim() === "" || renaming.trim() === project.name}>
+            {t("sources.codeHosts.save")}
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setRenaming(undefined);
+            }}
+          >
+            {t("sources.codeHosts.close")}
+          </Button>
+        </form>
+      )}
+      {renaming !== undefined ? null : (
+        <>
+          {active ? (
+            <Allowed permission="Sources.Projects.Update">
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={change.pending}
+                onClick={() => {
+                  patch({ isFollowed: !project.isFollowed });
+                }}
+              >
+                {t(project.isFollowed ? "sources.codeHosts.projects.unfollow" : "sources.codeHosts.projects.follow")}
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={change.pending}
+                onClick={() => {
+                  setRenaming(project.name);
+                }}
+              >
+                {t("sources.codeHosts.projects.rename")}
+              </Button>
+            </Allowed>
+          ) : null}
+          <Allowed permission="Sources.Projects.Deactivate">
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={change.pending}
+              onClick={() => {
+                if (!active) {
+                  switchTo("reactivate");
+                  return;
+                }
+                ask(
+                  { title: t("sources.codeHosts.projects.deactivate.title", { name: project.name }), detail: t("sources.codeHosts.projects.deactivate.detail"), confirmLabel: t("sources.codeHosts.projects.deactivate"), cancelLabel: t("sources.codeHosts.close"), destructive: true },
+                  () => {
+                    switchTo("deactivate");
+                  },
+                );
+              }}
+            >
+              {t(active ? "sources.codeHosts.projects.deactivate" : "sources.codeHosts.projects.reactivate")}
+            </Button>
+          </Allowed>
+        </>
+      )}
       {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
     </li>
   );

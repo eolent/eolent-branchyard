@@ -293,6 +293,13 @@ Caddy compressed every response, the API's included, and it changes the ETag of 
 - **Decisions:** no backend change. An emptied description is sent as `null`; an emptied pool as an empty list, and the server decides whether that is allowed.
 - **Gaps:** the screen does not warn that a smaller pool cannot free a name that a running environment uses (the server refuses it, and the refusal is shown); projects still have no edit screen of their own.
 
+## Entry 38: the web, rename and deactivate a project
+
+- **What Eolent gave for free:** the PATCH and deactivate/reactivate operations of the Sources module (already there), the confirmation dialog, `Allowed`.
+- **What we had to write:** on each project line of the Code hosts screen: Rename (an inline form; the name is limited to 255 like the validator), Deactivate (after a confirmation) and Reactivate. A deactivated project shows as such and offers only Reactivate, because it cannot be followed or renamed (PRD P4). Rename and Follow need `Sources.Projects.Update`, Deactivate and Reactivate `Sources.Projects.Deactivate`; the record version goes in `If-Match`.
+- **Decisions:** no backend change; a deactivated project stays in the list of its host so it can be brought back.
+- **Gaps:** the confirmation does not say which templates use the project (the server refuses to publish against a deactivated one); the project lines are still a plain list, not a grid.
+
 ## Fix: every environment with a one-time step showed as degraded
 
 A one-time step (a migration, a seed) exits when it is done, and Komodo counts a stack whose containers are partly running and partly exited as unhealthy, which Branchyard shows as degraded. So every environment with such a step looked broken while it ran fine. The engine now gives Komodo the one-time steps as the stack's ignored services, which leaves them out of the stack's state; Komodo's own documentation describes exactly this case. Ignoring them must not hide a step that failed, and one that nothing waits for would leave the rest running; so when Komodo says running, the engine also reads the containers of the one-time steps and reports degraded if one exited with a code other than 0. The change takes effect at an environment's next deployment.
