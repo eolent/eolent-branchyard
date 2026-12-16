@@ -483,6 +483,18 @@
   },
   "events": [
     {
+      "name": "environments.engine.cleaning-failed",
+      "direction": "publishes",
+      "entity": "EngineReport",
+      "description": "A part of the daily cleaning (the prune or the disk measure) failed after a run in which it did not; sent once when it starts to fail, not every day it keeps failing."
+    },
+    {
+      "name": "environments.engine.differences",
+      "direction": "publishes",
+      "entity": "EngineReport",
+      "description": "The comparison of the engine with the records found stacks or clones that only one side has, after a run that found none; sent once, with the counts."
+    },
+    {
       "name": "environments.engine.disk-warning",
       "direction": "publishes",
       "entity": "EngineReport",

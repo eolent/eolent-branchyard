@@ -300,7 +300,14 @@ Caddy compressed every response, the API's included, and it changes the ETag of 
 - **Decisions:** no backend change; a deactivated project stays in the list of its host so it can be brought back.
 - **Gaps:** the confirmation does not say which templates use the project (the server refuses to publish against a deactivated one); the project lines are still a plain list, not a grid.
 
-## Entry 39: the environments module, keep running without an expiry
+## Entry 39: events for engine differences and a failed cleaning (M6)
+
+- **What Eolent gave for free:** the outbox and the platform webhooks (as for the disk warning, entry 36).
+- **What we had to write:** `environments.engine.differences` (counts) and `environments.engine.cleaning-failed` (part `prune` or `disk`), published by `ReconcileAsync` and `CleanEngineAsync` on the change from none to some, with the manifest events, data records, PRD M6 and two tests.
+- **Decisions:** one event when a state begins, as for the disk; no names and no engine text in the data (the report page has them behind its permission).
+- **Gaps:** no reminder while a state lasts; an engine that cannot be read for a night makes the differences announce again afterwards.
+
+## Entry 40: the environments module, keep running without an expiry
 
 - **What Eolent gave for free:** a permission of its own from one line of the manifest (the administrator role holds it at once), `If-Match` and the ETag, the outbox for the two events, the generated client, `Allowed` in the form and the permission of a related part.
 - **What we had to write:** `keep` and `release` (PRD E9), `keepReason` on create, four columns and a check constraint, one line in the worker's expiry step, the response without an expiry while an environment is kept, and the switch on the record and in the form.

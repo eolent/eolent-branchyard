@@ -149,4 +149,26 @@ public sealed class EnvironmentReconcileTests
         report = await world.Maintenance.ReconcileAsync(CancellationToken.None);
         Assert.Empty(Items(report.OnlyInRecordsJson));
     }
+
+    [Fact]
+    [Trait("requirement", "M6")]
+    public async Task M6_differences_are_announced_once_when_they_appear_and_again_after_they_went_away()
+    {
+        var (world, _, matching) = await RunningAsync();
+        int Sent() => world.Outbox.Published.Count(static e => e.Type == EnvironmentsEvents.EngineDifferences);
+
+        await world.Maintenance.ReconcileAsync(CancellationToken.None);
+        Assert.Equal(0, Sent());
+
+        world.Engine.Inventory = new EngineInventory([.. matching.Stacks, "by-ghost"], matching.Clones);
+        await world.Maintenance.ReconcileAsync(CancellationToken.None);
+        await world.Maintenance.ReconcileAsync(CancellationToken.None); // the same differences: nothing new
+        Assert.Equal(1, Sent());
+
+        world.Engine.Inventory = matching;
+        await world.Maintenance.ReconcileAsync(CancellationToken.None);
+        world.Engine.Inventory = new EngineInventory([.. matching.Stacks, "by-ghost"], matching.Clones);
+        await world.Maintenance.ReconcileAsync(CancellationToken.None);
+        Assert.Equal(2, Sent());
+    }
 }
