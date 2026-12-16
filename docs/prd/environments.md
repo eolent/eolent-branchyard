@@ -44,6 +44,8 @@ An **environment** is a named, isolated running copy of a template in which each
 - **E7.** An environment reports its **links**: the address of each exposed component, built from the component name and the host name.
 
 - **E8.** An administrator can **move an environment to a newer published version of its template**. The environment keeps its name, host name, database, owner and expiry. Slots are matched to components **by name**: a component present in both keeps its slot, one added by the newer version gets a slot on the default branch, one removed loses its slot. The newer version must be published (not retired), have a higher number, and use the same database engine and database name pattern, otherwise the move is refused with the reason. The move is a deployment (reason `upgrade`); the one-time steps of the newer version run again, so a migration reaches the existing database. The environment's record shows which version it came from and which it runs now.
+- **E9.** An administrator can **keep an environment running without an expiry**, for example for the length of a project, and must say why. A kept environment is not stopped for its age, and when a person stops it, it is not destroyed after the grace period. It keeps its place of the running limit, and a person can still stop and destroy it. Everyone who can read the environment sees that it is kept, since when and why. It can be **released**: it then expires again.
+  *Decisions (2026-12-16, the first build).* `POST .../keep` with a `reason` (1 to 200 characters) and `POST .../release`, both with `If-Match` and the permission `Environments.Environments.Keep`; the owner has no right to either without it, because a kept environment takes a place from everyone else for as long as it lives. A create takes `keepReason` (same permission, refused together with `expiryWorkdays`). While it is kept, `expiresAt`, `workdaysLeft` and `destroyAt` are null and `keptAt`, `keptBy` and `keptReason` are set; extending is refused (`Kept`), keeping again replaces the reason and who keeps it, and leaves `keptAt` (since when) as it was. Release gives the default life from now, and the grace period of a stopped environment counts from the release, so nothing is stopped or destroyed at once. A first deployment that fails still stops the environment (D3). The longest life (`MaxExpiryWorkdays`) stays as it is for all others.
 
 ### Slots
 
@@ -106,6 +108,7 @@ An **environment** is a named, isolated running copy of a template in which each
 | `Environments.Environments.Create` | E1 |
 | `Environments.Environments.ChangeOwn` | deploy, change slots, extend, stop, start and destroy one's own (E3) |
 | `Environments.Environments.ChangeAny` | the same for anyone's |
+| `Environments.Environments.Keep` | keep anyone's environment without an expiry, and release it (E9; the administrator only) |
 | `Environments.Preview.Read` | D9 |
 | `Environments.Environments.Upgrade` | E8 (the administrator only) |
 | `Environments.Settings.Manage` | the limits |
@@ -115,7 +118,7 @@ The viewer role gets `Read`; the tester role gets `Read`, `Create`, `ChangeOwn` 
 
 ## 7. Events
 
-`environments.environment.created`, `.ready` (all components healthy), `.failed`, `.stopped`, `.started`, `.expiring` (one workday before it stops), `.extended`, `.upgraded`, `.destroyed`; `environments.deployment.started`, `.succeeded`, `.failed`; `environments.engine.disk-warning` (M5), `.differences` and `.cleaning-failed` (M6). An event carries the ids, the state and the host name; it never carries a name of a person or a secret.
+`environments.environment.created`, `.ready` (all components healthy), `.failed`, `.stopped`, `.started`, `.expiring` (one workday before it stops), `.extended`, `.kept`, `.released` (E9), `.upgraded`, `.destroyed`; `environments.deployment.started`, `.succeeded`, `.failed`; `environments.engine.disk-warning` (M5), `.differences` and `.cleaning-failed` (M6). An event carries the ids, the state and the host name; it never carries a name of a person or a secret.
 
 *Decisions (2026-12-14, the first build of the events).* Every event is created through the outbox in the same transaction as the change, so it is published once and only if the change is saved. `created` and `started` are published when asked (the use case); `stopped` when the engine has confirmed the stop (not when it was asked), once, whoever asked (the owner, the expiry or a failed first deployment); `ready` and `deployment.succeeded` when a deployment succeeds, `failed` and `deployment.failed` when one fails, `deployment.started` when the build begins; `extended` with an extension; `destroyed` when the removal has finished. `expiring` is published by the worker once per expiry, the first run in which the expiry is within one workday (a stored `ExpiringNoticeFor` remembers the expiry it was published for, so an extension allows the next notice); an environment that is created with less than a workday of life gets its notice at once. `upgraded` is published when the upgrade (E8) is built.
 

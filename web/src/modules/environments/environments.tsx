@@ -1,5 +1,5 @@
 // The Environments screen: the list of environments (a list page of the kit), the form that deploys a new one from a published template version (a branch or an open pull request per built component),
-// and the open environment as a record section with its state, last deployment, error text of a failure, Destroy, links, log, preview, redeploy, stop, start and extend. The report on the engine is its own page.
+// and the open environment as a record section with its state, last deployment, error text of a failure, Destroy, links, log, preview, redeploy, stop, start, extend and keep running. The report on the engine is its own page.
 import { useCallback, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { ifMatch } from "@eolent/api-client";
@@ -8,7 +8,7 @@ import type { RecordAction, RelatedPart } from "@eolent/shell";
 import { ProblemAlert, RecordLink, RecordSection, declaredColumns, useCreateRequest, useDate, useListPage, useT } from "@eolent/shell";
 import type { FieldSpec } from "@eolent/shell/forms";
 import { useChange, useResource } from "@eolent/shell/data";
-import { Badge, Button, Detail, DetailList, Dialog, EmptyState, Link, Page, Section, Select, Spinner, Stack, Text, Toolbar } from "@eolent/ui";
+import { Badge, Button, Detail, DetailList, Dialog, EmptyState, FormField, Input, Link, Page, Section, Select, Spinner, Stack, Text, Toolbar } from "@eolent/ui";
 import { useAppClient } from "../../client-context.tsx";
 import type { operations } from "../../generated/schema.d.ts";
 import { lists } from "../../generated/lists.ts";
@@ -46,6 +46,19 @@ function isMoving(environment: Environment): boolean {
     (environment.wantedState === "stopped" && environment.observedState !== "stopped" && environment.observedState !== "failed") ||
     (environment.wantedState === "destroyed" && environment.observedState !== "destroyed" && environment.observedState !== "failed")
   );
+}
+
+/** Whether the environment is kept running without an expiry (PRD E9). */
+function isKept(environment: Environment): boolean {
+  return environment.keptAt !== null && environment.keptAt !== undefined;
+}
+
+/** What "Stops on" shows: the expiry with the workdays left of a running environment, or since when and why it has none. */
+function expiresLabel(environment: Environment, t: ReturnType<typeof useT>, date: ReturnType<typeof useDate>): string {
+  if (environment.wantedState !== "destroyed" && isKept(environment)) {
+    return t("environments.noExpiry", { date: date(environment.keptAt), reason: environment.keptReason ?? "" });
+  }
+  return environment.wantedState === "running" ? `${date(environment.expiresAt)} (${t("environments.workdaysLeft", { count: environment.workdaysLeft ?? 0 })})` : "";
 }
 
 /** The environments: a list, the New environment form, and the open environment (`/environments/<id>`). */
@@ -191,7 +204,7 @@ function EnvironmentDetail(props: { readonly id: string; readonly onChanged: () 
     client.get("/api/v1/environments/{environmentId}", { path: { environmentId: props.id }, signal }).then((environment) => ({
       ...environment,
       templateLabel: `${environment.templateName} v${String(environment.templateVersionNumber)}`,
-      expiresLabel: environment.wantedState === "running" ? `${date(environment.expiresAt)} (${t("environments.workdaysLeft", { count: environment.workdaysLeft })})` : "",
+      expiresLabel: expiresLabel(environment, t, date),
       queueLabel: environment.queuePosition === null || environment.queuePosition === undefined ? "" : t("environments.queuePosition", { position: environment.queuePosition }),
       followLabel: environment.followNotice === null || environment.followNotice === undefined ? "" : t("environments.followNotice", { notice: environment.followNotice }),
     }));
@@ -231,7 +244,8 @@ function EnvironmentDetail(props: { readonly id: string; readonly onChanged: () 
       }),
   };
   const related: readonly RelatedPart<EnvironmentRecord>[] = [
-    { id: "extend", permission: "Environments.Environments.ChangeOwn", render: (environment, changed) => (environment.wantedState === "running" ? <ExtendPart environment={environment} onChanged={changed} /> : null) },
+    { id: "extend", permission: "Environments.Environments.ChangeOwn", render: (environment, changed) => (environment.wantedState === "running" && !isKept(environment) ? <ExtendPart environment={environment} onChanged={changed} /> : null) },
+    { id: "keep", permission: "Environments.Environments.Keep", render: (environment, changed) => (environment.wantedState === "destroyed" ? null : <KeepPart environment={environment} onChanged={changed} />) },
     { id: "refs", permission: "Environments.Environments.ChangeOwn", render: (environment, changed) => <RefsPart environment={environment} onChanged={changed} /> },
     { id: "preview", permission: "Environments.Preview.Read", render: (environment) => (environment.wantedState === "destroyed" ? null : <PreviewPart environment={environment} />) },
     { id: "links", permission: "Environments.Environments.Read", render: (environment) => <LinksPart environment={environment} /> },
@@ -304,6 +318,62 @@ function ExtendPart(props: { readonly environment: EnvironmentRecord; readonly o
           {t("environments.extend")}
         </Button>
       </Stack>
+      {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
+    </Stack>
+  );
+}
+
+/** Keep the environment running without an expiry, with a reason, or let a kept one expire again (PRD E9). */
+function KeepPart(props: { readonly environment: EnvironmentRecord; readonly onChanged: () => void }): ReactNode {
+  const t = useT();
+  const client = useAppClient();
+  const change = useChange();
+  const [reason, setReason] = useState("");
+  const request = { path: { environmentId: props.environment.id }, headers: { "If-Match": ifMatch(props.environment) } };
+  const done = (result: unknown): void => {
+    if (result !== undefined) props.onChanged();
+  };
+  return (
+    <Stack>
+      {isKept(props.environment) ? (
+        <Stack direction="horizontal">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={change.pending}
+            onClick={() => {
+              void change.run(() => client.post("/api/v1/environments/{environmentId}/release", request), { success: t("environments.released") }).then(done);
+            }}
+          >
+            {t("environments.release")}
+          </Button>
+        </Stack>
+      ) : (
+        <FormField htmlFor="env-keep-reason" label={t("environments.keep.reason")} error={change.fields.reason}>
+          <Stack direction="horizontal">
+            <Input
+              id="env-keep-reason"
+              value={reason}
+              maxLength={200}
+              onChange={(event) => {
+                setReason(event.target.value);
+              }}
+            />
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={change.pending || reason.trim() === ""}
+              onClick={() => {
+                void change
+                  .run(() => client.post("/api/v1/environments/{environmentId}/keep", { ...request, body: { reason: reason.trim() } }), { success: t("environments.kept") })
+                  .then(done);
+              }}
+            >
+              {t("environments.keep")}
+            </Button>
+          </Stack>
+        </FormField>
+      )}
       {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
     </Stack>
   );

@@ -307,7 +307,14 @@ Caddy compressed every response, the API's included, and it changes the ETag of 
 - **Decisions:** one event when a state begins, as for the disk; no names and no engine text in the data (the report page has them behind its permission).
 - **Gaps:** no reminder while a state lasts; an engine that cannot be read for a night makes the differences announce again afterwards.
 
-## Entry 40: the web, Code hosts on the list page and the record section
+## Entry 40: the environments module, keep running without an expiry
+
+- **What Eolent gave for free:** a permission of its own from one line of the manifest (the administrator role holds it at once), `If-Match` and the ETag, the outbox for the two events, the generated client, `Allowed` in the form and the permission of a related part.
+- **What we had to write:** `keep` and `release` (PRD E9), `keepReason` on create, four columns and a check constraint, one line in the worker's expiry step, the response without an expiry while an environment is kept, and the switch on the record and in the form.
+- **Decisions:** a separate mark and not a far-away date, so a screen can say why and since when, and the longest life stays as it is for everyone else. A permission of its own, because a kept environment takes a place of the running limit from everyone. The grace period after a release counts from the release (`releasedAt`), and the real time of the stop is not changed.
+- **Gaps:** the list does not mark kept environments, and the screen shows since when and why but not who (`keptBy` is an id; the API and the audit trail have it). Nothing reminds anyone that a kept environment may no longer be needed.
+
+## Entry 41: the web, Code hosts on the list page and the record section
 
 - **What Eolent gave for free:** `useListPage` (sorting by the declared columns, paging, the open record in the address), `RecordSection` (state badge, actions, Edit as a form in place, a write-only secret field, related parts) and the dialog for creating.
 - **What we had to write:** the page moved from a grid with its own detail to `useListPage` and `RecordSection`: the connect form in a dialog; Test the connection, Poll now, Switch polling off or on as record actions (the answer of a test or a poll is shown as a message above the record); the change form as `update` (name, address, user name, and the password as a secret field, sent only when typed); the projects and the repositories the host offers as a related part.

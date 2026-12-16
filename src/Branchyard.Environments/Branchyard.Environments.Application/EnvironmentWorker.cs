@@ -172,6 +172,11 @@ public sealed class EnvironmentWorker
         var now = _time.GetUtcNow();
         foreach (var environment in living)
         {
+            if (environment.IsKept)
+            {
+                continue; // PRD E9: no expiry, no notice of one, and no destroy after a stop
+            }
+
             if (environment.WantedState == WantedStates.Running && environment.ExpiresAt <= now)
             {
                 environment.WantedState = WantedStates.Stopped;

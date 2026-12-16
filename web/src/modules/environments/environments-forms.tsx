@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { ifMatch } from "@eolent/api-client";
+import { Allowed } from "@eolent/core/react";
 import { ProblemAlert, useT } from "@eolent/shell";
 import { useChange, useResource } from "@eolent/shell/data";
 import { Button, Checkbox, EmptyState, FormField, Input, Section, Select, Spinner, Stack } from "@eolent/ui";
@@ -44,6 +45,7 @@ export function NewEnvironment(props: { readonly onCreated: (id: string) => void
   const [name, setName] = useState("");
   const [versionId, setVersionId] = useState("");
   const [hostName, setHostName] = useState("");
+  const [keepReason, setKeepReason] = useState("");
   const [choices, setChoices] = useState<Readonly<Record<string, Choice>>>({});
   if (options.result.state === "loading") {
     return <Spinner label={t("shell.loading")} />;
@@ -71,7 +73,7 @@ export function NewEnvironment(props: { readonly onCreated: (id: string) => void
             .run(
               (idempotencyKey) =>
                 client.post("/api/v1/environments", {
-                  body: { name: name.trim(), templateVersionId: version.versionId, hostName: hostName === "" ? null : hostName, components },
+                  body: { name: name.trim(), templateVersionId: version.versionId, hostName: hostName === "" ? null : hostName, components, ...(keepReason.trim() === "" ? {} : { keepReason: keepReason.trim() }) },
                   headers: { "Idempotency-Key": idempotencyKey },
                 }),
               { create: true, success: t("environments.deployed") },
@@ -126,6 +128,18 @@ export function NewEnvironment(props: { readonly onCreated: (id: string) => void
               ))}
             </Select>
           </FormField>
+          <Allowed permission="Environments.Environments.Keep">
+            <FormField htmlFor="env-keep" label={t("environments.keep.optional")} error={change.fields.keepReason}>
+              <Input
+                id="env-keep"
+                value={keepReason}
+                maxLength={200}
+                onChange={(event) => {
+                  setKeepReason(event.target.value);
+                }}
+              />
+            </FormField>
+          </Allowed>
           {built.map((component) => (
             <ComponentRef
               key={`${version.versionId}-${component.name}`}

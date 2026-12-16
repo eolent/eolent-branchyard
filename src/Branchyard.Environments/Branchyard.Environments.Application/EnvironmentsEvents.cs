@@ -29,6 +29,12 @@ public static class EnvironmentsEvents
     /// <summary>The life of an environment was extended.</summary>
     public const string EnvironmentExtended = "environments.environment.extended";
 
+    /// <summary>An environment is kept running without an expiry (PRD E9).</summary>
+    public const string EnvironmentKept = "environments.environment.kept";
+
+    /// <summary>An environment is no longer kept: it expires again.</summary>
+    public const string EnvironmentReleased = "environments.environment.released";
+
     /// <summary>An environment was destroyed: its containers, stack, clones and database are gone.</summary>
     public const string EnvironmentDestroyed = "environments.environment.destroyed";
 

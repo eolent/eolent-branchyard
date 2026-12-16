@@ -209,4 +209,149 @@ public sealed class EnvironmentExpiryTests
         Assert.Equal(DeploymentStates.Cancelled, waiting.State);
         Assert.Single(world.Engine.Deployed);
     }
+
+    private static async Task KeepAsync(World world, Environment environment, string reason = "The whole project")
+    {
+        world.Permissions.Held.Add(EnvironmentService.Keep);
+        await world.Service.KeepAsync(environment, new KeepEnvironment(reason), CancellationToken.None);
+    }
+
+    [Fact]
+    [Trait("requirement", "E9")]
+    public async Task E9_a_kept_environment_is_never_stopped_for_its_age_and_gets_no_notice_of_an_expiry()
+    {
+        var (world, environment) = await RunningAsync(); // three workdays: the worker's first run is too early for a notice
+        await KeepAsync(world, environment, "  The whole project ");
+        Assert.Equal("The whole project", environment.KeptReason);
+        Assert.NotNull(environment.KeptBy);
+
+        world.Time.Set(Monday.AddDays(200));
+        await world.Worker.RunAsync(CancellationToken.None);
+
+        Assert.Equal(WantedStates.Running, environment.WantedState);
+        Assert.Null(environment.ExpiringNoticeFor);
+    }
+
+    [Fact]
+    [Trait("requirement", "E9")]
+    public async Task E9_a_kept_environment_that_was_stopped_is_not_destroyed_and_can_be_destroyed_by_hand()
+    {
+        var (world, environment) = await RunningAsync();
+        await world.Service.StopAsync(environment, CancellationToken.None);
+        await KeepAsync(world, environment); // a stopped one can be kept too
+        Assert.Null(environment.DestroyAtOf(3));
+
+        world.Time.Set(Monday.AddDays(200));
+        await world.Worker.RunAsync(CancellationToken.None);
+        Assert.Equal(WantedStates.Stopped, environment.WantedState);
+
+        await world.Service.DestroyAsync(environment, CancellationToken.None);
+        await world.Worker.RunAsync(CancellationToken.None);
+        Assert.NotNull(environment.DestroyedAt);
+    }
+
+    [Fact]
+    [Trait("requirement", "E9")]
+    public async Task E9_keeping_again_replaces_the_reason_and_leaves_since_when_as_it_was()
+    {
+        var (world, environment) = await RunningAsync();
+        await KeepAsync(world, environment, "First reason");
+        var since = environment.KeptAt;
+        world.Time.Set(Monday.AddDays(30));
+
+        await KeepAsync(world, environment, "Second reason");
+
+        Assert.Equal("Second reason", environment.KeptReason);
+        Assert.Equal(since, environment.KeptAt);
+
+        await world.Service.ReleaseAsync(environment, CancellationToken.None);
+        await KeepAsync(world, environment, "Third reason");
+        Assert.Equal(world.Time.GetUtcNow(), environment.KeptAt); // after a release it is a new keeping
+    }
+
+    [Fact]
+    [Trait("requirement", "E9")]
+    public async Task E9_releasing_gives_a_running_environment_the_default_life_from_now()
+    {
+        var (world, environment) = await RunningAsync(1);
+        await KeepAsync(world, environment);
+        var later = Monday.AddDays(70);
+        world.Time.Set(later);
+
+        await world.Service.ReleaseAsync(environment, CancellationToken.None);
+        await world.Worker.RunAsync(CancellationToken.None);
+
+        Assert.False(environment.IsKept);
+        Assert.Null(environment.KeptBy);
+        Assert.Null(environment.KeptReason);
+        Assert.Equal(Workdays.Add(later, 3), environment.ExpiresAt);
+        Assert.Equal(WantedStates.Running, environment.WantedState);
+
+        world.Time.Set(environment.ExpiresAt.AddMinutes(1));
+        await world.Worker.RunAsync(CancellationToken.None);
+        Assert.Equal(WantedStates.Stopped, environment.WantedState);
+    }
+
+    [Fact]
+    [Trait("requirement", "E9")]
+    public async Task E9_releasing_a_stopped_environment_starts_the_grace_period_and_does_not_destroy_it_at_once()
+    {
+        var (world, environment) = await RunningAsync();
+        await KeepAsync(world, environment);
+        await world.Service.StopAsync(environment, CancellationToken.None);
+        var later = Monday.AddDays(70);
+        world.Time.Set(later);
+
+        await world.Service.ReleaseAsync(environment, CancellationToken.None);
+        await world.Worker.RunAsync(CancellationToken.None);
+
+        Assert.Equal(WantedStates.Stopped, environment.WantedState);
+        Assert.Equal(Workdays.Add(later, 3), environment.DestroyAtOf(3));
+        world.Time.Set(Workdays.Add(later, 3).AddMinutes(1));
+        await world.Worker.RunAsync(CancellationToken.None);
+        Assert.NotNull(environment.DestroyedAt);
+    }
+
+    [Fact]
+    [Trait("requirement", "E9")]
+    public async Task E9_the_owner_without_the_permission_can_neither_keep_release_nor_create_a_kept_environment()
+    {
+        var (world, environment) = await RunningAsync();
+
+        Assert.Equal("Eolent.Forbidden", await CodeOf(() => world.Service.KeepAsync(environment, new KeepEnvironment("Mine"), CancellationToken.None)));
+        Assert.Equal("Eolent.Forbidden", await CodeOf(() => world.Service.ReleaseAsync(environment, CancellationToken.None)));
+        Assert.Equal("Eolent.Forbidden", await CodeOf(() => world.Service.CreateAsync(new CreateEnvironment("B", Templates.VersionId, null, null, null, "Mine"), CancellationToken.None)));
+        Assert.False(environment.IsKept);
+    }
+
+    [Fact]
+    [Trait("requirement", "E9")]
+    public async Task E9_an_environment_can_be_kept_from_its_creation_but_not_with_an_expiry_as_well()
+    {
+        var world = new World();
+        world.Permissions.Held.Add(EnvironmentService.Keep);
+
+        await Assert.ThrowsAsync<EolentValidationException>(() => world.Service.CreateAsync(new CreateEnvironment("A", Templates.VersionId, null, null, 2, "Project"), CancellationToken.None));
+        await Assert.ThrowsAsync<EolentValidationException>(() => world.Service.CreateAsync(new CreateEnvironment("A", Templates.VersionId, null, null, null, " "), CancellationToken.None));
+        var (environment, _) = await world.Service.CreateAsync(new CreateEnvironment("A", Templates.VersionId, null, null, null, "Project"), CancellationToken.None);
+
+        Assert.True(environment.IsKept);
+        Assert.Equal("Project", environment.KeptReason);
+    }
+
+    [Fact]
+    [Trait("requirement", "E9")]
+    public async Task E9_keeping_needs_a_reason_extending_a_kept_one_is_refused_and_a_destroyed_one_is_not_kept()
+    {
+        var (world, environment) = await RunningAsync();
+        await Assert.ThrowsAsync<EolentValidationException>(() => KeepAsync(world, environment, " "));
+        await Assert.ThrowsAsync<EolentValidationException>(() => KeepAsync(world, environment, new string('x', 201)));
+
+        await KeepAsync(world, environment);
+        Assert.Equal("Environments.Environments.Kept", await CodeOf(() => world.Service.ExtendAsync(environment, new ExtendEnvironment(1), CancellationToken.None)));
+
+        await world.Service.DestroyAsync(environment, CancellationToken.None);
+        Assert.Equal("Environments.Environments.Destroyed", await CodeOf(() => KeepAsync(world, environment)));
+        Assert.Equal("Environments.Environments.Destroyed", await CodeOf(() => world.Service.ReleaseAsync(environment, CancellationToken.None)));
+    }
 }

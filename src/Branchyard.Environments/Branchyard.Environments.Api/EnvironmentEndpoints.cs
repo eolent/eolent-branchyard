@@ -67,7 +67,7 @@ public sealed record DeploymentLogResponse(string? LogTail, DateTimeOffset? LogT
 /// <summary>The preview of an environment (PRD D9). Its secrets are placeholders.</summary>
 public sealed record PreviewResponse(string Compose, string Digest, IReadOnlyList<SlotResponse> Slots);
 
-/// <summary>An environment as the API shows it. <c>version</c> is the concurrency token. Its secrets are never shown (PRD D5).</summary>
+/// <summary>An environment as the API shows it. One that is kept (PRD E9) has no <c>expiresAt</c> and no <c>workdaysLeft</c>. <c>version</c> is the concurrency token. Its secrets are never shown (PRD D5).</summary>
 public sealed record EnvironmentResponse(
     Guid Id,
     string Name,
@@ -82,8 +82,11 @@ public sealed record EnvironmentResponse(
     DateTimeOffset? ObservedAt,
     string? ObservationNote,
     string? FollowNotice,
-    DateTimeOffset ExpiresAt,
-    int WorkdaysLeft,
+    DateTimeOffset? ExpiresAt,
+    int? WorkdaysLeft,
+    DateTimeOffset? KeptAt,
+    string? KeptBy,
+    string? KeptReason,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? QueuePosition,
     DateTimeOffset? StoppedAt,
     DateTimeOffset? DestroyAt,
@@ -196,6 +199,21 @@ public static class EnvironmentEndpoints
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
             .Produces<EnvironmentResponse>(StatusCodes.Status200OK);
+        endpoints.MapPost("/api/v1/environments/{environmentId}/keep", (Func<string, HttpContext, EnvironmentService, Task<IResult>>)KeepAsync)
+            .RequirePermission("Environments.Environments.Keep")
+            .EolentOperation(Module, "environmentsEnvironmentsKeep", Tenancy.TenantScoped, "Environment", "Keep an environment running without an expiry: it is neither stopped for its age nor destroyed after a stop, until it is released. Needs a reason; keeping it again replaces the reason and who keeps it, not since when. It still takes its place of the running limit, and can be stopped or destroyed by hand. Refused for a destroyed one (409).")
+            .Accepts<KeepEnvironment>("application/json")
+            .RequiresIfMatch()
+            .EmitsETag()
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .Produces<EnvironmentResponse>(StatusCodes.Status200OK);
+        endpoints.MapPost("/api/v1/environments/{environmentId}/release", (Func<string, HttpContext, EnvironmentService, Task<IResult>>)ReleaseAsync)
+            .RequirePermission("Environments.Environments.Keep")
+            .EolentOperation(Module, "environmentsEnvironmentsRelease", Tenancy.TenantScoped, "Environment", "Stop keeping an environment: it expires again, with the default life from now; a stopped one is destroyed when the grace period from now has passed. Releasing one that is not kept changes nothing. Refused for a destroyed one (409).")
+            .RequiresIfMatch()
+            .EmitsETag()
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .Produces<EnvironmentResponse>(StatusCodes.Status200OK);
         endpoints.MapPost("/api/v1/environments/{environmentId}/start", (Func<string, HttpContext, EnvironmentService, Task<IResult>>)StartAsync)
             .RequirePermission("Environments.Environments.ChangeOwn")
             .EolentOperation(Module, "environmentsEnvironmentsStart", Tenancy.TenantScoped, "Environment", "Start a stopped environment: it is wanted running and a deployment brings it back, with the refs of the last one resolved again or with other ones. It waits in the queue for a place of the running limit (queuePosition) and is deployed when the worker grants one. Refused for an environment that is not stopped or was destroyed (409), or when a ref cannot be resolved (422).")
@@ -220,7 +238,7 @@ public static class EnvironmentEndpoints
     }
 
     private static EnvironmentResponse Show(Environment e, EnvironmentClock clock, Deployment? last = null, IReadOnlyList<(string Component, string Url)>? links = null) => new(
-        e.Id, e.Name, e.HostName, e.TemplateId, e.TemplateName, e.TemplateVersionId, e.TemplateVersionNumber, e.OwnerSubject, e.WantedState, e.ObservedState, e.ObservedAt, e.ObservationNote, e.FollowNotice, e.ExpiresAt, e.WantedState == WantedStates.Running ? Workdays.Between(clock.Now, e.ExpiresAt) : 0, clock.Positions.TryGetValue(e.Id, out var position) ? position : null, e.StoppedAt, e.DestroyAtOf(clock.Grace), e.DestroyedAt,
+        e.Id, e.Name, e.HostName, e.TemplateId, e.TemplateName, e.TemplateVersionId, e.TemplateVersionNumber, e.OwnerSubject, e.WantedState, e.ObservedState, e.ObservedAt, e.ObservationNote, e.FollowNotice, e.IsKept ? null : e.ExpiresAt, e.IsKept ? null : e.WantedState == WantedStates.Running ? Workdays.Between(clock.Now, e.ExpiresAt) : 0, e.KeptAt, e.KeptBy, e.KeptReason, clock.Positions.TryGetValue(e.Id, out var position) ? position : null, e.StoppedAt, e.DestroyAtOf(clock.Grace), e.DestroyedAt,
         last is null ? null : Show(last), links?.Select(static l => new LinkResponse(l.Component, l.Url)).ToList(), e.Version, e.CreatedAt, e.UpdatedAt);
 
     private static DeploymentResponse Show(Deployment d) => new(
@@ -308,6 +326,28 @@ public static class EnvironmentEndpoints
         var deployments = await service.DeploymentsAsync(environment.Id, context.RequestAborted).ConfigureAwait(false);
         context.Response.SetETag(environment);
         return Results.Ok(Show(environment, await service.ClockAsync(context.RequestAborted).ConfigureAwait(false), (deployments.Count > 0 ? deployments[0] : null)));
+    }
+
+    private static async Task<IResult> KeepAsync(string environmentId, HttpContext context, EnvironmentService service)
+    {
+        var environment = await service.GetRequiredAsync(ParseId(environmentId), context.RequestAborted).ConfigureAwait(false);
+        context.Request.CheckIfMatch(environment);
+        var request = await context.Request.ReadFromJsonAsync<KeepEnvironment>(context.RequestAborted).ConfigureAwait(false)
+            ?? throw new EolentValidationException([new ValidationItem("Eolent.Validation.Malformed")]);
+        await service.KeepAsync(environment, request, context.RequestAborted).ConfigureAwait(false);
+        var deployments = await service.DeploymentsAsync(environment.Id, context.RequestAborted).ConfigureAwait(false);
+        context.Response.SetETag(environment);
+        return Results.Ok(Show(environment, await service.ClockAsync(context.RequestAborted).ConfigureAwait(false), (deployments.Count > 0 ? deployments[0] : null), await service.LinksAsync(environment, context.RequestAborted).ConfigureAwait(false)));
+    }
+
+    private static async Task<IResult> ReleaseAsync(string environmentId, HttpContext context, EnvironmentService service)
+    {
+        var environment = await service.GetRequiredAsync(ParseId(environmentId), context.RequestAborted).ConfigureAwait(false);
+        context.Request.CheckIfMatch(environment);
+        await service.ReleaseAsync(environment, context.RequestAborted).ConfigureAwait(false);
+        var deployments = await service.DeploymentsAsync(environment.Id, context.RequestAborted).ConfigureAwait(false);
+        context.Response.SetETag(environment);
+        return Results.Ok(Show(environment, await service.ClockAsync(context.RequestAborted).ConfigureAwait(false), (deployments.Count > 0 ? deployments[0] : null), await service.LinksAsync(environment, context.RequestAborted).ConfigureAwait(false)));
     }
 
     private static readonly System.Text.Json.JsonSerializerOptions ReportJson = new(System.Text.Json.JsonSerializerDefaults.Web);
