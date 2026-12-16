@@ -76,7 +76,7 @@ export function CodeHostsPage(): ReactNode {
     getRowId: (host) => host.id,
     empty: { none: t("sources.codeHosts.none"), action: createButton },
     actions: createButton,
-    detail: (id, close, controls) => <CodeHostDetail id={id} onChanged={controls.reload} onClose={close} />,
+    detail: (id, close, controls) => <CodeHostDetail key={id} id={id} onChanged={controls.reload} onClose={close} />,
     dialogs: (controls) => (
       <Dialog
         open={creating}
@@ -170,6 +170,8 @@ function CodeHostDetail(props: { readonly id: string; readonly onChanged: () => 
   const t = useT();
   const client = useAppClient();
   const [message, setMessage] = useState<string | undefined>(undefined);
+  // A poll changes the projects: the part is drawn again (a new key) so its lines and the "Added" marks are read afresh.
+  const [polls, setPolls] = useState(0);
   const load = useCallback((signal: AbortSignal) => client.get("/api/v1/sources/{sourceId}", { path: { sourceId: props.id }, signal }), [client, props.id]);
   const fields: readonly FieldSpec[] = [
     {
@@ -249,6 +251,7 @@ function CodeHostDetail(props: { readonly id: string; readonly onChanged: () => 
             then: (result) => {
               const done = result as { projectsPolled: number; projectsFailed: number; created: number; updated: number };
               setMessage(t("sources.codeHosts.refresh.done", { polled: done.projectsPolled, failed: done.projectsFailed, created: done.created, updated: done.updated }));
+              setPolls((n) => n + 1);
             },
           },
           switchAction("deactivate"),
@@ -259,7 +262,7 @@ function CodeHostDetail(props: { readonly id: string; readonly onChanged: () => 
             id: "projects",
             title: t("sources.codeHosts.projects"),
             permission: "Sources.Projects.Read",
-            render: (host, changed) => <Projects sourceId={host.id} onChanged={changed} />,
+            render: (host, changed) => <Projects key={polls} sourceId={host.id} onChanged={changed} />,
           },
         ]}
         onChanged={props.onChanged}

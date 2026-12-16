@@ -109,6 +109,18 @@ describe("the Code hosts screen", () => {
     expect((patch?.options?.headers as Record<string, string>)["If-Match"]).toBe('"v5"');
   });
 
+  it("reads the projects again after a poll", async () => {
+    let polled = false;
+    const { client, calls } = fakeClient({ ...answers, "POST /api/v1/sources/{sourceId}/refresh": () => { polled = true; return { projectsPolled: 1, projectsFailed: 0, created: 0, updated: 0 }; } });
+    show(client, all);
+    await open();
+    await screen.findByText("web (Not followed)", { exact: false });
+    const before = calls.filter((c) => c.path === "/api/v1/projects").length;
+    fireEvent.click(await screen.findByRole("button", { name: "Poll now" }));
+    await waitFor(() => expect(polled).toBe(true));
+    await waitFor(() => expect(calls.filter((c) => c.path === "/api/v1/projects").length).toBeGreaterThan(before));
+  });
+
   it("follows a project and adds a repository the host offers, but not one that has no clone address", async () => {
     const { client, calls } = fakeClient({ ...answers, "PATCH /api/v1/projects/{projectId}": () => project, "POST /api/v1/projects": () => project });
     show(client, all);
