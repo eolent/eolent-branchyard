@@ -44,6 +44,12 @@ public static class EnvironmentsEvents
     /// <summary>The data disk of the engine's server crossed the warning line (PRD M5).</summary>
     public const string EngineDiskWarning = "environments.engine.disk-warning";
 
+    /// <summary>The comparison of the engine with the records found differences after a run that found none (PRD M6).</summary>
+    public const string EngineDifferences = "environments.engine.differences";
+
+    /// <summary>A part of the daily cleaning failed after a run in which it did not (PRD M6).</summary>
+    public const string EngineCleaningFailed = "environments.engine.cleaning-failed";
+
     internal static void Publish(IOutbox outbox, string type, Environment environment)
         => outbox.Publish(type, new EnvironmentEventData(environment.Id, environment.HostName, environment.WantedState, environment.ObservedState), environment.Id.ToString());
 
@@ -72,3 +78,12 @@ public sealed record DeploymentEventData(Guid DeploymentId, Guid EnvironmentId, 
 /// <param name="TotalGb">The gigabytes in all.</param>
 /// <param name="Percent">The share used, in percent, with one decimal.</param>
 public sealed record EngineDiskWarningData(string Mount, double UsedGb, double TotalGb, double Percent);
+
+/// <summary>The data of the differences event (PRD M6): how many, never the names.</summary>
+/// <param name="OnlyInEngine">How many stacks and clones only the engine has.</param>
+/// <param name="OnlyInRecords">How many stacks and clones only the records have.</param>
+public sealed record EngineDifferencesData(int OnlyInEngine, int OnlyInRecords);
+
+/// <summary>The data of the cleaning-failed event (PRD M6): which part failed, never the engine's text.</summary>
+/// <param name="Part">Prune (images and build cache) or disk (the measure).</param>
+public sealed record EngineCleaningFailedData(string Part);

@@ -117,6 +117,8 @@ public sealed partial class EnvironmentMaintenance
         var report = await ReportRowAsync(now, cancellationToken).ConfigureAwait(false);
         report.UpdatedAt = now;
         var wasWarning = report.DiskWarning;
+        var hadPruneError = report.PruneError is not null;
+        var hadDiskError = report.DiskError is not null;
         if (pruned)
         {
             report.PrunedAt = now;
@@ -132,6 +134,17 @@ public sealed partial class EnvironmentMaintenance
         {
             // Once when the disk crosses the line (PRD M5); while it stays over, the report page shows it. A failed measure changes nothing and sends nothing.
             _outbox.Publish(EnvironmentsEvents.EngineDiskWarning, new EngineDiskWarningData(measured.Mount, measured.UsedGb, measured.TotalGb, Math.Round(report.DiskPercent ?? 0, 1)), report.Id.ToString());
+        }
+
+        // Once when a part starts to fail (PRD M6); while it keeps failing the report page shows the error.
+        if (pruneError is not null && !hadPruneError)
+        {
+            _outbox.Publish(EnvironmentsEvents.EngineCleaningFailed, new EngineCleaningFailedData("prune"), report.Id + ":prune");
+        }
+
+        if (diskError is not null && !hadDiskError)
+        {
+            _outbox.Publish(EnvironmentsEvents.EngineCleaningFailed, new EngineCleaningFailedData("disk"), report.Id + ":disk");
         }
 
         await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
@@ -218,11 +231,18 @@ public sealed partial class EnvironmentMaintenance
         var now = _time.GetUtcNow();
         var report = await ReportRowAsync(now, cancellationToken).ConfigureAwait(false);
 
+        var hadDifferences = report.RanAt is not null && (report.OnlyInEngineJson != "[]" || report.OnlyInRecordsJson != "[]");
         report.RanAt = now;
         report.UpdatedAt = now;
         report.EngineError = error;
         report.OnlyInEngineJson = JsonSerializer.Serialize(onlyInEngine, Json);
         report.OnlyInRecordsJson = JsonSerializer.Serialize(onlyInRecords, Json);
+        if (!hadDifferences && (onlyInEngine.Count > 0 || onlyInRecords.Count > 0))
+        {
+            // Once when differences appear (PRD M6). A run that cannot read the engine clears the lists, so differences found after such a gap are announced again.
+            _outbox.Publish(EnvironmentsEvents.EngineDifferences, new EngineDifferencesData(onlyInEngine.Count, onlyInRecords.Count), report.Id.ToString());
+        }
+
         await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
         return report;
     }
