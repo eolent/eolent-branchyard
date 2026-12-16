@@ -91,6 +91,16 @@ describe("the Environments screen", () => {
     expect(screen.getByText("Failed")).toBeTruthy();
   });
 
+  it("shows in the list when an environment stops, and says No expiry for a kept one", async () => {
+    const running = { ...environment, wantedState: "running", observedState: "running" };
+    const kept = { ...running, id: "e2", name: "Kept review", keptAt: "2026-12-10T10:00:00Z", keptReason: "demo", expiresAt: null, workdaysLeft: null };
+    const { client } = fakeClient({ ...answers, "GET /api/v1/environments": () => ({ items: [running, kept], nextCursor: null }) });
+    show(client, all);
+    await screen.findByRole("link", { name: "Kept review" });
+    expect(screen.getByText("No expiry")).toBeTruthy();
+    expect(screen.getByText("3 workday(s) left", { exact: false })).toBeTruthy();
+  });
+
   it("offers no New environment without the permission", async () => {
     const { client } = fakeClient(answers);
     show(client, ["Environments.Environments.Read"]);
