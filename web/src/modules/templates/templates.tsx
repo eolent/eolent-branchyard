@@ -268,9 +268,11 @@ function Versions(props: { readonly templateId: string; readonly active: boolean
   const versions = useResource((signal) => client.get("/api/v1/templates/{templateId}/versions", { path: { templateId: props.templateId }, signal }), [client, props.templateId]);
   const items = versions.result.state === "done" ? versions.result.value.items : [];
   const defaultVersion = items.find((version) => version.state === "draft") ?? items.find((version) => version.state === "published") ?? items[0];
-  // A picked version that is gone (discarded, or not in the list any more) falls back to the default; null is a close by the person.
-  const pickedExists = typeof picked === "string" && items.some((version) => version.id === picked);
-  const openVersion = picked === null ? undefined : pickedExists ? picked : defaultVersion?.id;
+  // A picked id is kept before the list has it (a draft just created is opened while the list reloads); a discard resets to the default, and null is a close by the person.
+  const openVersion = picked === null ? undefined : (picked ?? defaultVersion?.id);
+  const showDefault = (): void => {
+    setPicked(undefined);
+  };
   const setOpenVersion = (id: string | undefined): void => {
     setPicked(id ?? null);
   };
@@ -330,9 +332,7 @@ function Versions(props: { readonly templateId: string; readonly active: boolean
           <StartDraft templateId={props.templateId} versions={items} onDone={reloadAll} onOpen={setOpenVersion} />
         </Allowed>
       )}
-      {openVersion === undefined ? null : <VersionDetail key={openVersion} id={openVersion} onChanged={reloadAll} onGone={() => {
-          setPicked(undefined);
-        }} />}
+      {openVersion === undefined ? null : <VersionDetail key={openVersion} id={openVersion} onChanged={reloadAll} onGone={showDefault} />}
     </Stack>
   );
 }
