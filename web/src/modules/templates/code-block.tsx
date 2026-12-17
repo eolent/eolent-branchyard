@@ -27,10 +27,17 @@ export function CodeBlock(props: {
   const [copied, setCopied] = useState(false);
   const preview = props.previewLines ?? 12;
   const lines = props.value.split("\n").length;
+  // The clipboard API is missing in an insecure context: there the button is left out.
+  const canCopy = typeof navigator !== "undefined" && navigator.clipboard !== undefined;
   const copy = (): void => {
-    void navigator.clipboard.writeText(props.value).then(() => {
-      setCopied(true);
-    });
+    navigator.clipboard.writeText(props.value).then(
+      () => {
+        setCopied(true);
+      },
+      () => {
+        setCopied(false);
+      },
+    );
   };
   return (
     <Stack>
@@ -47,9 +54,11 @@ export function CodeBlock(props: {
         >
           {props.labels.expand}
         </Button>
-        <Button variant="ghost" size="sm" onClick={copy}>
-          {copied ? props.labels.copied : props.labels.copy}
-        </Button>
+        {canCopy ? (
+          <Button variant="ghost" size="sm" onClick={copy}>
+            {copied ? props.labels.copied : props.labels.copy}
+          </Button>
+        ) : null}
       </Stack>
       <Dialog
         open={expanded}
