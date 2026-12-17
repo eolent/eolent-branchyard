@@ -345,3 +345,13 @@ Caddy compressed every response, the API's included, and it changes the ETag of 
 ## Fix: every environment with a one-time step showed as degraded
 
 A one-time step (a migration, a seed) exits when it is done, and Komodo counts a stack whose containers are partly running and partly exited as unhealthy, which Branchyard shows as degraded. So every environment with such a step looked broken while it ran fine. The engine now gives Komodo the one-time steps as the stack's ignored services, which leaves them out of the stack's state; Komodo's own documentation describes exactly this case. Ignoring them must not hide a step that failed, and one that nothing waits for would leave the rest running; so when Komodo says running, the engine also reads the containers of the one-time steps and reports degraded if one exited with a code other than 0. The change takes effect at an environment's next deployment.
+
+## Fix: a template's version text was hidden until Open was clicked
+
+The detail page of a template listed its versions and showed the text (the compose file) of a version only after a click on Open, so a first look found a name and an id and nothing else. The page now opens the draft, or else the published version, when it loads; Open on the open version closes it, and Open on another switches to it.
+
+The text of a version was also drawn in a box about five lines high, too small to read a compose file in. The `CodeBlock` asks for up to 14 rows in the preview and 20 to 40 in the dialog, but the kit's `mono` `Textarea` has a fixed height (`h-24`) that wins over `rows`, and a screen may not set a class or style: the box only gets taller when the kit's `Textarea` honours `rows` (eolent-react plan `code-block.md`, step C1a, then a release and a version raise here).
+
+The versions of a template are now a table (version, state, errors, created, published, and a button that opens or closes the text) in place of a list of sentences, and the "Start a draft" button no longer stretches over the whole width, nor does the copy choice.
+
+The text of a version is now a `CodeBlock` (`web/src/modules/templates/code-block.tsx`), the way a chat shows a snippet: a read-only preview of its first lines on the page, **Expand** opens the whole text in a large dialog (edited there while the version is a draft, read-only otherwise), and **Copy** puts it on the clipboard. Its words are passed in, so the component belongs to no module's messages: it is written to move into `@eolent/ui` (a proposal for eolent-react follows), after which this copy is replaced by the kit's.

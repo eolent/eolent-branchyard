@@ -7,9 +7,10 @@ import { ProblemAlert, RecordLink, RecordSection, declaredColumns, useAsk, useCr
 import type { FieldSpec } from "@eolent/shell/forms";
 import { FormActions } from "@eolent/shell/forms";
 import { useChange, useResource } from "@eolent/shell/data";
-import { Badge, Button, Dialog, EmptyState, FormField, Heading, Input, Select, Spinner, Stack, Text, Textarea } from "@eolent/ui";
+import { Badge, Button, Dialog, EmptyState, FormField, Heading, Input, Select, Spinner, Stack, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Text, Textarea } from "@eolent/ui";
 import { useAppClient } from "../../client-context.tsx";
 import type { operations } from "../../generated/schema.d.ts";
+import { CodeBlock } from "./code-block.tsx";
 import { lists } from "../../generated/lists.ts";
 
 type TemplateRow = operations["templatesTemplatesList"]["responses"][200]["content"]["application/json"]["items"][number];
@@ -261,9 +262,20 @@ function TemplateDetail(props: { readonly id: string; readonly onChanged: () => 
 function Versions(props: { readonly templateId: string; readonly active: boolean; readonly onChanged: () => void }): ReactNode {
   const t = useT();
   const client = useAppClient();
-  const [openVersion, setOpenVersion] = useState<string | undefined>(undefined);
+  const date = useDate();
+  // undefined: show the default version (the draft, else the newest); null: the person closed it.
+  const [picked, setPicked] = useState<string | null | undefined>(undefined);
   const versions = useResource((signal) => client.get("/api/v1/templates/{templateId}/versions", { path: { templateId: props.templateId }, signal }), [client, props.templateId]);
   const items = versions.result.state === "done" ? versions.result.value.items : [];
+  const defaultVersion = items.find((version) => version.state === "draft") ?? items.find((version) => version.state === "published") ?? items[0];
+  // A picked id is kept before the list has it (a draft just created is opened while the list reloads); a discard resets to the default, and null is a close by the person.
+  const openVersion = picked === null ? undefined : (picked ?? defaultVersion?.id);
+  const showDefault = (): void => {
+    setPicked(undefined);
+  };
+  const setOpenVersion = (id: string | undefined): void => {
+    setPicked(id ?? null);
+  };
   const reloadAll = (): void => {
     versions.reload();
     props.onChanged();
@@ -273,33 +285,54 @@ function Versions(props: { readonly templateId: string; readonly active: boolean
       {versions.result.state === "failed" ? <ProblemAlert problem={versions.result.problem} onRetry={versions.reload} /> : null}
       {versions.result.state === "loading" ? <Spinner label={t("shell.loading")} /> : null}
       {items.length === 0 && versions.result.state === "done" ? <EmptyState>{t("templates.noVersions")}</EmptyState> : null}
-      <Stack as="ul" aria-label={t("templates.versions")} gap="sm">
-        {items.map((version) => {
-          const label = version.number === null || version.number === undefined ? t("templates.draft") : t("templates.versionNumber", { number: version.number });
-          return (
-            <li key={version.id}>
-              <Stack direction="horizontal" align="center" gap="sm">
-                <Text as="span">{t("templates.versionLine", { label, state: knownStates.has(version.state) ? t(`templates.state.${version.state}`) : version.state, errors: version.errorCount })}</Text>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    setOpenVersion(openVersion === version.id ? undefined : version.id);
-                  }}
-                >
-                  {t("templates.open")}
-                </Button>
-              </Stack>
-            </li>
-          );
-        })}
-      </Stack>
+      {items.length === 0 ? null : (
+        <Table aria-label={t("templates.versions")}>
+          <TableHeader>
+            <TableRow>
+              <TableHead>{t("templates.col.version")}</TableHead>
+              <TableHead>{t("templates.col.state")}</TableHead>
+              <TableHead>{t("templates.col.errors")}</TableHead>
+              <TableHead>{t("templates.col.created")}</TableHead>
+              <TableHead>{t("templates.col.published")}</TableHead>
+              <TableHead />
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {items.map((version) => {
+              const label = version.number === null || version.number === undefined ? t("templates.draft") : t("templates.versionNumber", { number: version.number });
+              const isOpen = version.id === openVersion;
+              return (
+                <TableRow key={version.id} aria-selected={isOpen}>
+                  <TableCell>{label}</TableCell>
+                  <TableCell>
+                    <Badge>{knownStates.has(version.state) ? t(`templates.state.${version.state}`) : version.state}</Badge>
+                  </TableCell>
+                  <TableCell numeric>{version.errorCount}</TableCell>
+                  <TableCell>{date(version.createdAt)}</TableCell>
+                  <TableCell>{version.publishedAt === null || version.publishedAt === undefined ? "" : date(version.publishedAt)}</TableCell>
+                  <TableCell actions nowrap>
+                    <Button
+                      variant={isOpen ? "outline" : "ghost"}
+                      size="sm"
+                      onClick={() => {
+                        setOpenVersion(isOpen ? undefined : version.id);
+                      }}
+                    >
+                      {isOpen ? t("templates.close") : t("templates.open")}
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+      )}
       {!props.active || items.some((version) => version.state === "draft") ? null : (
         <Allowed permission="Templates.Versions.Edit">
           <StartDraft templateId={props.templateId} versions={items} onDone={reloadAll} onOpen={setOpenVersion} />
         </Allowed>
       )}
-      {openVersion === undefined ? null : <VersionDetail key={openVersion} id={openVersion} onChanged={reloadAll} onGone={() => setOpenVersion(undefined)} />}
+      {openVersion === undefined ? null : <VersionDetail key={openVersion} id={openVersion} onChanged={reloadAll} onGone={showDefault} />}
     </Stack>
   );
 }
@@ -344,6 +377,7 @@ function StartDraft(props: {
           <FormField htmlFor="tpl-copy" label={t("templates.startDraft.copy")}>
             <Select
               id="tpl-copy"
+              maxWidth="md"
               value={copyFrom}
               onChange={(event) => {
                 setCopyFrom(event.target.value);
@@ -371,9 +405,11 @@ function StartDraft(props: {
           </FormField>
         ) : null}
         {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
-        <Button type="submit" disabled={change.pending}>
-          {t("templates.startDraft")}
-        </Button>
+        <Stack direction="horizontal">
+          <Button type="submit" disabled={change.pending}>
+            {t("templates.startDraft")}
+          </Button>
+        </Stack>
       </Stack>
     </form>
   );
@@ -395,6 +431,7 @@ function VersionDetail(props: { readonly id: string; readonly onChanged: () => v
   }
   const version = result.value;
   const draft = version.state === "draft";
+  const versionTitle = version.number === null || version.number === undefined ? t("templates.draft") : t("templates.versionNumber", { number: version.number });
   const text = edited ?? version.text;
   const done = (): void => {
     setEdited(undefined);
@@ -416,21 +453,19 @@ function VersionDetail(props: { readonly id: string; readonly onChanged: () => v
   };
   return (
     <Stack>
-      <Heading level={4}>{version.number === null || version.number === undefined ? t("templates.draft") : t("templates.versionNumber", { number: version.number })}</Heading>
+      <Heading level={4}>{versionTitle}</Heading>
       {dialog}
       {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
       {draft ? null : <Text>{t("templates.version.frozen")}</Text>}
-      <FormField htmlFor="tpl-version-text" label={t("templates.version.text")}>
-        <Textarea
-          id="tpl-version-text"
-          mono
-          readOnly={!draft}
-          value={text}
-          onChange={(event) => {
-            setEdited(event.target.value);
-          }}
-        />
-      </FormField>
+      <CodeBlock
+        id="tpl-version-text"
+        label={t("templates.version.text")}
+        title={versionTitle}
+        value={text}
+        previewLines={14}
+        labels={{ expand: t("templates.codeBlock.expand"), copy: t("templates.codeBlock.copy"), copied: t("templates.codeBlock.copied"), done: t("templates.codeBlock.done") }}
+        onChange={draft ? setEdited : undefined}
+      />
       <Stack direction="horizontal">
         {draft ? (
           <Allowed permission="Templates.Versions.Edit">

@@ -36,8 +36,9 @@ describe("the Templates screen", () => {
     fireEvent.click(await screen.findByRole("link", { name: "web-shop" }));
     expect(await screen.findByText("The shop")).toBeTruthy();
     expect(screen.getByText("shopa, shopb")).toBeTruthy();
-    expect(await screen.findByText("draft (Draft, 1 errors)")).toBeTruthy();
-    expect(screen.getByText("Version 1 (Published, 0 errors)")).toBeTruthy();
+    const rows = within(await screen.findByRole("table", { name: "Versions" })).getAllByRole("row");
+    expect(rows[1]?.textContent).toContain("draftDraft1"); // the draft first: its state and its one error
+    expect(rows[2]?.textContent).toContain("Version 1Published0");
     // A template that has a draft starts no second one.
     expect(screen.queryByRole("button", { name: "Start a draft" })).toBeNull();
   });
@@ -57,11 +58,13 @@ describe("the Templates screen", () => {
     const { client, calls } = fakeClient({ ...answers, "PUT /api/v1/template-versions/{versionId}": () => draftVersion });
     show(client, all);
     fireEvent.click(await screen.findByRole("link", { name: "web-shop" }));
-    const open = await screen.findAllByRole("button", { name: "Open" });
-    fireEvent.click(open[0] as HTMLElement);
+    await screen.findAllByRole("button", { name: "Open" });
     expect(await screen.findByText("components: A version needs a component.")).toBeTruthy();
     expect((screen.getByRole("button", { name: "Publish" }) as HTMLButtonElement).disabled).toBe(true); // a text with errors is not published
-    fireEvent.change(await screen.findByLabelText("Text of the version"), { target: { value: "components:\n  web: {}" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Expand" })); // the text is edited in the large dialog
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("Text of the version"), { target: { value: "components:\n  web: {}" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Done" }));
     fireEvent.click(screen.getByRole("button", { name: "Save the text" }));
     await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
     const put = calls.find((c) => c.method === "PUT");
@@ -74,7 +77,7 @@ describe("the Templates screen", () => {
     show(client, all);
     fireEvent.click(await screen.findByRole("link", { name: "web-shop" }));
     const open = await screen.findAllByRole("button", { name: "Open" });
-    fireEvent.click(open[1] as HTMLElement);
+    fireEvent.click(open[0] as HTMLElement);
     expect(await screen.findByText("A published or retired version cannot be changed.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Save the text" })).toBeNull();
     expect(screen.getByText("web (build) shop/web")).toBeTruthy();
@@ -91,11 +94,26 @@ describe("the Templates screen", () => {
     fireEvent.click(await screen.findByRole("link", { name: "web-shop" }));
     await screen.findByText("The shop");
     expect(screen.queryByRole("button", { name: "Deactivate" })).toBeNull();
-    const open = await screen.findAllByRole("button", { name: "Open" });
-    fireEvent.click(open[0] as HTMLElement);
+    await screen.findAllByRole("button", { name: "Open" });
     await screen.findByLabelText("Text of the version");
     expect(screen.queryByRole("button", { name: "Save the text" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Discard the draft" })).toBeNull();
+  });
+
+  it("shows the text of the draft, else of the published version, without a click on Open", async () => {
+    const { client } = fakeClient(answers);
+    show(client, all);
+    fireEvent.click(await screen.findByRole("link", { name: "web-shop" }));
+    expect(await screen.findByLabelText("Text of the version")).toBeTruthy();
+  });
+
+  it("opens the text of a published version in the dialog, read-only", async () => {
+    const { client } = fakeClient({ ...answers, "GET /api/v1/templates/{templateId}/versions": () => ({ items: [published] }) });
+    show(client, all);
+    fireEvent.click(await screen.findByRole("link", { name: "web-shop" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Expand" }));
+    const box = within(await screen.findByRole("dialog")).getByLabelText("Text of the version") as HTMLTextAreaElement;
+    expect(box.readOnly).toBe(true);
   });
 
   it("shows Publish only with the right to publish and Retire only with the right to retire", async () => {
@@ -103,10 +121,9 @@ describe("the Templates screen", () => {
     show(client, ["Templates.Templates.Read", "Templates.Versions.Edit"]);
     fireEvent.click(await screen.findByRole("link", { name: "web-shop" }));
     const open = await screen.findAllByRole("button", { name: "Open" });
-    fireEvent.click(open[0] as HTMLElement);
     await screen.findByRole("button", { name: "Save the text" });
     expect(screen.queryByRole("button", { name: "Publish" })).toBeNull();
-    fireEvent.click(open[1] as HTMLElement);
+    fireEvent.click(open[0] as HTMLElement);
     await screen.findByText("A published or retired version cannot be changed.");
     expect(screen.queryByRole("button", { name: "Retire" })).toBeNull();
   });
@@ -115,7 +132,7 @@ describe("the Templates screen", () => {
     const { client } = fakeClient({ ...answers, "GET /api/v1/templates/{templateId}": () => ({ ...template, status: "inactive" }), "GET /api/v1/templates/{templateId}/versions": () => ({ items: [published] }) });
     show(client, all);
     fireEvent.click(await screen.findByRole("link", { name: "web-shop" }));
-    await screen.findByText("Version 1 (Published, 0 errors)");
+    await screen.findByRole("table", { name: "Versions" });
     expect(screen.queryByRole("button", { name: "Start a draft" })).toBeNull();
   });
 
@@ -151,8 +168,7 @@ describe("the Templates screen", () => {
     const { client, calls } = fakeClient({ ...answers, "GET /api/v1/template-versions/{versionId}": () => clean, "POST /api/v1/template-versions/{versionId}/publish": () => publishedVersion });
     show(client, all);
     fireEvent.click(await screen.findByRole("link", { name: "web-shop" }));
-    const open = await screen.findAllByRole("button", { name: "Open" });
-    fireEvent.click(open[0] as HTMLElement);
+    await screen.findAllByRole("button", { name: "Open" });
     fireEvent.click(await screen.findByRole("button", { name: "Publish" }));
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Publish" }));
     await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
