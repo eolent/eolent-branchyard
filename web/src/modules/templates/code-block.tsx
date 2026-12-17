@@ -24,18 +24,21 @@ export function CodeBlock(props: {
   readonly previewLines?: number;
 }): ReactNode {
   const [expanded, setExpanded] = useState(false);
-  const [copied, setCopied] = useState(false);
+  // The text that was copied: the label says "Copied" only while the text is still that one.
+  const [copiedValue, setCopiedValue] = useState<string | undefined>(undefined);
+  const copied = copiedValue === props.value;
   const preview = props.previewLines ?? 12;
   const lines = props.value.split("\n").length;
   // The clipboard API is missing in an insecure context: there the button is left out.
   const canCopy = typeof navigator !== "undefined" && navigator.clipboard !== undefined;
   const copy = (): void => {
-    navigator.clipboard.writeText(props.value).then(
+    const value = props.value;
+    navigator.clipboard.writeText(value).then(
       () => {
-        setCopied(true);
+        setCopiedValue(value);
       },
       () => {
-        setCopied(false);
+        setCopiedValue(undefined);
       },
     );
   };

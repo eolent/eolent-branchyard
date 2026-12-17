@@ -268,7 +268,9 @@ function Versions(props: { readonly templateId: string; readonly active: boolean
   const versions = useResource((signal) => client.get("/api/v1/templates/{templateId}/versions", { path: { templateId: props.templateId }, signal }), [client, props.templateId]);
   const items = versions.result.state === "done" ? versions.result.value.items : [];
   const defaultVersion = items.find((version) => version.state === "draft") ?? items.find((version) => version.state === "published") ?? items[0];
-  const openVersion = picked === null ? undefined : (picked ?? defaultVersion?.id);
+  // A picked version that is gone (discarded, or not in the list any more) falls back to the default; null is a close by the person.
+  const pickedExists = typeof picked === "string" && items.some((version) => version.id === picked);
+  const openVersion = picked === null ? undefined : pickedExists ? picked : defaultVersion?.id;
   const setOpenVersion = (id: string | undefined): void => {
     setPicked(id ?? null);
   };
@@ -328,7 +330,9 @@ function Versions(props: { readonly templateId: string; readonly active: boolean
           <StartDraft templateId={props.templateId} versions={items} onDone={reloadAll} onOpen={setOpenVersion} />
         </Allowed>
       )}
-      {openVersion === undefined ? null : <VersionDetail key={openVersion} id={openVersion} onChanged={reloadAll} onGone={() => setOpenVersion(undefined)} />}
+      {openVersion === undefined ? null : <VersionDetail key={openVersion} id={openVersion} onChanged={reloadAll} onGone={() => {
+          setPicked(undefined);
+        }} />}
     </Stack>
   );
 }
@@ -427,6 +431,7 @@ function VersionDetail(props: { readonly id: string; readonly onChanged: () => v
   }
   const version = result.value;
   const draft = version.state === "draft";
+  const versionTitle = version.number === null || version.number === undefined ? t("templates.draft") : t("templates.versionNumber", { number: version.number });
   const text = edited ?? version.text;
   const done = (): void => {
     setEdited(undefined);
@@ -448,14 +453,14 @@ function VersionDetail(props: { readonly id: string; readonly onChanged: () => v
   };
   return (
     <Stack>
-      <Heading level={4}>{version.number === null || version.number === undefined ? t("templates.draft") : t("templates.versionNumber", { number: version.number })}</Heading>
+      <Heading level={4}>{versionTitle}</Heading>
       {dialog}
       {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
       {draft ? null : <Text>{t("templates.version.frozen")}</Text>}
       <CodeBlock
         id="tpl-version-text"
         label={t("templates.version.text")}
-        title={version.number === null || version.number === undefined ? t("templates.draft") : t("templates.versionNumber", { number: version.number })}
+        title={versionTitle}
         value={text}
         previewLines={14}
         labels={{ expand: t("templates.codeBlock.expand"), copy: t("templates.codeBlock.copy"), copied: t("templates.codeBlock.copied"), done: t("templates.codeBlock.done") }}

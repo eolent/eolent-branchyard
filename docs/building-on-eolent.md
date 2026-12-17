@@ -350,7 +350,7 @@ A one-time step (a migration, a seed) exits when it is done, and Komodo counts a
 
 The detail page of a template listed its versions and showed the text (the compose file) of a version only after a click on Open, so a first look found a name and an id and nothing else. The page now opens the draft, or else the published version, when it loads; Open on the open version closes it, and Open on another switches to it.
 
-The text of a version was also drawn in a box about five lines high, too small to read a compose file in. The screens ask for more rows, but the kit's `mono` `Textarea` has a fixed height (`h-24`) that wins over `rows`, and a screen may not set a class or style: the box only gets taller when the kit's `Textarea` honours `rows` (eolent-react plan `code-block.md`, step C1a, then a release and a version raise here).
+The text of a version was also drawn in a box about five lines high, too small to read a compose file in. The `CodeBlock` asks for up to 14 rows in the preview and 20 to 40 in the dialog, but the kit's `mono` `Textarea` has a fixed height (`h-24`) that wins over `rows`, and a screen may not set a class or style: the box only gets taller when the kit's `Textarea` honours `rows` (eolent-react plan `code-block.md`, step C1a, then a release and a version raise here).
 
 The versions of a template are now a table (version, state, errors, created, published, and a button that opens or closes the text) in place of a list of sentences, and the "Start a draft" button no longer stretches over the whole width, nor does the copy choice.
 
