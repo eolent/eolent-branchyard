@@ -7,10 +7,9 @@ import { ProblemAlert, RecordLink, RecordSection, declaredColumns, useAsk, useCr
 import type { FieldSpec } from "@eolent/shell/forms";
 import { FormActions } from "@eolent/shell/forms";
 import { useChange, useResource } from "@eolent/shell/data";
-import { Badge, Button, Dialog, EmptyState, FormField, Heading, Input, Select, Spinner, Stack, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Text, Textarea } from "@eolent/ui";
+import { Badge, Button, CodeBlock, Dialog, EmptyState, FormField, Heading, Input, Select, Spinner, Stack, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Text, Textarea } from "@eolent/ui";
 import { useAppClient } from "../../client-context.tsx";
 import type { operations } from "../../generated/schema.d.ts";
-import { CodeBlock } from "./code-block.tsx";
 import { lists } from "../../generated/lists.ts";
 
 type TemplateRow = operations["templatesTemplatesList"]["responses"][200]["content"]["application/json"]["items"][number];
