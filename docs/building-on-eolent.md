@@ -351,3 +351,5 @@ A one-time step (a migration, a seed) exits when it is done, and Komodo counts a
 The detail page of a template listed its versions and showed the text (the compose file) of a version only after a click on Open, so a first look found a name and an id and nothing else. The page now opens the draft, or else the published version, when it loads; Open on the open version closes it, and Open on another switches to it.
 
 The text of a version was also drawn in a box about five lines high, too small to read a compose file in. It now has at least 32 rem of height, grows with the number of lines (up to 60 rows), and can be resized.
+
+The versions of a template are now a table (version, state, errors, created, published, and a button that opens or closes the text) in place of a list of sentences, and the "Start a draft" button no longer stretches over the whole width, nor does the copy choice.

@@ -36,8 +36,9 @@ describe("the Templates screen", () => {
     fireEvent.click(await screen.findByRole("link", { name: "web-shop" }));
     expect(await screen.findByText("The shop")).toBeTruthy();
     expect(screen.getByText("shopa, shopb")).toBeTruthy();
-    expect(await screen.findByText("draft (Draft, 1 errors)")).toBeTruthy();
-    expect(screen.getByText("Version 1 (Published, 0 errors)")).toBeTruthy();
+    const rows = within(await screen.findByRole("table", { name: "Versions" })).getAllByRole("row");
+    expect(rows[1]?.textContent).toContain("draftDraft1"); // the draft first: its state and its one error
+    expect(rows[2]?.textContent).toContain("Version 1Published0");
     // A template that has a draft starts no second one.
     expect(screen.queryByRole("button", { name: "Start a draft" })).toBeNull();
   });
@@ -73,7 +74,7 @@ describe("the Templates screen", () => {
     show(client, all);
     fireEvent.click(await screen.findByRole("link", { name: "web-shop" }));
     const open = await screen.findAllByRole("button", { name: "Open" });
-    fireEvent.click(open[1] as HTMLElement);
+    fireEvent.click(open[0] as HTMLElement);
     expect(await screen.findByText("A published or retired version cannot be changed.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Save the text" })).toBeNull();
     expect(screen.getByText("web (build) shop/web")).toBeTruthy();
@@ -110,7 +111,7 @@ describe("the Templates screen", () => {
     const open = await screen.findAllByRole("button", { name: "Open" });
     await screen.findByRole("button", { name: "Save the text" });
     expect(screen.queryByRole("button", { name: "Publish" })).toBeNull();
-    fireEvent.click(open[1] as HTMLElement);
+    fireEvent.click(open[0] as HTMLElement);
     await screen.findByText("A published or retired version cannot be changed.");
     expect(screen.queryByRole("button", { name: "Retire" })).toBeNull();
   });
@@ -119,7 +120,7 @@ describe("the Templates screen", () => {
     const { client } = fakeClient({ ...answers, "GET /api/v1/templates/{templateId}": () => ({ ...template, status: "inactive" }), "GET /api/v1/templates/{templateId}/versions": () => ({ items: [published] }) });
     show(client, all);
     fireEvent.click(await screen.findByRole("link", { name: "web-shop" }));
-    await screen.findByText("Version 1 (Published, 0 errors)");
+    await screen.findByRole("table", { name: "Versions" });
     expect(screen.queryByRole("button", { name: "Start a draft" })).toBeNull();
   });
 
