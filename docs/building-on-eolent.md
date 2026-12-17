@@ -353,3 +353,5 @@ The detail page of a template listed its versions and showed the text (the compo
 The text of a version was also drawn in a box about five lines high, too small to read a compose file in. It now has at least 24 rows, grows with the number of lines (up to 60 rows).
 
 The versions of a template are now a table (version, state, errors, created, published, and a button that opens or closes the text) in place of a list of sentences, and the "Start a draft" button no longer stretches over the whole width, nor does the copy choice.
+
+The text of a version is now a `CodeBlock` (`web/src/modules/templates/code-block.tsx`), the way a chat shows a snippet: a read-only preview of its first lines on the page, **Expand** opens the whole text in a large dialog (edited there while the version is a draft, read-only otherwise), and **Copy** puts it on the clipboard. Its words are passed in, so the component belongs to no module's messages: it is written to move into `@eolent/ui` (a proposal for eolent-react follows), after which this copy is replaced by the kit's.

@@ -61,7 +61,10 @@ describe("the Templates screen", () => {
     await screen.findAllByRole("button", { name: "Open" });
     expect(await screen.findByText("components: A version needs a component.")).toBeTruthy();
     expect((screen.getByRole("button", { name: "Publish" }) as HTMLButtonElement).disabled).toBe(true); // a text with errors is not published
-    fireEvent.change(await screen.findByLabelText("Text of the version"), { target: { value: "components:\n  web: {}" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Expand" })); // the text is edited in the large dialog
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("Text of the version"), { target: { value: "components:\n  web: {}" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Done" }));
     fireEvent.click(screen.getByRole("button", { name: "Save the text" }));
     await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
     const put = calls.find((c) => c.method === "PUT");
@@ -102,6 +105,15 @@ describe("the Templates screen", () => {
     show(client, all);
     fireEvent.click(await screen.findByRole("link", { name: "web-shop" }));
     expect(await screen.findByLabelText("Text of the version")).toBeTruthy();
+  });
+
+  it("opens the text of a published version in the dialog, read-only", async () => {
+    const { client } = fakeClient({ ...answers, "GET /api/v1/templates/{templateId}/versions": () => ({ items: [published] }) });
+    show(client, all);
+    fireEvent.click(await screen.findByRole("link", { name: "web-shop" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Expand" }));
+    const box = within(await screen.findByRole("dialog")).getByLabelText("Text of the version") as HTMLTextAreaElement;
+    expect(box.readOnly).toBe(true);
   });
 
   it("shows Publish only with the right to publish and Retire only with the right to retire", async () => {

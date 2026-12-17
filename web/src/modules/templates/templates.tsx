@@ -10,6 +10,7 @@ import { useChange, useResource } from "@eolent/shell/data";
 import { Badge, Button, Dialog, EmptyState, FormField, Heading, Input, Select, Spinner, Stack, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Text, Textarea } from "@eolent/ui";
 import { useAppClient } from "../../client-context.tsx";
 import type { operations } from "../../generated/schema.d.ts";
+import { CodeBlock } from "./code-block.tsx";
 import { lists } from "../../generated/lists.ts";
 
 type TemplateRow = operations["templatesTemplatesList"]["responses"][200]["content"]["application/json"]["items"][number];
@@ -451,18 +452,15 @@ function VersionDetail(props: { readonly id: string; readonly onChanged: () => v
       {dialog}
       {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
       {draft ? null : <Text>{t("templates.version.frozen")}</Text>}
-      <FormField htmlFor="tpl-version-text" label={t("templates.version.text")}>
-        <Textarea
-          id="tpl-version-text"
-          mono
-          rows={Math.min(60, Math.max(24, text.split("\n").length + 1))}
-          readOnly={!draft}
-          value={text}
-          onChange={(event) => {
-            setEdited(event.target.value);
-          }}
-        />
-      </FormField>
+      <CodeBlock
+        id="tpl-version-text"
+        label={t("templates.version.text")}
+        title={version.number === null || version.number === undefined ? t("templates.draft") : t("templates.versionNumber", { number: version.number })}
+        value={text}
+        previewLines={14}
+        labels={{ expand: t("templates.codeBlock.expand"), copy: t("templates.codeBlock.copy"), copied: t("templates.codeBlock.copied"), done: t("templates.codeBlock.done") }}
+        onChange={draft ? setEdited : undefined}
+      />
       <Stack direction="horizontal">
         {draft ? (
           <Allowed permission="Templates.Versions.Edit">
