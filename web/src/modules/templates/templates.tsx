@@ -261,9 +261,15 @@ function TemplateDetail(props: { readonly id: string; readonly onChanged: () => 
 function Versions(props: { readonly templateId: string; readonly active: boolean; readonly onChanged: () => void }): ReactNode {
   const t = useT();
   const client = useAppClient();
-  const [openVersion, setOpenVersion] = useState<string | undefined>(undefined);
+  // undefined: show the default version (the draft, else the newest); null: the person closed it.
+  const [picked, setPicked] = useState<string | null | undefined>(undefined);
   const versions = useResource((signal) => client.get("/api/v1/templates/{templateId}/versions", { path: { templateId: props.templateId }, signal }), [client, props.templateId]);
   const items = versions.result.state === "done" ? versions.result.value.items : [];
+  const defaultVersion = items.find((version) => version.state === "draft") ?? items.find((version) => version.state === "published") ?? items[0];
+  const openVersion = picked === null ? undefined : (picked ?? defaultVersion?.id);
+  const setOpenVersion = (id: string | undefined): void => {
+    setPicked(id ?? null);
+  };
   const reloadAll = (): void => {
     versions.reload();
     props.onChanged();
