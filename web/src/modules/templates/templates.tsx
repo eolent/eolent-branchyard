@@ -456,7 +456,6 @@ function VersionDetail(props: { readonly id: string; readonly onChanged: () => v
           id="tpl-version-text"
           mono
           rows={Math.min(60, Math.max(24, text.split("\n").length + 1))}
-          style={{ minHeight: "32rem", resize: "vertical" }}
           readOnly={!draft}
           value={text}
           onChange={(event) => {
