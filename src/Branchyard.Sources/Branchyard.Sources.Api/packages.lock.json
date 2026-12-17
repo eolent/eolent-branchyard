@@ -4,60 +4,60 @@
     "net10.0": {
       "Eolent.Architecture": {
         "type": "Direct",
-        "requested": "[0.2.0-alpha.10, )",
-        "resolved": "0.2.0-alpha.10",
-        "contentHash": "/ub8eFM30vT1MKZAyEITeCeMitSjsarmUhS6YFJB9juZF5vaFNV73TLFa2237eRCiHc+SfS+SB0b8tOLOcTZOA==",
+        "requested": "[0.2.0-alpha.12, )",
+        "resolved": "0.2.0-alpha.12",
+        "contentHash": "kOAn5Ey7hXd4q4+TZ71OJD417Z77gDFjSIOmEJjYAHpWMPh1L9udSptnLO9b7dn43nH2rNER29dcs2Oqvxc31Q==",
         "dependencies": {
           "Microsoft.CodeAnalysis.BannedApiAnalyzers": "5.6.0"
         }
       },
       "Eolent.Kernel": {
         "type": "Direct",
-        "requested": "[0.2.0-alpha.10, )",
-        "resolved": "0.2.0-alpha.10",
-        "contentHash": "+WLNI6f8p2QzKcZeY1UDtM+xK0e+H5jCgjFkQ/MIxsJqwycg+wqbJWn427szp6g2YrGV5tc8SYmHMG4cL635ow==",
+        "requested": "[0.2.0-alpha.12, )",
+        "resolved": "0.2.0-alpha.12",
+        "contentHash": "0s4Iqu9CuxxFUREwOmicdQY8uhYhruS4eWPKGIdjvVIjeEKxc7MJKxu4JUtMK95BEZZl7tNvZ4MARCg4I/JJhQ==",
         "dependencies": {
           "Cronos": "0.13.0",
-          "LateApexEarlySpeed.Json.Schema": "5.0.0",
+          "LateApexEarlySpeed.Json.Schema": "5.0.1",
           "MessageFormat": "8.0.0",
           "Microsoft.Extensions.DependencyInjection": "11.0.0",
           "Microsoft.Extensions.DependencyInjection.Abstractions": "11.0.0",
           "Microsoft.Extensions.Logging.Abstractions": "11.0.0",
-          "PublicHoliday": "4.0.2"
+          "PublicHoliday": "4.1.0"
         }
       },
       "Eolent.Kernel.AspNetCore": {
         "type": "Direct",
-        "requested": "[0.2.0-alpha.10, )",
-        "resolved": "0.2.0-alpha.10",
-        "contentHash": "biXesHbM6HZNjJ9iKvfejORuLku1xFxKuvArv5sCx1EwtB/kbT0/t1QEu4T97ALW9M2MVpizMSkmm5MD2WG4hw==",
+        "requested": "[0.2.0-alpha.12, )",
+        "resolved": "0.2.0-alpha.12",
+        "contentHash": "JW2doSQRIQ/x+gK2NNlnVYhU9JoRqFGKs2Ae0Jk0n+NJBH9HP0c+nKkzOUstjI1mfq3uXAlqGFqg/SSf+UFjeA==",
         "dependencies": {
           "Cronos": "0.13.0",
-          "Eolent.Kernel": "0.2.0-alpha.10",
-          "LateApexEarlySpeed.Json.Schema": "5.0.0",
+          "Eolent.Kernel": "0.2.0-alpha.12",
+          "LateApexEarlySpeed.Json.Schema": "5.0.1",
           "MessageFormat": "8.0.0",
-          "Microsoft.AspNetCore.Authentication.JwtBearer": "10.0.15",
+          "Microsoft.AspNetCore.Authentication.JwtBearer": "10.0.16",
           "Microsoft.Bcl.Cryptography": "10.0.16",
           "Microsoft.Extensions.DependencyInjection.Abstractions": "11.0.0",
           "Microsoft.Extensions.Logging.Abstractions": "11.0.0",
-          "PublicHoliday": "4.0.2"
+          "PublicHoliday": "4.1.0"
         }
       },
       "Eolent.Kernel.Http": {
         "type": "Direct",
-        "requested": "[0.2.0-alpha.10, )",
-        "resolved": "0.2.0-alpha.10",
-        "contentHash": "aiMKlueJTC/wxBu6XuMEc2HTJk7mjsgOUQpaNkKaNnk6fC3QxsAKS0IVNt10abRcxrVLuZ5fWbxW8Pt+wMupcA==",
+        "requested": "[0.2.0-alpha.12, )",
+        "resolved": "0.2.0-alpha.12",
+        "contentHash": "QNCvZgmfcqKqGWPgxqP0XOSZdV7iJTK5mKjQ29cenmJRLQr7XFksKDiEXxon+lCoPY5YhSpCx55nQDSnnWWT8A==",
         "dependencies": {
           "Cronos": "0.13.0",
-          "Eolent.Kernel": "0.2.0-alpha.10",
-          "LateApexEarlySpeed.Json.Schema": "5.0.0",
+          "Eolent.Kernel": "0.2.0-alpha.12",
+          "LateApexEarlySpeed.Json.Schema": "5.0.1",
           "MessageFormat": "8.0.0",
           "Microsoft.Extensions.DependencyInjection": "11.0.0",
           "Microsoft.Extensions.DependencyInjection.Abstractions": "11.0.0",
           "Microsoft.Extensions.Http.Resilience": "10.11.1",
           "Microsoft.Extensions.Logging.Abstractions": "11.0.0",
-          "PublicHoliday": "4.0.2"
+          "PublicHoliday": "4.1.0"
         }
       },
       "Cronos": {
@@ -72,8 +72,8 @@
       },
       "LateApexEarlySpeed.Json.Schema": {
         "type": "Transitive",
-        "resolved": "5.0.0",
-        "contentHash": "2nGTQPRj91gLzJ156/H7BEAdW+YCsPdxhMSyKX3dgMnBUG7w+yLksX6yjEjODBdtKtlXun1gijboC8oiS2VbZA==",
+        "resolved": "5.0.1",
+        "contentHash": "EkDjmLLfZZWEwTnrRk+nP0n2J1wPhu2e/2LooCeR+GJpQLY1ZYcviiBo+B530Ndiiy01rLvkvWfpuvYHWU0mSA==",
         "dependencies": {
           "LateApexEarlySpeed.Nullability.Generic": "1.0.4"
         }
@@ -95,29 +95,29 @@
       },
       "Microsoft.EntityFrameworkCore": {
         "type": "Transitive",
-        "resolved": "10.0.15",
-        "contentHash": "cp0ocqFrk6SXPy5xAI4gf2RlTk7jO4LcybDGWKp5F5zjPKyn2fEulElXIrCWreQFe8/4u01xoVhscrabhOOnhw==",
+        "resolved": "10.0.16",
+        "contentHash": "qwoVrgJ22rLp++53XnK5LFG8xlPjIGggfjOITfwnOlzKdq5toumDSDMQED89e7m7q5N3esanEqkUaanW5EaYTw==",
         "dependencies": {
-          "Microsoft.EntityFrameworkCore.Abstractions": "10.0.15",
-          "Microsoft.EntityFrameworkCore.Analyzers": "10.0.15"
+          "Microsoft.EntityFrameworkCore.Abstractions": "10.0.16",
+          "Microsoft.EntityFrameworkCore.Analyzers": "10.0.16"
         }
       },
       "Microsoft.EntityFrameworkCore.Abstractions": {
         "type": "Transitive",
-        "resolved": "10.0.15",
-        "contentHash": "aLHlTnngp1CcWF5gWbqNwcfROjINCaQVKoySCFpl8O/EQaCdvtW+miv9KoSpKDtWIN+W7lZ8yr4KnbK3hp9oYQ=="
+        "resolved": "10.0.16",
+        "contentHash": "T2kfP0qUwgENbmSFgWUhzFeUw8UPXd+RVFju3lQCcGtYhTWZ3XSUy/jypA/FSVagvb1zqZzVPtLMmSJRGQIFlA=="
       },
       "Microsoft.EntityFrameworkCore.Analyzers": {
         "type": "Transitive",
-        "resolved": "10.0.15",
-        "contentHash": "13C007jEmO1JVsoJ+Vvn0AzOaR5bpGsDsaOB9nQt6denQR8hmv1eWmQ0qGarvz+1Zu5b511uF74A90BQigdYHA=="
+        "resolved": "10.0.16",
+        "contentHash": "dsNCStcFi8YYnW3XYCdhNaMtba5AGmSbTFM0VYxz6rzWGVffxkGn7o2QdMBIGdhv3foexwbWhXRkgkXP5btdVg=="
       },
       "Microsoft.EntityFrameworkCore.Relational": {
         "type": "Transitive",
-        "resolved": "10.0.15",
-        "contentHash": "8rEj7IN4+cW1fXkENqCsHeqDrty3izIvWIw6YlXA3sYLPpie1S1MMAWrF3/QjPSI9AWL3sXT6tQqBeNeX6QWEw==",
+        "resolved": "10.0.16",
+        "contentHash": "tIg2/qG9bgBhksejMon7Qm79H6p+pQZms28Z9u7qKaSFLExEzgLiPyYtjb0rn2ENkUHshtuNDYnCfBvSa/EwJA==",
         "dependencies": {
-          "Microsoft.EntityFrameworkCore": "10.0.15"
+          "Microsoft.EntityFrameworkCore": "10.0.16"
         }
       },
       "Microsoft.Extensions.AmbientMetadata.Application": {
@@ -278,8 +278,8 @@
       },
       "PublicHoliday": {
         "type": "Transitive",
-        "resolved": "4.0.2",
-        "contentHash": "tJOZ5s3nuNUhBtwNnLxETyEWWSn7rURer4HxH35k4UEUVxNHcc3xEwgpyqK0kEv8/mqefyPCJou3xzJAZMCylw=="
+        "resolved": "4.1.0",
+        "contentHash": "MAYDr2EOIcfNrH8GnfiwKfunO39AR1xUI9WDQuXuZDEgqqgDXrpzX0S4zXJjXDSuaNS1k2KWKihRBsOm0WI/7Q=="
       },
       "System.Diagnostics.DiagnosticSource": {
         "type": "Transitive",
@@ -300,8 +300,8 @@
         "dependencies": {
           "Branchyard.Sources.Contracts": "[0.1.0-alpha.3, )",
           "Branchyard.Sources.Domain": "[1.0.0, )",
-          "Eolent.Kernel": "[0.2.0-alpha.10, )",
-          "Eolent.Kernel.Validation": "[0.2.0-alpha.10, )"
+          "Eolent.Kernel": "[0.2.0-alpha.12, )",
+          "Eolent.Kernel.Validation": "[0.2.0-alpha.12, )"
         }
       },
       "branchyard.sources.contracts": {
@@ -310,7 +310,7 @@
       "branchyard.sources.domain": {
         "type": "Project",
         "dependencies": {
-          "Eolent.Kernel": "[0.2.0-alpha.10, )"
+          "Eolent.Kernel": "[0.2.0-alpha.12, )"
         }
       },
       "branchyard.sources.infrastructure": {
@@ -319,43 +319,43 @@
           "Branchyard.Sources.Application": "[1.0.0, )",
           "Branchyard.Sources.Contracts": "[0.1.0-alpha.3, )",
           "Branchyard.Sources.Domain": "[1.0.0, )",
-          "Eolent.Kernel.Data": "[0.2.0-alpha.10, )",
-          "Eolent.Kernel.Http": "[0.2.0-alpha.10, )"
+          "Eolent.Kernel.Data": "[0.2.0-alpha.12, )",
+          "Eolent.Kernel.Http": "[0.2.0-alpha.12, )"
         }
       },
       "Eolent.Kernel.Data": {
         "type": "CentralTransitive",
-        "requested": "[0.2.0-alpha.10, )",
-        "resolved": "0.2.0-alpha.10",
-        "contentHash": "22N+FdGowfS9GiTDhXhMYHl279DKrewN+/XIqEPlqelS6mP1ryXOae8CouEjUhfGcWJWaLy6tJFDOAERMEYHHw==",
+        "requested": "[0.2.0-alpha.12, )",
+        "resolved": "0.2.0-alpha.12",
+        "contentHash": "Hrgr1yPVIDKubpr7M55UQCP9+ZO3Bn2XQoAOQIRkIVVj/OSkP5XZlUlW3GMnpazARjATCh5QhC8AiKaT7JGNtw==",
         "dependencies": {
           "Cronos": "0.13.0",
-          "Eolent.Kernel": "0.2.0-alpha.10",
-          "LateApexEarlySpeed.Json.Schema": "5.0.0",
+          "Eolent.Kernel": "0.2.0-alpha.12",
+          "LateApexEarlySpeed.Json.Schema": "5.0.1",
           "MessageFormat": "8.0.0",
-          "Microsoft.EntityFrameworkCore": "10.0.15",
-          "Microsoft.EntityFrameworkCore.Relational": "10.0.15",
+          "Microsoft.EntityFrameworkCore": "10.0.16",
+          "Microsoft.EntityFrameworkCore.Relational": "10.0.16",
           "Microsoft.Extensions.DependencyInjection": "11.0.0",
           "Microsoft.Extensions.DependencyInjection.Abstractions": "11.0.0",
           "Microsoft.Extensions.Logging.Abstractions": "11.0.0",
-          "PublicHoliday": "4.0.2"
+          "PublicHoliday": "4.1.0"
         }
       },
       "Eolent.Kernel.Validation": {
         "type": "CentralTransitive",
-        "requested": "[0.2.0-alpha.10, )",
-        "resolved": "0.2.0-alpha.10",
-        "contentHash": "uqjINAstReKg7vV8EPV4mssI0exAlROaRktRT0oN/fGQeEqDQ1MAWMlsvUMmXs4a5a2HB1tpoMUEd3FqB09i0A==",
+        "requested": "[0.2.0-alpha.12, )",
+        "resolved": "0.2.0-alpha.12",
+        "contentHash": "WI827JiQbSlJMDTpVZvv+E4hDZlnvLgUJ6sT4MRmrWcRxT1hRh9b4u6A39630tW42iOi0Nsjg35lfmCjrboqxQ==",
         "dependencies": {
           "Cronos": "0.13.0",
-          "Eolent.Kernel": "0.2.0-alpha.10",
+          "Eolent.Kernel": "0.2.0-alpha.12",
           "FluentValidation": "12.2.0",
-          "LateApexEarlySpeed.Json.Schema": "5.0.0",
+          "LateApexEarlySpeed.Json.Schema": "5.0.1",
           "MessageFormat": "8.0.0",
           "Microsoft.Extensions.DependencyInjection": "11.0.0",
           "Microsoft.Extensions.DependencyInjection.Abstractions": "11.0.0",
           "Microsoft.Extensions.Logging.Abstractions": "11.0.0",
-          "PublicHoliday": "4.0.2"
+          "PublicHoliday": "4.1.0"
         }
       },
       "Microsoft.AspNetCore.Authentication.JwtBearer": {
