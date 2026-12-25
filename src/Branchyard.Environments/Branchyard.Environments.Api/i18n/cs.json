@@ -1,0 +1,18 @@
+{
+  "Environments.Environments.VersionNotOffered.Detail": "Verze šablony není zveřejněná, nebo je její šablona deaktivovaná.",
+  "Environments.Environments.LimitReached.Detail": "Najednou může existovat nejvýše {max} prostředí. Nejdřív jedno zrušte: {names}.",
+  "Environments.Environments.NameTaken.Detail": "Prostředí s tímto názvem už existuje.",
+  "Environments.Environments.NoHostName.Detail": "Všechny názvy hostitelů ze zásoby šablony jsou obsazené, a to těmito prostředími: {holders}. Nejdřív jedno z nich zrušte.",
+  "Environments.Environments.RepositoryInactive.Detail": "Repozitář komponenty {component} není aktivním projektem žádného správce kódu.",
+  "Environments.Environments.NoDefaultBranch.Detail": "Repozitář komponenty {component} nemá výchozí větev: vyberte větev nebo pull request.",
+  "Environments.Environments.BranchNotFound.Detail": "Repozitář komponenty {component} nemá větev {branch}.",
+  "Environments.Environments.CodeHostFailed.Detail": "Správce kódu nedokázal určit hlavičku větve komponenty {component} ({reason}). Zkuste to znovu.",
+  "Environments.Environments.PullRequestOtherRepository.Detail": "Pull request vybraný pro komponentu {component} nepatří do jejího repozitáře.",
+  "Environments.Environments.PullRequestNotOpen.Detail": "Pull request {number} vybraný pro komponentu {component} není otevřený.",
+  "Environments.Environments.PullRequestFromFork.Detail": "Pull request {number} vybraný pro komponentu {component} pochází z forku, jehož kód se nenasazuje.",
+  "Environments.Environments.DeploymentWaiting.Detail": "Nasazení tohoto prostředí už čeká.",
+  "Environments.Database.NotConfigured.Detail": "Šablona potřebuje databázi: nastavte položky Environments.Database.Address a Environments.Database.Network.",
+  "Environments.Environments.PreviewFailed.Detail": "Náhled teď nelze vytvořit: {detail} ({reason}).",
+  "Environments.Environments.Kept.Detail": "Prostředí zůstává puštěné: nemá žádné vypršení, které by šlo prodloužit.",
+  "Environments.Environments.Destroyed.Detail": "Prostředí je zrušené nebo se ruší."
+}

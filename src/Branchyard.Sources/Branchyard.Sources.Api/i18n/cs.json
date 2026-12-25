@@ -1,0 +1,23 @@
+{
+  "Sources.Source.AddressInvalid.Detail": "Adresa musí být absolutní adresa http nebo https hostitele, bez uživatelského jména, hesla, dotazu a fragmentu.",
+  "Sources.Source.AddressNotHttps.Detail": "Adresa musí používat https. Instalace může povolit http nastavením Sources.AllowInsecureHttp.",
+  "Sources.Source.NoAllowedHostNames.Detail": "Zatím nejsou povolené žádné názvy hostitelů. Administrátor musí nastavit položku Sources.AllowedHostNames, než půjde správce kódu přidat.",
+  "Sources.Source.HostNotAllowed.Detail": "Hostitel této adresy není v seznamu povolených názvů hostitelů (nastavení Sources.AllowedHostNames).",
+  "Sources.Source.NameExists.Detail": "Správce kódu s tímto názvem už existuje: {existingId}.",
+  "Sources.Source.AddressExists.Detail": "Správce kódu tohoto druhu s touto adresou už existuje: {existingId}.",
+  "Sources.Source.Duplicate.Detail": "Ve stejné chvíli vznikl jiný správce kódu se stejným názvem nebo adresou.",
+  "Sources.Project.SourceNotFound.Detail": "Správce kódu neexistuje.",
+  "Sources.Project.Exists.Detail": "Tento repozitář už je projektem tohoto správce kódu: {existingId}.",
+  "Sources.Project.Duplicate.Detail": "Ve stejné chvíli byl přidán tentýž repozitář.",
+  "Sources.Project.Deactivated.Detail": "Deaktivovaný projekt nelze sledovat. Nejdřív ho znovu aktivujte.",
+  "Sources.CodeHost.Unreachable.Detail": "Správce kódu neodpovídá: nefunguje síťová cesta, VPN nebo samotný správce.",
+  "Sources.CodeHost.Refused.Detail": "Správce kódu požadavek odmítl.",
+  "Sources.CodeHost.Unauthorised.Detail": "Správce kódu nepřijal přihlašovací údaj, nebo žádný není uložen.",
+  "Sources.CodeHost.NotFound.Detail": "Správce kódu nemá to, o co se žádalo.",
+  "Sources.CodeHost.RateLimited.Detail": "Správce kódu požádal o zpomalení. Zkuste to za chvíli znovu.",
+  "Sources.CodeHost.UnsupportedAnswer.Detail": "Správce kódu odpověděl něčím, čemu tato aplikace nerozumí: jeho verze může být starší než nejstarší podporovaná.",
+  "Sources.CodeHost.Failed.Detail": "Volání správce kódu selhalo.",
+  "Sources.Refresh.TooSoon.Detail": "Tento správce kódu byl dotázán před méně než {seconds} sekundami. Zkuste to za chvíli znovu.",
+  "Sources.Project.NotFollowed.Detail": "Obnovit lze jen sledovaný, aktivní projekt.",
+  "Sources.Source.NotPollable.Detail": "Tento správce kódu není aktivní nebo nemá přihlašovací údaj, a nelze se ho proto dotazovat."
+}
