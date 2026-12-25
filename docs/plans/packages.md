@@ -40,7 +40,7 @@ What it does not change: nothing in daily use. The image, the deployment kit and
 | `Branchyard.Sources`, `Branchyard.Templates`, `Branchyard.Environments` | The umbrellas: install one, add `SourcesModule` (and so on). | The Branchyard version. |
 | `Branchyard.Hosting` | The host builder. Depends on the three umbrellas. | The Branchyard version. |
 
-That is 15 new packages (3 modules times 4 layers, plus 3 umbrellas); the layers are needed because they are real dependencies of the umbrellas. Only the umbrellas, the `Contracts` and `Branchyard.Hosting` are documented as the surface; the layer packages say in their readme that they are an implementation detail and may change in any version.
+That is 16 new packages: 12 layer packages (3 modules times 4 layers), 3 umbrellas and `Branchyard.Hosting`. The layers are needed because they are real dependencies of the umbrellas. Only the umbrellas, the `Contracts` and `Branchyard.Hosting` are documented as the surface; the layer packages say in their readme that they are an implementation detail and may change in any version.
 
 `Branchyard.Environments.Contracts` becomes packable only when something outside needs it.
 
@@ -57,7 +57,7 @@ One package, **`@branchyard/web`**, with the module definitions of the three mod
 
 Each question has the answer I would take. They are open until you decide.
 
-**PQ1. One package per layer, or the layers inside the umbrella?** Proposed: one per layer, as Eolent does, so a package restores exactly like a project reference and no assembly is hidden inside another. Cost: 15 packages to keep in step. The alternative (the umbrella embeds the layer assemblies) means fewer packages but breaks the package tooling's view of dependencies; I would not take it.
+**PQ1. One package per layer, or the layers inside the umbrella?** Proposed: one per layer, as Eolent does, so a package restores exactly like a project reference and no assembly is hidden inside another. Cost: 16 packages to keep in step. The alternative (the umbrella embeds the layer assemblies) means fewer packages but breaks the package tooling's view of dependencies; I would not take it.
 
 **PQ2. How are the packages versioned?** Proposed: the `Contracts` keep their own versions (a consumer must be able to stay on an old `Contracts` across many releases). Everything else shares one Branchyard version, equal to the version of the host image, so "Branchyard 0.2.0-alpha.1" names the image, the modules and `@branchyard/web` together. Tags: `modules-v<version>` packs and publishes all of the shared packages, `host-v<version>` the image, `web-v<version>` the npm package; a check refuses a tag whose version differs from the number in the repository, as today. Release order is the order of that list.
 
@@ -75,8 +75,8 @@ Each question has the answer I would take. They are open until you decide.
 
 Each step is its own pull request and leaves `main` working. Nothing here runs until the plan is taken up.
 
-1. **Settle PQ5.** Read how a host takes the tables of its modules and whether a module can ship migrations. The result is a short note added to this plan; if modules can carry migrations, a step is added before step 2 to move them.
-2. **Make the layers packable.** Package metadata (id, description, licence, readme, repository, symbols) for the layer projects, the umbrellas and `Branchyard.Hosting`, in one shared props file so the `Contracts` project's block is not copied 15 times. Extend `build/check-packages.py`, which today asserts "no dependency", to know the expected dependencies (the layers and the pinned Eolent packages) and still fail on anything else.
+1. **Settle PQ5.** Read how a host takes the tables of its modules and whether a module can ship migrations. The output is a short note added to this plan that answers three things: how a host gets the tables of its modules, whether a module can ship its own migrations, and which of the two shapes (host-owned or module-owned migrations) the later steps assume. If modules can carry migrations, a step is added before step 2 to move them.
+2. **Make the layers packable.** Package metadata (id, description, licence, readme, repository, symbols) for the layer projects, the umbrellas and `Branchyard.Hosting`, in one shared props file so the `Contracts` project's block is not copied 16 times. Each layer package gets a readme that says it is an implementation detail that may change in any version; the check (below) fails a layer package without it. Extend `build/check-packages.py`, which today asserts "no dependency", to know the expected dependencies (the layers and the pinned Eolent packages) and still fail on anything else.
 3. **Release workflow for the shared packages.** `modules-v<version>`: pack all, check, attest, publish behind the same two switches (`PUBLISH_ENABLED`, the `release` environment) and the alpha gate. Trusted publishing is already set up for this repository; the policy only needs the new workflow file name added on nuget.org.
 4. **A restore test in CI.** A throw-away project outside the repository that references only the packed packages (from a local folder), composes `AddBranchyard()` and one dummy module, builds, starts and reaches `/health`. This is what proves the packages are enough; without it a missing dependency is found by the first outside user.
 5. **The web as a library.** Move the module screens to a workspace package, build it, point the application at it, keep the screens test and the typecheck green. Then the `web-v<version>` workflow and an equivalent consumption test.
