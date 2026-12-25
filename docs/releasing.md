@@ -1,6 +1,6 @@
 # Releasing
 
-Today one package of this repository is published: **`Branchyard.Sources.Contracts`**, the types that other modules and add-ons use of the `sources` module (for example the reviews add-on, [eolent-branchyard-reviews](https://github.com/eolent/eolent-branchyard-reviews)). The container image of the host is released the same way (below, "The image of the host"); the modules and a host builder will follow later.
+Today one package of this repository is published: **`Branchyard.Sources.Contracts`**, the types that other modules and add-ons use of the `sources` module (for example the reviews add-on, [eolent-branchyard-reviews](https://github.com/eolent/eolent-branchyard-reviews)). The container image of the host is released the same way (below, "The image of the host"); the modules, a host builder and the web pieces will follow later; the plan for that is [docs/plans/packages.md](plans/packages.md).
 
 The release workflow (`.github/workflows/release.yml`) packs, checks and attests the package on every tag `sources-contracts-v<version>`, and publishes it to nuget.org only when the two switches below are on.
 
